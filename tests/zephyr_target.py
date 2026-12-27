@@ -86,6 +86,19 @@ def symbols(executable):
     return subprocess.run(["nm", executable], check=True, capture_output=True, text=True).stdout
 
 
+def in_one_of(tries, measure, check):
+    """Measure times in QEMU again until they pass the check, and let the last failure of the check through.
+
+    A busy computer gives QEMU its time late now and then, and a measurement shows that. A mistake that
+    the check looks for is in every measurement (D-058). A failure of measure() is never repeated.
+    """
+    for _ in range(tries - 1):
+        measured = measure()
+        with contextlib.suppress(AssertionError):
+            return check(measured)
+    return check(measure())
+
+
 def run_in_qemu(directory, last_line):
     """Run a build until it prints last_line, and return the lines before that."""
     lines = []

@@ -82,6 +82,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: 計算機が混むと失敗するテスト(F05-2、F05-3、F14-3)を、基準に合う記録が取れるまで繰り返すように直した([D-058](decisions.md)、[issue #46](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/46)、[#71](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/71))。[issue #47](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/47)は523回動かしても再現しなかったので、次に起きたときにHostの説明が出るようにした。
 - 2026-12-27: F16を完了にした。残っていたF16-5とF16-6を、`v0.4.0`の下書きと、ワークフローの設定を調べるテストで確かめた。
 - 2026-12-27: `v0.4.0`をプレリリースとして公開した。下書きには、E2Eテストの結果の一覧と、テストしたzipが付いた。クイックスタートをこの版と`pipeline`に書き換え、新しいフォルダーで書いてあるとおりに動かして確かめた。
 - 2026-12-27: リリース前のE2Eテストを`main`で動かすと、E2E-02とE2E-06が失敗した。どちらもテストの間違いで、直した([issue #66](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/66)、[#67](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/67)、[D-057](decisions.md))。

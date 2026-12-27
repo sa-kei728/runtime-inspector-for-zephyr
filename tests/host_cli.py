@@ -36,7 +36,8 @@ def finish(host):
     """Wait for the Host to exit by itself. Return its exit code, stdout, and stderr."""
     with host:
         try:
-            out, err = host.communicate(timeout=10)
+            # Longer than the Host itself waits for a silent Target, so that it can say what is missing.
+            out, err = host.communicate(timeout=20)
         except subprocess.TimeoutExpired as error:
             host.kill()
             out, err = host.communicate()
