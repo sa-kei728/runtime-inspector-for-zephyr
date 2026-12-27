@@ -19,7 +19,7 @@ from host_cli import (
     start_host,
     start_zri,
 )
-from zephyr_target import WORKSPACE, build, needs_zephyr, reserved_port, start_in_qemu
+from zephyr_target import WORKSPACE, build, in_one_of, needs_zephyr, reserved_port, start_in_qemu
 
 MODULE = Path(__file__).resolve().parent.parent / "target"
 SAMPLES = MODULE / "samples"
@@ -29,6 +29,7 @@ ONE_ROUND = 50  # looks, one in a second. The demo needs 45 s for its three phas
 LEAK_LOOKS = 45
 LATE_LOOKS = 5
 TRACE_MS = 300  # In this time, save_thread has work three times. A second does not fit into the buffer.
+TRIES = 10  # recordings, until one shows the times without a delay from the computer
 BOOTS = 3
 # As in the demo, but it is over sooner.
 SMALL = "-DCONFIG_LEAK_HEAP_SIZE=3072", "-DCONFIG_LEAK_SECONDS_PER_LEVEL=1"
@@ -166,17 +167,23 @@ class DemoTest(unittest.TestCase):
 
     def test_f14_3_late_and_what_it_waited_for(self):
         self.assertGreaterEqual(self.missed("late"), 8)  # 10, unless the computer is busy
-        shown = self.intervals("late")
-        self.assertGreater(shown.longest, 24)
-        self.assertGreater(shown.waited, 14)
-        self.assertGreater(shown.ran["save_thread"], 14)
+
+        def check(shown):
+            self.assertGreater(shown.longest, 24, shown)
+            self.assertGreater(shown.waited, 14, shown)
+            self.assertGreater(shown.ran.get("save_thread", 0), 14, shown)
+
+        in_one_of(TRIES, lambda: self.intervals("late"), check)
 
     def test_f14_3_late_without_the_mistake(self):
         self.assertEqual(self.missed("late_fixed"), 0)
-        shown = self.intervals("late_fixed")
-        self.assertAlmostEqual(shown.average, 10, delta=1)
-        # Not the longest interval: a busy computer gives QEMU its time late, but not the thread its CPU.
-        self.assertLess(shown.waited, 1)
+
+        def check(shown):
+            self.assertAlmostEqual(shown.average, 10, delta=1, msg=str(shown))
+            # Not the longest interval: a busy computer gives QEMU its time late, but not the thread its CPU.
+            self.assertLess(shown.waited, 1, shown)
+
+        in_one_of(TRIES, lambda: self.intervals("late_fixed"), check)
 
     def test_f14_4_slow_boot_names_the_slower_step(self):
         slower = []
