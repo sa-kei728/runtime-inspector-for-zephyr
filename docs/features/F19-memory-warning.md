@@ -12,7 +12,7 @@
 
 ## 仕様
 
-Targetは変えません。[F07](F07-standard-metrics.md)で届いている値を、バックエンドで判定します([D-076](../decisions.md))。
+Targetは変えません。[F07](F07-standard-metrics.md)で届いている値を、バックエンドで判定します([D-077](../decisions.md))。
 
 ### 対象
 

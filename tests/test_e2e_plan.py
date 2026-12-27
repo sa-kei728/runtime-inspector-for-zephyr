@@ -43,7 +43,7 @@ class PlanTest(unittest.TestCase):
         self.assertIn("e2e.md: REQ-002 is missing", problem)
 
     def test_plan_names_what_does_not_exist(self):
-        rows = f"| E2E-01 | b | REQ-009 |\n| REQ-004 | {UNKNOWN} |\n"
+        rows = f"| E2E-01 | b | REQ-009 |\n| REQ-004 | {UNKNOWN} | - |\n"
         self.assertEqual(
             self.check(PLAN + rows),
             [

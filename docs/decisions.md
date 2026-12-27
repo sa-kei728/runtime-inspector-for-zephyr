@@ -705,7 +705,14 @@ Agent Dispatcherが作業するissueとそのプルリクエストには、ほ�
 - **引き取るのは、利用者に頼まれたときだけです。** 先にラベルを外します。付けたままだと、Dispatcherも作業を続けます。
 - **欠点は、Dispatcherが止まっている間、そのissueが進まないことです。** 急ぐときは、利用者が引き取りを頼みます。
 
-## D-076: 減り続けるメモリは、期間ごとの空きの最大値で見分ける(2026-12-28)
+## D-076: 壊れた表は、GitHubと同じ区切り方で調べる(2026-12-28)
+
+`scripts/check_docs.py`で、見出しと区切りの行で始まらない表と、見出しと列の数が違う行を報告します([issue #124](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/124))。
+
+- **表の中の`|`は、コードの中にあっても列を区切ると数えます。** GitHub Flavored Markdownがそう読み、余った列の値は表示されないためです。列の中に書くときは`\|`にします。コードブロックの中と、表の外のコードの`|`は、数えません。
+- **Markdownを読むライブラリは使いません。** 文書の検査は、Pythonだけで動かせるままにします。
+
+## D-077: 減り続けるメモリは、期間ごとの空きの最大値で見分ける(2026-12-28)
 
 ヒープとメモリスラブの空きが減り続けていることを、`zri serve`が判定して警告します([F19](features/F19-memory-warning.md)、[issue #125](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/125))。
 
