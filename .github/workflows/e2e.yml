@@ -19,7 +19,7 @@ jobs:
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40 # about 8, and more when a server that packages come from is slow
     defaults:
       run:
         working-directory: web
@@ -31,6 +31,8 @@ jobs:
         with:
           node-version: 26
       - uses: ./.github/actions/zephyr
+        with:
+          native_sim: false # the items run in QEMU
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run e2e:release
