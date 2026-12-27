@@ -99,8 +99,8 @@ def _measurement(saved):
         zephyr=field(saved, "zephyr", str),
         hz=number(saved, "hz", HZ),
         lost=number(saved, "lost", UINT32),
-        main=or_none(number, saved, "main", UINT32),
-        ready=or_none(number, saved, "ready", UINT32),
+        main=or_none(number, saved, "main", UINT64),
+        ready=or_none(number, saved, "ready", UINT64),
         steps=tuple(_step(step) for step in field(saved, "steps", list)),
     )
 

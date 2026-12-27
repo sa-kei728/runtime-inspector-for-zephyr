@@ -14,15 +14,15 @@
 
 struct step {
 	const struct init_entry *entry;
-	uint32_t start;
-	uint32_t end;
+	uint64_t start;
+	uint64_t end;
 	int result;
 	uint8_t level;
 };
 
 struct moment {
 	bool reached;
-	uint32_t cycles;
+	uint64_t cycles;
 };
 
 static struct step steps[CONFIG_ZRI_BOOT_RECORDS];
@@ -30,6 +30,57 @@ static uint32_t recorded;
 static uint32_t lost;
 static struct moment main_start;
 static struct moment app_ready;
+
+/*
+ * The time since the boot in cycles. k_cycle_get_32() alone starts again from 0 after
+ * 2^32 cycles, and a boot can take longer than that (D-079).
+ */
+#ifdef CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER
+static uint64_t cycles_now(void)
+{
+	/* A counter that ran before this boot may be past 32 bits from the start. */
+	static uint64_t base;
+	static bool has_base;
+	const uint64_t now = k_cycle_get_64();
+
+	if (!has_base) {
+		base = now & ~(uint64_t)UINT32_MAX;
+		has_base = true;
+	}
+	return now - base;
+}
+#else
+/*
+ * The uptime tells how often the 32-bit counter has started again. It stands still before the
+ * kernel runs, so that a wrap around cannot be seen there.
+ */
+static uint64_t cycles_now(void)
+{
+	static struct k_spinlock lock;
+	static uint64_t total;
+	static int64_t last_ticks;
+	uint64_t result = 0;
+
+	K_SPINLOCK(&lock) {
+		const uint32_t delta = k_cycle_get_32() - (uint32_t)total;
+		const int64_t ticks = k_is_pre_kernel() ? 0 : k_uptime_ticks();
+		const int64_t elapsed = ticks - last_ticks;
+
+		if (elapsed > 0) {
+			const uint64_t expected = k_ticks_to_cyc_floor64(elapsed);
+
+			/* The nearest number of whole periods that the counter does not show. */
+			if (expected > delta) {
+				total += (expected - delta + BIT64(31)) & ~(uint64_t)UINT32_MAX;
+			}
+		}
+		total += delta;
+		last_ticks = ticks;
+		result = total;
+	}
+	return result;
+}
+#endif
 
 /* The linker option --wrap sends the calls of the kernel here. */
 void __real_sys_trace_sys_init_enter(const struct init_entry *entry, int level);
@@ -42,13 +93,13 @@ void __wrap_sys_trace_sys_init_enter(const struct init_entry *entry, int level)
 	if (recorded < ARRAY_SIZE(steps)) {
 		steps[recorded].entry = entry;
 		steps[recorded].level = level;
-		steps[recorded].start = k_cycle_get_32();
+		steps[recorded].start = cycles_now();
 	}
 }
 
 void __wrap_sys_trace_sys_init_exit(const struct init_entry *entry, int level, int result)
 {
-	const uint32_t end = k_cycle_get_32();
+	const uint64_t end = cycles_now();
 
 	if (recorded < ARRAY_SIZE(steps)) {
 		steps[recorded].end = end;
@@ -62,23 +113,23 @@ void __wrap_sys_trace_sys_init_exit(const struct init_entry *entry, int level, i
 
 int __wrap_main(void)
 {
-	main_start = (struct moment){.reached = true, .cycles = k_cycle_get_32()};
+	main_start = (struct moment){.reached = true, .cycles = cycles_now()};
 	return __real_main();
 }
 
 void zri_app_ready(void)
 {
 	if (!app_ready.reached) {
-		app_ready = (struct moment){.reached = true, .cycles = k_cycle_get_32()};
+		app_ready = (struct moment){.reached = true, .cycles = cycles_now()};
 	}
 }
 
-static bool is_trusted(int level, uint32_t start)
+static bool is_trusted(int level, uint64_t start)
 {
 	if (IS_ENABLED(CONFIG_ARCH_POSIX)) {
 		return true;
 	}
-	/* k_cycle_get_32() gives 0 until the system timer runs. */
+	/* The cycle counter gives 0 until the system timer runs. */
 	if (start == 0) {
 		return false;
 	}
@@ -86,14 +137,22 @@ static bool is_trusted(int level, uint32_t start)
 	return !IS_ENABLED(CONFIG_CORTEX_M_SYSTICK) || level >= INIT_LEVEL_ORD(POST_KERNEL);
 }
 
-#define CYCLES_SIZE sizeof("4294967295")
+#define CYCLES_SIZE sizeof("18446744073709551615")
 
-static const char *cycles_or_null(char buffer[CYCLES_SIZE], bool known, uint32_t cycles)
+static const char *cycles_or_null(char buffer[CYCLES_SIZE], bool known, uint64_t cycles)
 {
+	/* Printed in two parts: CONFIG_CBPRINTF_REDUCED_INTEGRAL cuts 64-bit values short. */
+	const uint32_t billions = cycles / 1000000000U;
+	const uint32_t rest = cycles % 1000000000U;
+
 	if (!known) {
 		return "null";
 	}
-	snprintk(buffer, CYCLES_SIZE, "%" PRIu32, cycles);
+	if (billions != 0) {
+		snprintk(buffer, CYCLES_SIZE, "%" PRIu32 "%09" PRIu32, billions, rest);
+	} else {
+		snprintk(buffer, CYCLES_SIZE, "%" PRIu32, rest);
+	}
 	return buffer;
 }
 
