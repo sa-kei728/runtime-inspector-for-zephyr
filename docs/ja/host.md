@@ -23,7 +23,7 @@ Windowsでは、Pythonの入れ方に応じて、`py -m zri`か`python -m zri`�
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
-表示されたアドレス`http://127.0.0.1:8243/`をブラウザーで開きます。画面は1秒ごとに更新されます。
+表示されたアドレス`http://127.0.0.1:8243/`をブラウザーで開きます。画面は1秒ごとに更新されます。画面を開いたままzriを別の版に入れ替えると、再読み込みを求める表示が出ることがあります。
 
 アドレスを付けずに`serve`を起動し、画面で入力することもできます。履歴と、保存した起動結果の比較は、Targetがなくても使えます。別のTargetを見るには、どの画面でも、上にある**Change target**を選びます。
 

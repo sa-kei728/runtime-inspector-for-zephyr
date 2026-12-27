@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { OTHER_VERSION } from "./api.ts";
 import { isLive, useDashboard, type Dashboard } from "./dashboard.ts";
 import { clock } from "./format.ts";
 import { BootScreen } from "./boot.tsx";
@@ -27,6 +28,7 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
   const { Screen, showsNow } = SCREENS.find((screen) => screen.path === path) ?? SCREENS[0];
   const { target } = dashboard;
   const firmware = target?.firmware;
+  const isOther = dashboard.backend === "other version";
   return (
     <>
       <header>
@@ -46,12 +48,23 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
         </p>
       )}
       <main>
-        {target && <TargetLine target={target} />}
-        <Staleness dashboard={dashboard} />
-        <div className={showsNow && !isLive(dashboard) && target?.address ? "stale" : undefined}>
-          {/* A new key, so that a screen keeps nothing of the target before. */}
-          <Screen key={dashboard.changes} dashboard={dashboard} />
-        </div>
+        {isOther ? (
+          <p className="stale-note" role="alert">
+            {OTHER_VERSION}{" "}
+            <button type="button" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </p>
+        ) : (
+          <>
+            {target && <TargetLine target={target} />}
+            <Staleness dashboard={dashboard} />
+            <div className={showsNow && !isLive(dashboard) && target?.address ? "stale" : undefined}>
+              {/* A new key, so that a screen keeps nothing of the target before. */}
+              <Screen key={dashboard.changes} dashboard={dashboard} />
+            </div>
+          </>
+        )}
       </main>
     </>
   );
@@ -61,14 +74,16 @@ function Status({ dashboard: { backend, target } }: { dashboard: Dashboard }) {
   const [kind, text] =
     backend === "silent"
       ? ["critical", "zri serve does not answer"]
-      : !target
-        ? ["neutral", "Starting"]
-        : {
-            connected: ["good", "Connected"],
-            recording: ["neutral", "Recording a trace"],
-            disconnected: ["critical", "Disconnected"],
-            no_target: ["neutral", "No target"],
-          }[target.state];
+      : backend === "other version"
+        ? ["critical", "Another version"]
+        : !target
+          ? ["neutral", "Starting"]
+          : {
+              connected: ["good", "Connected"],
+              recording: ["neutral", "Recording a trace"],
+              disconnected: ["critical", "Disconnected"],
+              no_target: ["neutral", "No target"],
+            }[target.state];
   return (
     <span className={`badge ${kind}`} role="status">
       {text}

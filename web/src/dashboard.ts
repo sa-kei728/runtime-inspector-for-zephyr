@@ -1,7 +1,7 @@
 // What the page knows, and how each answer of zri serve changes it.
 
 import { useEffect, useState } from "react";
-import { ask, get, type Answer, type Answers, type Metrics, type Target, type Threads } from "./api.ts";
+import { ask, get, OtherVersion, type Answer, type Answers, type Metrics, type Target, type Threads } from "./api.ts";
 import { addSample, valuesOf, type Sample } from "./history.ts";
 
 const INTERVAL_MS = 1000;
@@ -10,7 +10,7 @@ const TIMEOUT_MS = 5000;
 const LONGEST_PAUSE_MS = 5000;
 
 export interface Dashboard {
-  backend: "starting" | "answering" | "silent";
+  backend: "starting" | "answering" | "silent" | "other version";
   answeredAt: number; // ms since 1970
   target: Target | null;
   threads: Answer<Threads>;
@@ -55,7 +55,9 @@ export function receive(last: Dashboard, answers: Answers, now: number): Dashboa
   };
 }
 
-export function hearNothing(before: Dashboard): Dashboard {
+export function hearNothing(before: Dashboard, error?: unknown): Dashboard {
+  // Forget the values too: they are not from the zri serve that runs now.
+  if (error instanceof OtherVersion) return { ...START, backend: "other version", changes: before.changes };
   return { ...before, backend: "silent", interrupted: true };
 }
 
@@ -65,7 +67,11 @@ export function isLive({ backend, target }: Dashboard): boolean {
 }
 
 /** Ask again every second, until the returned function is called. */
-function poll<Data>(ask: (signal: AbortSignal) => Promise<Data>, take: (data: Data) => void, fail: () => void) {
+function poll<Data>(
+  ask: (signal: AbortSignal) => Promise<Data>,
+  take: (data: Data) => void,
+  fail: (error: unknown) => void,
+) {
   const closed = new AbortController();
   let timer: number | undefined;
   const next = async () => {
@@ -73,8 +79,8 @@ function poll<Data>(ask: (signal: AbortSignal) => Promise<Data>, take: (data: Da
     try {
       const data = await ask(AbortSignal.any([closed.signal, AbortSignal.timeout(TIMEOUT_MS)]));
       if (!closed.signal.aborted) take(data);
-    } catch {
-      if (!closed.signal.aborted) fail();
+    } catch (error) {
+      if (!closed.signal.aborted) fail(error);
     }
     if (!closed.signal.aborted) timer = window.setTimeout(next, INTERVAL_MS - (Date.now() - started));
   };
@@ -93,7 +99,7 @@ export function useDashboard(): Dashboard {
       poll(
         ask,
         (answers) => setDashboard((before) => receive(before, answers, Date.now())),
-        () => setDashboard(hearNothing),
+        (error) => setDashboard((before) => hearNothing(before, error)),
       ),
     [],
   );
@@ -112,7 +118,9 @@ export function useLoaded<Data>(name: string, looks = 0): { answer: Answer<Data>
       setAnswer(answer);
       setLoaded(wanted);
     };
-    get<Data>(name, closed.signal).then(take, () => take({ data: null, missing: "zri serve does not answer." }));
+    const fail = (error: unknown) =>
+      take({ data: null, missing: error instanceof OtherVersion ? error.message : "zri serve does not answer." });
+    get<Data>(name, closed.signal).then(take, fail);
     return () => closed.abort();
   }, [name, wanted]);
   return { answer, isLoading: loaded !== wanted };

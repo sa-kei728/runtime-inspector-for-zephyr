@@ -39,7 +39,7 @@ beforeEach(() => {
     const answer = url.pathname.endsWith("/run")
       ? { ...KEPT.runs.find((kept) => kept.run === run), ...DETAILS, ...details[run] }
       : { points };
-    return { ok: true, json: async () => answer };
+    return { ok: true, json: async () => ({ format: 1, ...answer }) };
   });
 });
 afterEach(() => {
