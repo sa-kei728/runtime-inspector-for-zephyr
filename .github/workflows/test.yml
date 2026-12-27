@@ -112,3 +112,15 @@ jobs:
             files=$(ls test_*_target.py | sed 's/\.py$//' | grep -vxF "$(tr ' ' '\n' <<< "$FIRST_HALF")")
           fi
           python3 -m unittest -v $files
+
+  # The rules of main ask for this one, so that the jobs above can change without a change of the settings.
+  all:
+    name: All checks
+    needs: [host, web, target]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
