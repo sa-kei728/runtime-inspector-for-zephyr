@@ -71,7 +71,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 
 ### 履歴
 
-`serve`は、後から見返せるように、メトリクスとスレッドの状態をファイルに保存します。History画面で、Targetの起動ごとの記録と、データが途切れた期間を見られます。
+`serve`は、後から見返せるように、メトリクスとスレッドの状態をファイルに保存します。History画面で、Targetの起動ごとの記録と、データが途切れた期間を見られます。空きが減り続けたヒープとメモリスラブと、減り始めた時刻も一覧に出ます。何週間も続いた記録では、この一覧が出るまでに時間がかかることがあります。
 
 ![History画面。Targetの起動ごとの記録と、1つの値の推移](../images/dashboard-history.png)
 

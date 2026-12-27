@@ -216,6 +216,18 @@ export interface PastRunDetails extends PastRun {
   values: PastValue[];
 }
 
+export interface PastFalls {
+  falls: {
+    source: "heap" | "slab";
+    id: string;
+    name: string;
+    since: string;
+    until: string; // the last look with a warning
+    goes_on: boolean; // until the last look of the run
+    free: number; // bytes at that time
+  }[];
+}
+
 export interface PastPoints {
   points: { time_ms: number; average: number; low: number; high: number; starts_segment: boolean }[];
 }

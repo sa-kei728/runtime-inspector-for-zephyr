@@ -1,19 +1,22 @@
 """Keeps what a Target has reported over time in an SQLite file, up to a limit."""
 
 import contextlib
+import heapq
 import json
 import os
 import sqlite3
 import statistics
 import sys
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
+from operator import itemgetter
 from pathlib import Path
 from typing import NamedTuple
 
+from .falling import Space
 from .metrics import Group, Load, Report
 from .protocol import Hello
 from .threads import Row
@@ -377,6 +380,27 @@ class Reader:
         return Details(
             run, statistics.median(intervals) if intervals else None, [Missing(*gap) for gap in gaps], sorted(names)
         )
+
+    def spaces(self, run: int) -> Iterator[tuple[float, dict[tuple[str, str], Space | None]]]:
+        """Go through the looks at the heaps and memory slabs, with the time in seconds since 1970."""
+        layouts = self._db.execute("SELECT id, names FROM layouts WHERE (run, kind) = (?, 'metrics')", (run,))
+        # The index has the looks of each layout in order. Sorting those of all layouts would take long.
+        return heapq.merge(*(self._spaces(*layout) for layout in layouts.fetchall()), key=itemgetter(0))
+
+    def _spaces(self, layout, names):
+        places = {tuple(name): place for place, name in enumerate(json.loads(names))}
+        memories = [
+            ((source, id), place, places[source, id, name, "used"])
+            for (source, id, name, field), place in places.items()
+            if source in ("heap", "slab") and field == "free"
+        ]
+        for time, data in self._db.execute("SELECT time, data FROM looks WHERE layout = ? ORDER BY time", (layout,)):
+            values = json.loads(data)
+            spaces = {}
+            for key, free_place, used_place in memories:
+                free, used = values[free_place], values[used_place]
+                spaces[key] = None if free is None or used is None else Space(free, free + used)
+            yield time / 1000, spaces
 
     def points(self, run: int, name: Name, shows_change: bool, start_ms: int, end_ms: int, most: int) -> list[Point]:
         """Return at most this many points. With shows_change, they show how much the value has changed since

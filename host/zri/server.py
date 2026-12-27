@@ -27,6 +27,7 @@ GET = {
 HISTORY = {
     "/api/history": api.history,
     "/api/history/run": api.history_run,
+    "/api/history/falls": api.history_falls,
     "/api/history/points": api.history_points,
 }
 POST = {

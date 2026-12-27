@@ -47,7 +47,7 @@ A thread handles about nine messages in a second, and makes two mistakes. It doe
 | Look at | What you see |
 |---|---|
 | Overview | After about a minute, a warning that the stack of `reader_thread` is nearly full. `messages_heap` becomes the fullest memory. After about 100 seconds, a second warning says that `messages_heap` is running out, and how long it will last |
-| Metrics, History | The free bytes of `messages_heap` only fall, and it is full after about three minutes. From then on, `messages: no_memory` grows, and `messages: handled` stands still |
+| Metrics, History | The free bytes of `messages_heap` only fall, and it is full after about three minutes. From then on, `messages: no_memory` grows, and `messages: handled` stands still. After the warning, History also lists `messages_heap` under **Memory that kept falling** |
 | Threads | `reader_thread` uses more and more of its stack, but nearly no CPU time |
 
 **What it tells you:** a leak looks like a line that never goes up again, not like one low value. The dashboard looks for such lines by itself, and estimates how much time is left before the firmware fails. The CPU load says nothing about it.
