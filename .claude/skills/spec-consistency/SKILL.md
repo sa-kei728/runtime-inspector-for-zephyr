@@ -49,4 +49,4 @@ Put this in the report, and in the pull request under the heading `仕様の整�
 - Each contradiction and gap that you found, and what you did about it. If there was none, say so.
 - What you did not compare or could not check.
 
-A gap that stays open goes into `未決事項` of the feature, or into `docs/STATUS.md` when it belongs to no single feature.
+A gap that stays open goes into `未決事項` of the feature, or into an issue (see `track-work`) when it belongs to no single feature.

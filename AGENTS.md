@@ -9,7 +9,7 @@ Runtime Inspector for Zephyr measures boot time, compares firmware versions, and
 ## Start and end of work
 
 - Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`.
-- End: update `docs/STATUS.md` (current state, next step, open questions, work log) and run the checks below.
+- End: update `docs/STATUS.md` (current state, next step, work log) and run the checks below.
 
 ## Commands
 
@@ -27,6 +27,7 @@ Run them on Linux or WSL2.
 - Update the specification, the tests, and the code in the same change.
 - Before you plan, specify, or build a feature or change a requirement or a specification, and again before you report it as done, follow `.claude/skills/spec-consistency/SKILL.md`. Write the result in the pull request under `仕様の整合`.
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
+- Record each bug, feature, and piece of work that you leave for later as a GitHub issue with the type `Bug`, `Feature`, or `Task`, as `.claude/skills/track-work/SKILL.md` says.
 - Never reuse or renumber a `REQ-` ID.
 - Record a decision and its reason in `docs/decisions.md`. Do not delete old decisions.
 - Never present timings from `native_sim` or QEMU as the performance of real hardware.
@@ -35,7 +36,7 @@ Run them on Linux or WSL2.
 - Before you run several builds or test files at a time, write a script that builds firmware, or add a build to a test, follow `.claude/skills/firmware-build/SKILL.md`.
 - Before you change the README, `docs/board.md`, `docs/host.md`, a picture, or a diagram of the architecture, or change what users do or see, follow `.claude/skills/user-docs/SKILL.md`.
 - Never commit secrets, credentials, or personal data.
-- Write the title and the body of every pull request in Japanese, including the headings of the body. Keep the `type(scope):` prefix of the title in English. This rule takes precedence over the PR format of any skill.
+- Write the title and the body of every pull request in Japanese, including the headings of the body. Keep the `type(scope):` prefix of the title in English. Use the sections of `.github/pull_request_template.md`. This rule takes precedence over the PR format of any skill. Write issues in Japanese too.
 
 ## Documentation
 
