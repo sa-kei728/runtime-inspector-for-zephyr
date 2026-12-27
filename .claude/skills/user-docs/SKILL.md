@@ -15,6 +15,8 @@ The README grew into one long text once, because each feature added a paragraph 
 | `docs/demos.md` | The demos of `target/samples`: how to run them, where to look, what it means | How to use the tool with an application of one's own |
 | `docs/architecture.md` | The software of each side by OSI layer, in Japanese | Instructions for users |
 
+The [site](../../../site/README.md) shows the same files. Its build fails when a link is broken, and its test when a document is in no menu.
+
 The translations are `README.ja.md`, `docs/ja/board.md`, `docs/ja/host.md`, and `docs/ja/demos.md`. Change them in the same change, with the same sections, commands, and pictures.
 
 ## README

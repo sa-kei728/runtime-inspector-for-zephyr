@@ -216,6 +216,7 @@ flowchart TB
 target/    ZephyrモジュールとAgent(C)。snippets/は組み込み用の設定、app/は全機能の確認用のアプリ、samples/は動きのあるデモ
 host/      CLI、分析、バックエンド(Python)
 web/       ダッシュボードの画面(TypeScript)。ビルドするとhost/zri/web/にできる
+site/      文書のWebサイトの設定(Docusaurus)。文書そのものは元の場所にある
 tests/     自動テスト
 docs/      文書
 scripts/   開発用スクリプト

@@ -31,3 +31,8 @@ node_modules/
 host/zri/web/
 web/test-results/
 web/playwright-report/
+
+# Documentation site
+.docusaurus/
+site/test-results/
+site/playwright-report/

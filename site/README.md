@@ -1,0 +1,35 @@
+# Documentation site
+
+Builds <https://sa-kei728.github.io/runtime-inspector-for-zephyr/> from the documents of this repository, with [Docusaurus](https://docusaurus.io/). Its [specification](../docs/features/F15-site.md) is in Japanese.
+
+The documents stay where they are, and GitHub shows the same files. Nothing is copied or rewritten by hand. Each change of `main` is published by [site.yml](../.github/workflows/site.yml), and a pull request is only built and tested.
+
+## Look at it
+
+This needs [Node.js](https://nodejs.org/) 22.12 or later. Run the commands in this folder.
+
+```sh
+npm ci
+npm start   # shows changes at once
+```
+
+## Check it
+
+```sh
+npm run build   # fails when a link in the documents is broken
+npm test        # the built site in a real browser
+```
+
+Before the first `npm test`, install the browser with `npx playwright install chromium --only-shell`.
+
+## Change it
+
+- **A new document** in `docs/features/`, `docs/guide/`, `docs/ja/guide/`, or `docs/releases/` appears in its menu by itself. Add any other to [sidebars.js](sidebars.js). The test fails when a document is in no menu.
+- **A link to a file that is not a document**, such as source code, leads to GitHub.
+- **A package without a license text** stops the build. Take the text from the source of the package, and add it to [licenses/](licenses/) with a line that says where it is from.
+
+## Versions with fixed vulnerabilities
+
+Docusaurus 3.10.2 asks for old versions of some packages that have known vulnerabilities. `overrides` in [package.json](package.json) replaces them, and `npm audit` found none on 2026-12-27. When you update Docusaurus, remove `overrides`, run `npm audit`, and put back only what is still needed.
+
+**If you use this folder for a site with a blog:** the feed of the blog does not work with these versions, because no version of `cheerio` fits `domutils` 4 yet. This site has no blog.
