@@ -55,7 +55,7 @@ HostとTargetの間で、同じ層どうしがやり取りする内容は次の�
 flowchart TB
   subgraph out["層の外: 分析、保存、操作"]
     cli["CLI<br>__main__.py<br>シェルの補完<br>completion.py"]
-    analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py、<br>usage.py、compare_usage.py"]
+    analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py、<br>usage.py、compare_usage.py、<br>falling.py"]
     store["保存と名前の検索<br>history.py(SQLite)、<br>result_file.py、elf.py"]
   end
   subgraph l7["第7層 アプリケーション"]
@@ -202,7 +202,7 @@ flowchart TB
 | 環境 | 用途 | 使えないもの |
 |---|---|---|
 | native_sim | F01、F02、F03、F05、F07、F08、F10、F11、F13と、F06の起動の信号の自動テスト | スレッドの状態(`depends on !ARCH_POSIX`のため)、CPUの負荷(時間が進まないため) |
-| QEMU(`qemu_x86`) | F02、F04、F05、F07、F08、F13、F14と、F06のIPアドレスの自動テスト。リリース前のE2Eテスト(F16) | なし |
+| QEMU(`qemu_x86`) | F02、F04、F05、F07、F08、F13、F14、F19と、F06のIPアドレスの自動テスト。リリース前のE2Eテスト(F16) | なし |
 | QEMU(`qemu_cortex_m3`) | F02とF04の自動テスト | メトリクスとトレースは未確認 |
 | 実機(FRDM-MCXN947) | F06。性能の計測と、各機能の確認 | `POST_KERNEL`より前の処理の時間は計測不可。ソースから読み取ったもので、実機では未確認 |
 

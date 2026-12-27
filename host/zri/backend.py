@@ -5,13 +5,14 @@ import socket
 import tempfile
 import threading
 import time
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .connection import open_target, request_trace
 from .elf import ElfError, check_build, function_names, variable_names
+from .falling import Fall, Watch
 from .history import History, Origin, has_restarted, metric_values, thread_values
 from .measurement import Measurement, from_messages
 from .metrics import Look, compare_looks
@@ -58,6 +59,8 @@ class Reports:
     # When the later look came. Another message may have come after it.
     threads_time: datetime | None = None
     metrics_time: datetime | None = None
+    # The heaps and slabs whose free memory keeps falling, by source and ID.
+    falls: Mapping[tuple[str, int], Fall] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -184,6 +187,7 @@ class Link:
         self._lock = threading.Lock()
         self._snapshot = Snapshot(address=f"{host}:{port}", recording=recording)
         self._last_beat = None  # of any connection, with the time.monotonic() when it came
+        self._watch = Watch()
         self._connection = None
         self._left = threading.Event()
 
@@ -290,13 +294,15 @@ class Link:
             self._keep(lambda history: history.add("threads", now, thread_values(compare_samples(*looks))))
         elif isinstance(message, Metrics):
             looks = _last_two(self._snapshot.reports.metrics, (message, records))
-            self._report(time=now, metrics=looks, metrics_time=now)
-            variables = self._snapshot.reports.names.variables
-            self._keep(lambda history: history.add("metrics", now, metric_values(compare_looks(*looks, variables))))
+            report = compare_looks(*looks, self._snapshot.reports.names.variables)
+            self._report(time=now, metrics=looks, metrics_time=now, falls=self._falls(now, report))
+            self._keep(lambda history: history.add("metrics", now, metric_values(report)))
         elif isinstance(message, Beat):
             restarted = False
             if self._snapshot.reports.beat is None:
                 restarted = self._judge_gap(message)
+                if restarted:
+                    self._watch = Watch()
             self._last_beat = message.uptime_ms, time.monotonic()
             self._report(time=now, beat=message)
             self._keep(lambda history: history.save(now, message.uptime_ms, restarted))
@@ -311,6 +317,13 @@ class Link:
 
     def _report(self, **changes):
         self._update(lambda snapshot: replace(snapshot, reports=replace(snapshot.reports, **changes)))
+
+    def _falls(self, now, report):
+        # Before the first beat of a connection, nobody knows whether the Target has started again.
+        if self._snapshot.reports.beat is None:
+            return {}
+        memories = {(source, item.id): item for source in ("heap", "slab") for item in report.items.get(source, [])}
+        return self._watch.look(now.timestamp(), memories)
 
     def _judge_gap(self, beat):
         """Find out from the first beat of a connection whether the Target has started again.

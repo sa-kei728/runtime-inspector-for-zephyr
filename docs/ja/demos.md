@@ -46,13 +46,13 @@ zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --zephyr ~/zephyrproject/z
 
 | 見るところ | 様子 |
 |---|---|
-| Overview | 約1分後に、`reader_thread`のスタックの残りが少ないという警告が出る。`messages_heap`が、使用率の最も高いメモリになる |
+| Overview | 約1分後に、`reader_thread`のスタックの残りが少ないという警告が出る。`messages_heap`が、使用率の最も高いメモリになる。約100秒後に、`messages_heap`が減り続けているという2つ目の警告が、使い切るまでの時間の目安と一緒に出る |
 | Metrics、History | `messages_heap`の空きが減る一方で、約3分で使い切る。その後は`messages: no_memory`が増え、`messages: handled`は止まる |
 | Threads | `reader_thread`が、CPUはほとんど使わないのに、スタックをだんだん深く使う |
 
-**分かること:** メモリの返し忘れは、値が一度低くなることではなく、線が上に戻らないことに表れます。FWが動けなくなるまでの残り時間も読み取れます。CPUの負荷を見ても、気づけません。
+**分かること:** メモリの返し忘れは、値が一度低くなることではなく、線が上に戻らないことに表れます。ダッシュボードは、このような線を自動で見つけ、FWが動けなくなるまでの時間の目安を示します。CPUの負荷を見ても、気づけません。
 
-**間違いを直すと:** 最初のコマンドの末尾に`-DCONFIG_LEAK_FIXED=y`を付けてビルドします。`messages_heap`はメッセージを扱うたびに空に戻り、警告は出ません。断った深いメッセージの数が`messages: too_deep`に出ます。
+**間違いを直すと:** 最初のコマンドの末尾に`-DCONFIG_LEAK_FIXED=y`を付けてビルドします。`messages_heap`はメッセージを扱うたびに空に戻り、どちらの警告も出ません。断った深いメッセージの数が`messages: too_deep`に出ます。
 
 ## late: 待たされるスレッド
 
