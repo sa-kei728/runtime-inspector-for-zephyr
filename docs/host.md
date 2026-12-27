@@ -56,7 +56,7 @@ You can also start `serve` without an address, and enter it on the page. The his
 | Metrics | What Zephyr itself collects: heaps, memory slabs, CPU load, statistics, and network |
 | Threads | The CPU, the priority, and the stack use of each thread |
 | History | How the metrics and the threads changed, also in earlier runs of the target |
-| Boot | The time of each initialization step, and what got slower than in a saved boot |
+| Boot | The time of each initialization step, and what got slower, or [uses more](#what-uses-more), than in a saved result |
 | Trace | Records what the threads and interrupts do |
 
 ![The Threads screen: CPU, priority, and stack use of each thread](images/dashboard-threads.png)
@@ -164,6 +164,7 @@ USES MORE than allowed (CPU: 1 points, memory: 10% and 128 bytes): stack of read
 - `compare` exits with 3 when the most used bytes of a stack or a heap grew by more than both 10% and 128 bytes, or when the CPU use of a thread, or of all but idle together, grew by more than 1 point. Change the limits with `--limit-percent`, `--limit-bytes`, and `--limit-cpu`. The defaults are provisional until they have been checked on real hardware.
 - `--from 10` begins when the firmware has been up for 10 seconds. Use the same `--from` and `--seconds` for both, because the values depend on what the firmware does in that time. `compare` warns when they differ.
 - When the old result has threads or heaps and the new one has none, `compare` exits with 1. A changed setting then cannot make a check pass.
+- The dashboard shows the same: on the Boot screen, choose the two files under **What got slower?**, and select **Compare**.
 
 ### Threads
 

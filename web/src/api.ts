@@ -141,6 +141,31 @@ export interface Comparison {
   results: { name: string; old: number; new: number }[];
 }
 
+/** The use of one thread or heap in both firmwares. The CPU use is a percentage, and memory is in bytes. */
+export interface UsageChange {
+  name: string;
+  old: number | null;
+  new: number | null;
+  increase: number | null;
+  worse: boolean;
+}
+
+type UsageOrigin = Origin & { start_ms: number; end_ms: number };
+
+export interface UsageComparison {
+  old: UsageOrigin;
+  new: UsageOrigin;
+  warnings: string[];
+  worse: boolean;
+  lacking: string[]; // "threads" or "heaps", when only the old result has them
+  cpu: UsageChange[];
+  stacks: UsageChange[];
+  heaps: UsageChange[];
+  stack_sizes: UsageChange[];
+  added: string[];
+  removed: string[];
+}
+
 export interface Trace {
   state: "none" | "requested" | "recording" | "converting" | "ready" | "failed";
   cannot_start: string | null; // why no trace can be recorded now

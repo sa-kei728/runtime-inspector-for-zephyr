@@ -55,7 +55,8 @@
 | `GET /api/boot` | 起動時間の内訳。`--elf`のファイルから名前を求められれば、`boot --save`と同じ内容を`result`に入れる |
 | `GET /api/threads` | スレッドの状態 |
 | `GET /api/metrics` | 標準のメトリクス。集めていない種類は`collected`が`false`で、必要な設定名を`needs`に入れる |
-| `POST /api/compare` | 2つの保存結果(`old`、`new`)の比較。許容範囲は`limit_percent`と`limit_ms`で変えられる |
+| `POST /api/compare` | 起動時間の2つの保存結果(`old`、`new`)の比較。許容範囲は`limit_percent`と`limit_ms`で変えられる |
+| `POST /api/compare-usage` | 使用量の2つの保存結果の比較([F18](F18-compare-usage.md)、[D-069](../decisions.md))。許容範囲は`limit_percent`、`limit_bytes`、`limit_cpu`で変えられる |
 | `POST /api/trace` | `ms`の長さの記録を依頼し、その状態を返す |
 | `GET /api/trace` | 記録の状態。`none`、`requested`、`recording`、`converting`、`ready`、`failed`のどれか。今は記録できない場合、理由を`cannot_start`に入れる |
 | `GET /api/trace/file` | 最後の記録を変換した、Perfettoで開けるファイル |

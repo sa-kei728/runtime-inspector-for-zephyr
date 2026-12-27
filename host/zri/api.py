@@ -10,12 +10,14 @@ from http import HTTPStatus
 
 from .backend import Backend, CannotRecord, Reports, Snapshot
 from .compare import Limits, compare, limit, warnings
+from .compare_usage import UsageLimits, compare_usage, usage_warnings
 from .connection import DEFAULT_PORT
 from .history import HistoryError, Name, reading
 from .measurement import Measurement
 from .metrics import NEEDS, Group, Load, compare_looks
 from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples
+from .usage import Usage
 
 LONGEST_TRACE_MS = 600_000
 MOST_POINTS = 5000
@@ -152,17 +154,7 @@ def start_trace(backend: Backend, request: object) -> dict:
 
 
 def compare_results(backend: Backend, request: object) -> dict:
-    request = _object(request)
-    results = {}
-    for key in ("old", "new"):
-        try:
-            results[key] = from_json(json.dumps(request.get(key)).encode())
-        except ResultFileError as error:
-            raise ApiError(HTTPStatus.BAD_REQUEST, f"{key}: {error}") from error
-        if not isinstance(results[key], Measurement):
-            reason = "this is a result of zri usage. Compare it in a terminal, with zri compare"
-            raise ApiError(HTTPStatus.BAD_REQUEST, f"{key}: {reason}")
-    old, new = results["old"], results["new"]
+    old, new = _results(request, Measurement, "zri boot")
     comparison = compare(old, new, Limits(_limit(request, "limit_percent", 10), _limit(request, "limit_ms", 1)))
 
     def change(of):
@@ -190,6 +182,53 @@ def compare_results(backend: Backend, request: object) -> dict:
             {"name": after.name, "old": before.result, "new": after.result} for before, after in comparison.results
         ],
     }
+
+
+def compare_usages(backend: Backend, request: object) -> dict:
+    old, new = _results(request, Usage, "zri usage")
+    limits = (_limit(request, "limit_percent", 10), _limit(request, "limit_bytes", 128), _limit(request, "limit_cpu", 1))
+    comparison = compare_usage(old, new, UsageLimits(*limits))
+
+    def rows(changes):
+        return [
+            {
+                "name": of.name,
+                "old": _number(of.old),
+                "new": _number(of.new),
+                "increase": _number(of.increase),
+                "worse": of.worse,
+            }
+            for of in changes
+        ]
+
+    return {
+        "old": {**_origin(old), "start_ms": old.start_ms, "end_ms": old.end_ms},
+        "new": {**_origin(new), "start_ms": new.start_ms, "end_ms": new.end_ms},
+        "warnings": usage_warnings(old, new),
+        "worse": bool(comparison.worse),
+        "lacking": comparison.lacking,
+        "cpu": rows(comparison.cpu),
+        "stacks": rows(comparison.stacks),
+        "heaps": rows(comparison.heaps),
+        "stack_sizes": rows(comparison.sizes),
+        "added": comparison.added,
+        "removed": comparison.removed,
+    }
+
+
+def _results(request, kind, command):
+    """Return the two results of a request, which must both be of this kind."""
+    request = _object(request)
+    results = []
+    for key in ("old", "new"):
+        try:
+            result = from_json(json.dumps(request.get(key)).encode())
+        except ResultFileError as error:
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"{key}: {error}") from error
+        if not isinstance(result, kind):
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"{key}: this is not a result of {command}")
+        results.append(result)
+    return results
 
 
 def history(backend: Backend, query: Mapping[str, str]) -> dict:
@@ -323,7 +362,7 @@ def _lacks(option):
     return f"the firmware does not report this. Build it with {option}."
 
 
-def _origin(measurement: Measurement):
+def _origin(measurement: Measurement | Usage):
     return {
         "time": measurement.time.isoformat(),
         "fw": measurement.fw,
@@ -357,7 +396,7 @@ def _metric(item):
     }
 
 
-def _number(value: Fraction | None):
+def _number(value: Fraction | int | None):
     return None if value is None else float(value)
 
 

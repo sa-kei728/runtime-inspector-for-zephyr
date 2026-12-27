@@ -1,4 +1,4 @@
-"""F18 on the Host side, without Zephyr: the usage command, its result files, the comparison, and its verdict."""
+"""F18 on the Host side, without Zephyr: the usage command, its result files, the comparison, its verdict, and its API."""
 
 import json
 import re
@@ -391,11 +391,73 @@ class CompareUsageTest(ResultTest):
                 self.assertIn("boot --save", err)
                 self.assertIn("usage --save", err)
 
-    def test_the_dashboard_says_where_to_compare_usage(self):
-        backend = Backend(self, 1, target=None)
-        status, answer = backend.post("compare", {"old": SAVED, "new": SAVED})
-        self.assertEqual(status, 400)
-        self.assertIn("zri compare", answer["error"])
+
+class CompareUsageApiTest(CompareUsageTest):
+    """Asks zri serve what the class above asks zri compare."""
+
+    def setUp(self):
+        super().setUp()
+        self.backend = Backend(self, 1, target=None)
+
+    def compare(self, old, new, *options):
+        """Ask both, and check that the backend says the same. Return the answer of zri compare."""
+        code, rows, out, err = super().compare(old, new, *options)
+        limits = {name[2:].replace("-", "_"): float(value) for name, value in zip(options[::2], options[1::2])}
+        request = {"old": {**SAVED, **old}, "new": {**SAVED, **new}, **limits}
+        status, answer = self.backend.post("compare-usage", request)
+        self.assertEqual(status, 200, answer)
+        self.assertEqual(1 if answer["lacking"] else 3 if answer["worse"] else 0, code)
+        titles = {"CPU": answer["cpu"], "STACK": answer["stacks"], "HEAP": answer["heaps"]}
+        worse = {(title, change["name"]) for title, changes in titles.items() for change in changes if change["worse"]}
+        self.assertEqual(worse, {key for key, row in rows.items() if row[3] == "MORE"})
+        self.assertEqual(answer["warnings"], [line.removeprefix("warning: ") for line in err.splitlines()
+                                              if line.startswith("warning: ")])  # fmt: skip
+        return code, rows, out, err
+
+    def test_f18_9_answer(self):
+        new = {
+            "fw": "0.2.0",
+            "end_ms": 15500,
+            "threads": threads(idle=(8000, 152), work=(2000, 700)),
+            "heaps": heaps(demo_heap=1100),
+        }
+        status, answer = self.backend.post("compare-usage", {"old": SAVED, "new": {**SAVED, **new}})
+        self.assertEqual(status, 200)
+        self.assertEqual((answer["old"]["fw"], answer["new"]["fw"]), ("0.1.0", "0.2.0"))
+        self.assertEqual((answer["new"]["start_ms"], answer["new"]["end_ms"]), (5000, 15500))
+        self.assertEqual(
+            [answer[key] for key in ("cpu", "stacks", "heaps", "stack_sizes", "added", "removed", "worse", "lacking")],
+            [
+                [
+                    {"name": "work", "old": 15, "new": 20, "increase": 5, "worse": True},
+                    {"name": "(all but idle)", "old": 20, "new": 20, "increase": 0, "worse": False},
+                    {"name": "idle", "old": 80, "new": 80, "increase": 0, "worse": False},
+                ],
+                [
+                    {"name": "work", "old": 400, "new": 700, "increase": 300, "worse": True},
+                    {"name": "idle", "old": 152, "new": 152, "increase": 0, "worse": False},
+                ],
+                [{"name": "demo_heap", "old": 1000, "new": 1100, "increase": 100, "worse": False}],
+                [{"name": "idle", "old": 320, "new": 1000, "increase": 680, "worse": False}],
+                [],
+                ["thread helper"],
+                True,
+                [],
+            ],
+        )
+
+    def test_wrong_requests(self):
+        for name, path, request, reason in (
+            ("one result", "compare-usage", {"old": SAVED}, "new: "),
+            ("a boot", "compare-usage", {"old": SAVED, "new": SAVED_BOOT}, "new: this is not a result of zri usage"),
+            ("usage as a boot", "compare", {"old": SAVED, "new": SAVED}, "old: this is not a result of zri boot"),
+            ("negative limit", "compare-usage", {"old": SAVED, "new": SAVED, "limit_bytes": -1}, "limit_bytes"),
+            ("text as limit", "compare-usage", {"old": SAVED, "new": SAVED, "limit_cpu": "1"}, "limit_cpu"),
+        ):
+            with self.subTest(name):
+                status, answer = self.backend.post(path, request)
+                self.assertEqual(status, 400)
+                self.assertTrue(answer["error"].startswith(reason), answer["error"])
 
 
 if __name__ == "__main__":

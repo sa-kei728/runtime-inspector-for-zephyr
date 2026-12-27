@@ -27,7 +27,7 @@
 | [F15](features/F15-site.md) | 文書のWebサイト | 完了 |
 | [F16](features/F16-e2e.md) | リリース前のE2Eテスト | 完了 |
 | [F17](features/F17-package.md) | `zri`コマンドとパッケージ | 完了 |
-| [F18](features/F18-compare-usage.md) | 使用量の比較 | 作業中 |
+| [F18](features/F18-compare-usage.md) | 使用量の比較 | 完了 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -35,13 +35,13 @@
 
 要求と仕様の見直しが終わった。矛盾の修正、要求への理由と非機能要求と対応環境の追加、足りない受け入れ条件とテストの追加、[F11](features/F11-target-choice.md)(接続先の選択と、取り違えの防止)、[F12](features/F12-large-firmware.md)(値の多いFWへの対応)まで済み、`v0.3.0`として公開した。
 
-ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。[F16](features/F16-e2e.md)(リリース前のE2Eテスト)も、自動の10項目が開発PCとGitHub Actionsで動く。
+ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。[F16](features/F16-e2e.md)(リリース前のE2Eテスト)も、自動の11項目が開発PCとGitHub Actionsで動く。
 
 [`v0.5.0`](releases/v0.5.0.md)として公開した。クイックスタートは、この版の`.deb`と`pipeline`を使う。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
-ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)を進める。CLIの`zri usage`と`zri compare`で、測って比べられる。次は、ダッシュボードでの比較(F18-9)と、E2Eテストの項目を加える。
+ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)まで済んだ。まだ公開していないので、次の版で公開する。許容値の既定は仮の値で、F06で実機の揺れを測って決め直す。
 
 1. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。動いたら、実機の写真をREADMEに加え、対応環境の表を直す。
 2. 起動時間の一覧を取得できたら、Raspberry Pi Pico Hを使って、F06の「時間を比べる手順」を進める。
@@ -87,6 +87,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: ダッシュボードでも使用量の結果を比べられるようにし([D-069](decisions.md))、E2Eテストに項目E2E-20を加えた。[F18](features/F18-compare-usage.md)を完了にした。
 - 2026-12-27: `zri usage`を加え、`zri compare`で使用量の結果も比べられるようにした([F18](features/F18-compare-usage.md)のF18-1からF18-8)。デモの`leak`の間違いを、スタックとヒープの増加として見つけられる。
 - 2026-12-27: FW間の使用量の比較([F18](features/F18-compare-usage.md)、[D-068](decisions.md)、[issue #92](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/92))の要求と仕様の案を書いた。QEMUで4回ずつ測り、同じFWの揺れが小さいことを確かめた。
 - 2026-12-27: 定期点検のissueが重なって作られる不具合を直した([issue #90](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/90))。ワークフローを動かし、issueができることと、開いたままなら作らないことを確かめた。Wikiは無効にした。
