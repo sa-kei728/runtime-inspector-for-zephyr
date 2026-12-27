@@ -25,7 +25,7 @@
 | [F13](features/F13-easy-setup.md) | 簡単な組み込み | 完了 |
 | [F14](features/F14-demo-apps.md) | 動きのあるデモ | 完了 |
 | [F15](features/F15-site.md) | 文書のWebサイト | 完了 |
-| [F16](features/F16-e2e.md) | リリース前のE2Eテスト | 作業中 |
+| [F16](features/F16-e2e.md) | リリース前のE2Eテスト | 完了 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -82,6 +82,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: F16を完了にした。残っていたF16-5とF16-6を、`v0.4.0`の下書きと、ワークフローの設定を調べるテストで確かめた。
 - 2026-12-27: `v0.4.0`をプレリリースとして公開した。下書きには、E2Eテストの結果の一覧と、テストしたzipが付いた。クイックスタートをこの版と`pipeline`に書き換え、新しいフォルダーで書いてあるとおりに動かして確かめた。
 - 2026-12-27: リリース前のE2Eテストを`main`で動かすと、E2E-02とE2E-06が失敗した。どちらもテストの間違いで、直した([issue #66](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/66)、[#67](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/67)、[D-057](decisions.md))。
 - 2026-12-27: `v0.4.0`のリリースノートを書いた。手動のE2E項目では、Windows 11からの接続、Perfettoでの記録の表示、写真と画面の一致を確かめた。v0.3.0で作ったFW(QEMU)にも、新しいHostからつながった。
