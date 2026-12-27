@@ -36,7 +36,7 @@ class ReleaseTest(unittest.TestCase):
             archive.extractall(self.folder)
         self.assertEqual({name.split("/")[0] for name in names}, {"zri-v1.2.3"})
         self.assertIn("zri-v1.2.3/LICENSE", names)
-        self.assertIn("zri-v1.2.3/zri/web/licenses.md", names)
+        self.assertIn("zri-v1.2.3/zri/web/licenses.md", names)  # F09-8
         self.assertFalse([name for name in names if "__pycache__" in name])
 
         command = [sys.executable, "-m", "zri", "serve", "127.0.0.1", "--port", "1", "--http-port", "0",
@@ -53,7 +53,7 @@ class ReleaseTest(unittest.TestCase):
             connection.close()
             host.kill()
 
-    def test_dashboard_that_is_not_built(self):
+    def test_f09_8_dashboard_without_a_page_or_licenses_is_refused(self):
         for name in ("index.html", "licenses.md"):
             with self.subTest(name):
                 (self.web / name).rename(self.folder / name)

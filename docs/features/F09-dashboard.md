@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 状態 | 完了 |
-| 対応する要求 | REQ-022, REQ-023, REQ-024, REQ-025, REQ-035, REQ-037 |
+| 対応する要求 | REQ-022, REQ-023, REQ-024, REQ-025, REQ-035, REQ-037, REQ-051 |
 | テスト | `tests/test_f09_host.py`, `web/src/dashboard.test.ts`, `web/src/plot.test.ts`, `web/src/App.test.tsx`, `web/src/boot.test.tsx`, `tests/test_make_release.py`, `tests/test_release_notes.py`, `web/e2e/dashboard.spec.ts` |
 
 ## 目的
@@ -87,8 +87,9 @@
 | F09-5 | Node.jsのない環境で、配布物だけを使って画面を開ける | REQ-025 |
 | F09-6 | トレースを記録し、Perfettoで開けるファイルを受け取れる | REQ-024, REQ-037 |
 | F09-7 | 選んだ値の推移を、グラフと表で見られる | REQ-022, REQ-037 |
+| F09-8 | 配布するzipに、画面に含まれるライブラリのライセンス文が入っている。なければ、zipを作らない | REQ-051 |
 
-F09-5を除き、`web/e2e/dashboard.spec.ts`が、代わりのTargetにつないだ`zri serve`と実際のブラウザー(Chromium)で確かめます。すべての画面は、QEMUのデモにつないで目でも確かめました。F09-5は、`tests/test_make_release.py`が、zipを展開し、ほかのプログラムが見つからない状態で動かして確かめます。
+F09-5とF09-8を除き、`web/e2e/dashboard.spec.ts`が、代わりのTargetにつないだ`zri serve`と実際のブラウザー(Chromium)で確かめます。すべての画面は、QEMUのデモにつないで目でも確かめました。F09-5は、`tests/test_make_release.py`が、zipを展開し、ほかのプログラムが見つからない状態で動かして確かめます。F09-8も、このテストが確かめます。
 
 ## 未決事項
 
