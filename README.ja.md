@@ -119,7 +119,7 @@ python3 -m unittest discover tests     # テスト
 
 ## ドキュメント
 
-[Webサイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/README.ja/)なら、メニューからたどって読めます。
+[Webサイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/ja/)なら、メニューからたどって読めます。
 
 - [Board側](docs/ja/board.md)と[Host側](docs/ja/host.md): このツールの使い方
 - [デモ](docs/ja/demos.md): ボードがなくても試せる、値が変わるアプリ
