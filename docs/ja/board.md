@@ -23,7 +23,7 @@ west build -b qemu_x86 -d ~/zri-qemu <リポジトリ>/target/app
 west build -d ~/zri-qemu -t run
 ```
 
-**`native_sim`**は、より早く始められます。
+**native_sim**は、より早く始められます。
 
 ```sh
 west build -b native_sim -d ~/zri-demo <リポジトリ>/target/app
