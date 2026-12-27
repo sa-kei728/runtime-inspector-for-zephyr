@@ -18,7 +18,7 @@ from .metrics import Group, Load, Report
 from .protocol import Hello
 from .threads import Row
 
-VERSION = 1
+VERSION = 1  # When this changes, convert a file with one before when it is opened (D-062).
 BUSY_S = 1  # how long to wait for another zri serve that writes to the same file
 DELETED_AT_ONCE = 100  # looks
 

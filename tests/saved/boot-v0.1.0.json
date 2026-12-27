@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "time": "2026-12-27T10:05:57+00:00",
+  "fw": "0.1.0",
+  "board": "qemu_cortex_m3",
+  "zephyr": "4.5.1",
+  "hz": 12000000,
+  "lost": 0,
+  "main": 114000,
+  "ready": 234000,
+  "steps": [
+    {
+      "level": "PRE_KERNEL_1",
+      "function": "uart_init",
+      "device": "uart@4000c000",
+      "start": null,
+      "end": null,
+      "result": 0
+    },
+    {
+      "level": "PRE_KERNEL_2",
+      "function": "clock_init",
+      "device": null,
+      "start": null,
+      "end": null,
+      "result": 0
+    },
+    {
+      "level": "POST_KERNEL",
+      "function": "slow_init",
+      "device": null,
+      "start": 4294961296,
+      "end": 6000,
+      "result": 0
+    },
+    {
+      "level": "POST_KERNEL",
+      "function": "spi_init",
+      "device": "spi@40008000",
+      "start": 6000,
+      "end": 66000,
+      "result": -5
+    },
+    {
+      "level": "APPLICATION",
+      "function": "app_init",
+      "device": null,
+      "start": 66000,
+      "end": 102000,
+      "result": 0
+    }
+  ]
+}

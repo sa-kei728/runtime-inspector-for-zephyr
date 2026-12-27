@@ -4,6 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,6 +25,8 @@ sys.path.insert(0, str(HOST_DIR))
 from zri.measurement import Measurement, Step  # noqa: E402
 from zri.protocol import Span  # noqa: E402
 from zri.result_file import ResultFileError, from_json, to_json  # noqa: E402
+
+SAVED_BEFORE = Path(__file__).resolve().parent / "saved"  # by the released versions in their names
 
 NAMES = {8373: "uart_init", 8449: "clock_init", 8705: "slow_init", 8961: "spi_init", 9217: "app_init"}
 # What boot --save writes for boot_messages().
@@ -121,7 +124,7 @@ class SaveTest(FakeTargetTest, ResultFileTest):
         self.assertFalse(self.result.exists())
 
 
-class FormatTest(unittest.TestCase):
+class FormatTest(ResultFileTest):
     def test_f03_1_reading_gives_the_same_measurement(self):
         top = 2**32 - 1
         time = datetime(2026, 12, 25, 10, 0, 0, tzinfo=timezone.utc)
@@ -144,6 +147,22 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(
             measurement.steps[3], Step("POST_KERNEL", "spi_init", "spi@40008000", Span(6000, 66000), -5)
         )
+
+    def test_f03_8_result_of_an_older_version(self):
+        files = sorted(SAVED_BEFORE.glob("boot-*.json"))
+        self.assertTrue(files)
+        now = self.directory / "now.json"
+        now.write_text(json.dumps(SAVED))
+        for file in files:
+            with self.subTest(file.name):
+                before = file.read_bytes()
+                expected = from_json(json.dumps(SAVED).encode())
+                self.assertEqual(replace(from_json(before), time=expected.time), expected)
+                code, out, err = run_compare(file, now)
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual({change.difference for change in shown_changes(out)}, {0})  # main() and ready
+                self.assertIn("Same time:", out)
+                self.assertEqual(file.read_bytes(), before)
 
     def assert_rejected(self, data):
         with self.assertRaises(ResultFileError):
