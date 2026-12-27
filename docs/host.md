@@ -210,7 +210,7 @@ zri metrics 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf
  ...
 ```
 
-`CHANGE` is the difference from one second before. For whatever the firmware does not collect, the command names the settings that it needs. The network statistics include the connection of this tool itself, about 3 KB per second in this demo.
+`CHANGE` is the difference from one second before. When a group of `STATS` has several values of the same name, they are numbered, such as `reads (1)` and `reads (2)`. For whatever the firmware does not collect, the command names the settings that it needs. The network statistics include the connection of this tool itself, about 3 KB per second in this demo.
 
 ### Why a thread runs late
 

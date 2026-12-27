@@ -112,7 +112,7 @@ class Metric:
     source: str
     id: int
     name: str | None
-    values: dict[str, int | None]  # None: not measured
+    values: tuple[tuple[str, int | None], ...]  # names may repeat. None: not measured
 
 
 @dataclass(frozen=True)
@@ -171,10 +171,12 @@ def parse(line: bytes, *expected: str) -> Message:
     if not line.endswith(b"\n"):
         raise ProtocolError(f"message is cut off or longer than {MAX_LINE} bytes")
     try:
-        message = json.loads(line)
+        # A dict would drop all but the last value of the same name.
+        message = json.loads(line, object_pairs_hook=tuple)
     except (ValueError, RecursionError) as error:
         raise ProtocolError(f"message is not JSON: {line[:80]!r}") from error
-    if not isinstance(message, dict) or message.get("type") not in expected:
+    message = dict(message) if isinstance(message, tuple) else {}
+    if message.get("type") not in expected:
         raise ProtocolError(f"expected a message of type {' or '.join(expected)}, got {line[:80]!r}")
     return PARSERS[message["type"]](message)
 
@@ -246,14 +248,14 @@ def _metrics(message):
 
 
 def _metric(message):
-    values = field(message, "values", dict)
-    if not all(key.isprintable() for key in values):
-        raise ProtocolError(f"the name of a value has control characters: {list(values)!r}")
+    values = field(message, "values", tuple)
+    if not all(key.isprintable() for key, _ in values):
+        raise ProtocolError(f"the name of a value has control characters: {[key for key, _ in values]!r}")
     return Metric(
         source=source(message.get("source")),
         id=number(message, "id", ADDRESS),
         name=or_none(field, message, "name", str),
-        values={key: or_none(number, values, key, UINT64) for key in values},
+        values=tuple((key, or_none(number, {key: value}, key, UINT64)) for key, value in values),
     )
 
 
