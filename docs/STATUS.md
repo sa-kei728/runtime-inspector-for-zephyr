@@ -33,7 +33,7 @@
 
 要求と仕様の見直しが終わった。矛盾の修正、要求への理由と非機能要求と対応環境の追加、足りない受け入れ条件とテストの追加、[F11](features/F11-target-choice.md)(接続先の選択と、取り違えの防止)、[F12](features/F12-large-firmware.md)(値の多いFWへの対応)まで済み、`v0.3.0`として公開した。
 
-ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。次は、[F16](features/F16-e2e.md)(リリース前のE2Eテスト)を作る。仕様と[テスト仕様書](e2e.md)は決まっていて、残りは実行する仕組み。
+ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。次は、[F16](features/F16-e2e.md)(リリース前のE2Eテスト)を作る。自動の10項目は、開発PCとGitHub Actionsで動く。残りは、次のリリースの下書きに結果が付くこと(F16-5、F16-6)の確認。並行して、文書のサイトの言語の切り替え([issue #57](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/57))を進める。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -80,6 +80,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: リリース前のE2Eテストを、1つのコマンドとGitHub Actionsで実行できるようにした([D-055](decisions.md))。最初の実行で、切断の直前のグラフが途切れる不具合が見つかり、直した([issue #58](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/58))。
 - 2026-12-27: F16(リリース前のE2Eテスト)の要求と仕様、[テスト仕様書](e2e.md)を書いた。自動10項目、手動4項目、今はできない5項目([issue #53](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/53))。
 - 2026-12-27: GitHub Actionsで、結果が変わらないテストを省くようにした([D-054](decisions.md)、[issue #54](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/54))。`main`の保護も有効にした([D-053](decisions.md))。
 - 2026-12-27: 不具合、開発アイテム、後でやることを、型(Bug、Feature、Task)の付いたGitHubのissueで管理するルールを決めた。人のためのフォームと、エージェントのためのスキル`track-work`を用意した。この文書にあった未解決事項7件は、issueに移した。

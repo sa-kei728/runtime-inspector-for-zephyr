@@ -4,28 +4,35 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
 
 ## Release
 
-1. Write `docs/releases/VERSION.md`, and merge it into `main`. The version looks like `v1.2.3`. You can start from the file of the last release.
-2. Tag that commit on `main`, and push the tag:
+1. Read the [plan of the end-to-end tests](../e2e.md) (Japanese). Add an item for what is new.
+2. Run them on `main`, in the project folder or on GitHub. They take the archive, real firmware in QEMU, and a browser:
+
+   ```sh
+   gh workflow run e2e.yml --ref main
+   ```
+
+   The page of the run shows what has passed, and what nobody has checked. Then do the items that a person has to do.
+3. Write `docs/releases/VERSION.md` with the results of those items, and merge it into `main`. The version looks like `v1.2.3`. You can start from the file of the last release.
+4. Tag that commit on `main`, and push the tag:
 
    ```sh
    git tag v1.2.3
    git push origin v1.2.3
    ```
 
-3. GitHub Actions runs every test, and then makes a draft of the release with the archive and the notes. Check it on GitHub, and publish it there.
-4. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
+5. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive that was tested, and the results. Check it on GitHub, and publish it there.
+6. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
 
 ## Release by hand
 
-These commands do what GitHub Actions does after the tests. They need Node.js 22 or later, Python 3.12 or later, and [GitHub CLI](https://cli.github.com/). Run them in the repository, with the tag checked out and nothing changed:
+These commands do what GitHub Actions does. They need Linux with Zephyr as on the [board side](../board.md), Node.js 22 or later with the browser of [web/README.md](../../web/README.md), Python 3.12 or later, and [GitHub CLI](https://cli.github.com/). Run them in the repository, with the tag checked out and nothing changed:
 
 ```sh
 git switch --detach v1.2.3
 npm --prefix web ci
-npm --prefix web run build
-python3 scripts/make_release.py v1.2.3
+ZRI_VERSION=v1.2.3 npm --prefix web run e2e:release
 python3 scripts/release_notes.py v1.2.3 build/notes.md
-gh release create v1.2.3 build/zri-v1.2.3.zip --title v1.2.3 --notes-file build/notes.md --verify-tag --prerelease --draft
+gh release create v1.2.3 build/zri-v1.2.3.zip build/e2e-v1.2.3.md --title v1.2.3 --notes-file build/notes.md --verify-tag --prerelease --draft
 ```
 
 ## Make the notes again

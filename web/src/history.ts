@@ -58,7 +58,7 @@ export function addSample(
 ): readonly Sample[] {
   const last = history.at(-1);
   if (last && time <= last.time) return history;
-  const missed = last !== undefined && gaps.some((gap) => Date.parse(gap.start) >= last.time);
+  const missed = last !== undefined && gaps.some(({ start }) => Date.parse(start) >= last.time && Date.parse(start) < time);
   return [
     ...history.filter((sample) => sample.time >= time - KEPT_MS),
     { time, startsSegment: interrupted || missed, values },

@@ -36,6 +36,12 @@ $env:ZRI_PYTHON = "wsl -d Ubuntu-24.04 -- python3"
 npm run e2e
 ```
 
+## Before a release
+
+`npm run e2e:release` tests what a user does, from the archive to the browser, with real firmware. The [plan](../docs/e2e.md) (Japanese) has the items. It takes about two minutes and writes the result of each item to `build/e2e-v0.0.0.md`.
+
+It needs Zephyr in `~/zephyrproject`, as on the [board side](../docs/board.md), and the browser from above. On Windows, Python and Zephyr can be in WSL2, with `ZRI_PYTHON` as above. It builds the page and the archive first. To test an archive that exists, name it in `ZRI_ZIP`, and run `npx playwright test --config=playwright.release.config.ts`.
+
 ## Pictures of the documents
 
 `npm run screenshots` takes the pictures in `docs/images/` again. It takes about a minute. It needs the browser of `npm run e2e`, and the demo `pipeline` in QEMU, as [demos.md](../docs/demos.md#run-a-demo) says. Start `zri serve` from the clone in the folder `host`, with a new file for the history, so that the pictures show no folder of yours:

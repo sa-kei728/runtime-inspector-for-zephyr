@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that requirements, feature specifications, acceptance conditions, tests, source files, and links agree.
+"""Check that requirements, feature specifications, acceptance conditions, tests, the plan of the end-to-end tests, source files, and links agree.
 
 Usage: python3 scripts/check_docs.py [repository root]
 
@@ -12,11 +12,13 @@ from pathlib import Path
 
 STATES = ("未着手", "作業中", "完了")
 GUIDE = "手引き"  # requirements covered by the guide instead of a feature
+MUST = "必須"
 WITHDRAWN = "取り下げ"
 
 REQ_ID = re.compile(r"REQ-\d{3}")
 FEATURE_ID = re.compile(r"F\d{2}")
 CONDITION_ID = re.compile(r"F\d{2}-\d+")
+PLANNED_ID = re.compile(r"E2E-\d{2}")
 CONDITION_IN_TEST = re.compile(r"(?<![A-Za-z0-9])[Ff](\d{2})[-_](\d+)(?!\d)")  # F01-2, or f01_2 in a name
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
@@ -163,6 +165,25 @@ def check_status(root, features, problems):
             )
 
 
+def check_plan(root, requirements, features, problems):
+    """Check that the plan of the end-to-end tests says for each requirement that must be met how it is tested."""
+    rows = table_rows((root / "docs/e2e.md").read_text(encoding="utf-8"))
+    planned = [row[0] for row in rows if PLANNED_ID.fullmatch(row[0])]
+    for item in sorted({item for item in planned if planned.count(item) > 1}):
+        problems.append(f"e2e.md: {item} is defined twice")
+    cells = " ".join(cell for row in rows for cell in row)
+    named = set(REQ_ID.findall(cells))
+    for req in sorted(named):
+        if requirements.get(req) is None:
+            problems.append(f"e2e.md: {req} is not a valid requirement")
+    for row in table_rows((root / "docs/requirements.md").read_text(encoding="utf-8")):
+        if REQ_ID.fullmatch(row[0]) and MUST in row[3:4] and row[0] not in named:
+            problems.append(f"e2e.md: {row[0]} is missing. Say how it is tested before a release, or why it is not")
+    defined = {condition for spec in features.values() for condition in spec["conditions"]}
+    for condition in sorted(set(CONDITION_ID.findall(cells)) - defined):
+        problems.append(f"e2e.md: {condition} is not defined in any specification")
+
+
 def check_architecture(root, problems):
     """Check that the overall specification names every source file, so that its diagrams stay complete."""
     text = (root / "docs/architecture.md").read_text(encoding="utf-8")
@@ -192,6 +213,7 @@ def check(root):
     check_traceability(requirements, features, problems)
     check_conditions(root, features, problems)
     check_status(root, features, problems)
+    check_plan(root, requirements, features, problems)
     check_architecture(root, problems)
     check_links(root, problems)
     return problems
