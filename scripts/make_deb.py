@@ -39,8 +39,9 @@ Description: Runtime Inspector for Zephyr
  Measures the boot time of Zephyr firmware, compares versions, and monitors
  threads and metrics over TCP/IP, in the terminal or in a browser.
  .
- The firmware needs the agent of the same version. This project is not part of
- the Zephyr Project.
+ The firmware needs the agent of this project. The notes of each release say
+ whether you have to build it again. This project is not part of the Zephyr
+ Project.
 """
 COPYRIGHT = f"""\
 {{license}}
