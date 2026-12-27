@@ -87,6 +87,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: テンプレートに加わったルールを、作業の前に確かめて取り込むようにした([D-070](decisions.md)、[issue #97](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/97))。了承されたプルリクエストをAIがマージするルールも取り込んだ。
 - 2026-12-27: ダッシュボードでも使用量の結果を比べられるようにし([D-069](decisions.md))、E2Eテストに項目E2E-20を加えた。[F18](features/F18-compare-usage.md)を完了にした。
 - 2026-12-27: `zri usage`を加え、`zri compare`で使用量の結果も比べられるようにした([F18](features/F18-compare-usage.md)のF18-1からF18-8)。デモの`leak`の間違いを、スタックとヒープの増加として見つけられる。
 - 2026-12-27: FW間の使用量の比較([F18](features/F18-compare-usage.md)、[D-068](decisions.md)、[issue #92](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/92))の要求と仕様の案を書いた。QEMUで4回ずつ測り、同じFWの揺れが小さいことを確かめた。

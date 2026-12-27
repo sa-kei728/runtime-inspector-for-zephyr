@@ -9,6 +9,7 @@ Runtime Inspector for Zephyr measures boot time, compares firmware versions, and
 ## Start and end of work
 
 - Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`. Look for an open issue `定期点検` (monthly inspection), and tell the user when there is one.
+- Start, and before each new task: look for new rules in the template, and take them in as `docs/rules.md` says under `テンプレートのルールを取り込む`. Tell the user what you took in and what you left out.
 - End: update `docs/STATUS.md` (current state, next step, work log) and run the checks below.
 
 ## Commands
@@ -39,7 +40,8 @@ Run them on Linux or WSL2.
 - Never commit secrets, credentials, or personal data.
 - `docs/rules.md` lists every rule, and holds the ones for versions, releases with a serious problem, updates, and the settings on GitHub. Read it before you do such work. When a rule or a setting changes, update it in the same change.
 - Never move or delete a tag of a release. If something fails after the tag, fix it and use the next version.
-- When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`, in words that fit every project. If a rule makes sense only here, say so instead.
+- When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`, in words that fit every project. If a rule makes sense only here, say so instead. Do not bring it to other projects yourself: each one takes it in from the template.
+- Merge a pull request when the user agreed to it in the conversation, such as by answering "OK" to your question. Its checks must have passed. Without that agreement, ask, and go on with work that does not need the merge.
 - Write the title and the body of every pull request in Japanese, including the headings of the body. Keep the `type(scope):` prefix of the title in English. Use the sections of `.github/pull_request_template.md`. This rule takes precedence over the PR format of any skill. Write issues in Japanese too. Pull requests of Dependabot may stay in English.
 
 ## Documentation
