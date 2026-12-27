@@ -12,30 +12,29 @@
 
 ## Quick Start
 
-See the demo in your browser, without any hardware. You need Linux or WSL2 with Python 3.12 or later, and [Zephyr v4.5.1 with its SDK](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html) in `~/zephyrproject`.
+See the demo in your browser, without any hardware. You need Ubuntu 24.04, Ubuntu 26.04, or Debian 13, also in WSL2, and [Zephyr v4.5.1 with its SDK](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html) in `~/zephyrproject`.
 
 **Terminal 1: the board side.** Build the demo [`pipeline`](docs/demos.md#pipeline-a-load-that-comes-and-goes) with the agent in it, and run it in QEMU:
 
 ```sh
-git clone --branch v0.4.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
+git clone --branch v0.5.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
 west build -p -S zri -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/samples/pipeline -- -DEXTRA_ZEPHYR_MODULES=$HOME/zri-quickstart/target
 west build -d ~/zri-qemu -t run
 ```
 
-**Terminal 2: the host side.** Download the release, and start the dashboard:
+**Terminal 2: the host side.** Install the host, and start the dashboard:
 
 ```sh
 cd ~/zri-quickstart
-curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.4.0/zri-v0.4.0.zip
-python3 -m zipfile -e zri-v0.4.0.zip .
-cd zri-v0.4.0
-python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
+curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.5.0/zri_0.5.0_all.deb
+sudo apt install ./zri_0.5.0_all.deb
+zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
 Open <http://127.0.0.1:8243/>. With WSL2, a browser on Windows works too. The load of the CPU changes every 15 seconds: it goes up in two steps, and falls back.
 
-To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1.
+To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1. To remove the host, run `sudo apt remove zri`. On other systems, [use the archive](docs/host.md#install) instead of the package.
 
 ## What it does
 
@@ -62,7 +61,7 @@ Zephyr already has good tools for many of these questions, and this project does
 %%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
   subgraph host["Host side: your computer"]
-    browser["Browser"] -- "HTTP, this computer only" --> zri["python3 -m zri<br>(Python)"]
+    browser["Browser"] -- "HTTP, this computer only" --> zri["zri<br>(Python)"]
   end
   subgraph board["Board side: your firmware"]
     agent["ZRI agent<br>(Zephyr module, C)"] --- app["Your application"]
@@ -74,7 +73,7 @@ flowchart TB
 |---|---|---|
 | What it is | The firmware, on a board or in a simulator | The computer that you look at it with |
 | What you need | Linux or WSL2, Zephyr v4.5.1 and its SDK | Python 3.12 or later, and a browser |
-| What you do | 1. Build your application with the agent in it: two more options of `west build`<br>2. Give the firmware an IP address<br>3. Run it | 1. Unpack a [release](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)<br>2. Run `python3 -m zri serve ADDRESS`<br>3. Open the page |
+| What you do | 1. Build your application with the agent in it: two more options of `west build`<br>2. Give the firmware an IP address<br>3. Run it | 1. [Install](docs/host.md#install) a [release](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)<br>2. Run `zri serve ADDRESS`<br>3. Open the page |
 | Details | **[Board side](docs/board.md)** | **[Host side](docs/host.md)** |
 
 The connection has no authentication and no encryption. Enable the agent only in development builds, on a network you trust.

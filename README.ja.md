@@ -12,30 +12,29 @@
 
 ## クイックスタート
 
-実機なしで、デモの様子をブラウザーで見られます。LinuxまたはWSL2と、Python 3.12以降、`~/zephyrproject`に入れた[Zephyr v4.5.1とSDK](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)が必要です。
+実機なしで、デモの様子をブラウザーで見られます。Ubuntu 24.04、Ubuntu 26.04、Debian 13のどれか(WSL2でもよい)と、`~/zephyrproject`に入れた[Zephyr v4.5.1とSDK](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)が必要です。
 
 **端末1: Board側。** デモの[`pipeline`](docs/ja/demos.md#pipeline-増えたり減ったりする負荷)にAgentを組み込んでビルドし、QEMUで動かします。
 
 ```sh
-git clone --branch v0.4.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
+git clone --branch v0.5.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
 west build -p -S zri -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/samples/pipeline -- -DEXTRA_ZEPHYR_MODULES=$HOME/zri-quickstart/target
 west build -d ~/zri-qemu -t run
 ```
 
-**端末2: Host側。** リリースをダウンロードし、ダッシュボードを起動します。
+**端末2: Host側。** Hostを入れ、ダッシュボードを起動します。
 
 ```sh
 cd ~/zri-quickstart
-curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.4.0/zri-v0.4.0.zip
-python3 -m zipfile -e zri-v0.4.0.zip .
-cd zri-v0.4.0
-python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
+curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.5.0/zri_0.5.0_all.deb
+sudo apt install ./zri_0.5.0_all.deb
+zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
 <http://127.0.0.1:8243/>を開きます。WSL2の場合は、Windowsのブラウザーでも開けます。CPUの負荷が15秒ごとに変わり、2段階で上がってから元に戻ります。
 
-終えるときは、端末2でCtrl+C、端末1でCtrl+Aに続けてXを押します。
+終えるときは、端末2でCtrl+C、端末1でCtrl+Aに続けてXを押します。Hostを削除するには、`sudo apt remove zri`を実行します。ほかのOSでは、パッケージの代わりに[zipを使います](docs/ja/host.md#用意する)。
 
 ## できること
 
@@ -62,7 +61,7 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 %%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
   subgraph host["Host側: 自分のPC"]
-    browser["ブラウザー"] -- "HTTP(同じPCの中だけ)" --> zri["python3 -m zri<br>(Python)"]
+    browser["ブラウザー"] -- "HTTP(同じPCの中だけ)" --> zri["zri<br>(Python)"]
   end
   subgraph board["Board側: 自分のFW"]
     agent["ZRIのAgent<br>(Zephyrモジュール、C)"] --- app["自分のアプリ"]
@@ -74,7 +73,7 @@ flowchart TB
 |---|---|---|
 | 何のことか | ボードやシミュレーターで動くFW | FWの様子を見るPC |
 | 必要なもの | LinuxまたはWSL2、Zephyr v4.5.1とSDK | Python 3.12以降、ブラウザー |
-| やること | 1. Agentを加えて、自分のアプリをビルドする(`west build`に指定を2つ足す)<br>2. FWにIPアドレスを設定する<br>3. 動かす | 1. [リリース](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)を展開する<br>2. `python3 -m zri serve アドレス`を実行する<br>3. 画面を開く |
+| やること | 1. Agentを加えて、自分のアプリをビルドする(`west build`に指定を2つ足す)<br>2. FWにIPアドレスを設定する<br>3. 動かす | 1. [リリース](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)を[入れる](docs/ja/host.md#用意する)<br>2. `zri serve アドレス`を実行する<br>3. 画面を開く |
 | 詳しい手順 | **[Board側](docs/ja/board.md)** | **[Host側](docs/ja/host.md)** |
 
 接続に認証と暗号化はありません。Agentは、開発用のビルドでだけ有効にし、信頼できるネットワークで使ってください。

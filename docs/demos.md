@@ -18,11 +18,10 @@ west build -p -S zri -b qemu_x86 -d ~/zri-try <repository>/target/samples/<demo>
 west build -d ~/zri-try -t run
 ```
 
-**Terminal 2: the host side.** This needs the dashboard, which you [build once](../web/README.md) in a clone. Without it, use the commands `metrics` and `threads`:
+**Terminal 2: the host side.** [Install](host.md#install) the host first:
 
 ```sh
-cd <repository>/host
-python3 -m zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
+zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
 Then open <http://127.0.0.1:8243/>.
@@ -68,8 +67,8 @@ A thread handles about nine messages in a second, and makes two mistakes. It doe
 The command `intervals` names the reason. The target serves one host at a time, so end `serve` with Ctrl+C first:
 
 ```sh
-python3 -m zri trace 127.0.0.1 --ms 300 --save ~/late --zephyr ~/zephyrproject/zephyr
-python3 -m zri intervals ~/late control_thread --zephyr ~/zephyrproject/zephyr
+zri trace 127.0.0.1 --ms 300 --save ~/late --zephyr ~/zephyrproject/zephyr
+zri intervals ~/late control_thread --zephyr ~/zephyrproject/zephyr
 ```
 
 ```text

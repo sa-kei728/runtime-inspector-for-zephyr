@@ -18,11 +18,10 @@ west build -p -S zri -b qemu_x86 -d ~/zri-try <リポジトリ>/target/samples/<
 west build -d ~/zri-try -t run
 ```
 
-**端末2: Host側。** cloneでは、ダッシュボードの画面を[一度ビルド](../../web/README.md)しておく必要があります。画面がなければ、`metrics`と`threads`のコマンドを使ってください。
+**端末2: Host側。** 先に、Hostを[入れて](host.md#用意する)おきます。
 
 ```sh
-cd <リポジトリ>/host
-python3 -m zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
+zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
 その後、<http://127.0.0.1:8243/>を開きます。
@@ -68,8 +67,8 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --zephyr ~/zeph
 原因は、`intervals`コマンドが名前で示します。Targetは一度に1つの相手としかつながらないので、先に`serve`をCtrl+Cで終えてください。
 
 ```sh
-python3 -m zri trace 127.0.0.1 --ms 300 --save ~/late --zephyr ~/zephyrproject/zephyr
-python3 -m zri intervals ~/late control_thread --zephyr ~/zephyrproject/zephyr
+zri trace 127.0.0.1 --ms 300 --save ~/late --zephyr ~/zephyrproject/zephyr
+zri intervals ~/late control_thread --zephyr ~/zephyrproject/zephyr
 ```
 
 ```text
