@@ -39,6 +39,8 @@
 
 [`v0.6.0`](releases/v0.6.0.md)まで公開した。クイックスタートは、この版の`.deb`と`pipeline`を使う。
 
+[`v0.7.0`](releases/v0.7.0.md)は、リリースノートまで用意した。利用者の確認を得てから、`main`にタグを付け、下書きを確かめて公開する。公開した後に、クイックスタートの版を変える。
+
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
 ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)まで済み、`v0.6.0`で公開した。許容値の既定は仮の値で、F06で実機の揺れを測って決め直す。
@@ -89,6 +91,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-28: `v0.7.0`の[リリースノート](releases/v0.7.0.md)を書いた。`main`でE2Eテストの自動の11項目が通り、手動の4項目も確かめた。`v0.3.0`のタグからビルドしたFWとつながることも、QEMUで確かめた。
 - 2026-12-28: 利用者が不在の時間帯の進め方を、[ルール](rules.md#4-プルリクエストとmain)に加えた([D-074](decisions.md))。
 - 2026-12-28: Targetのテストのジョブの上限を、部品の配布元が遅くても打ち切られないように40分に延ばした([D-073](decisions.md)、[issue #108](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/108))。
 - 2026-12-28: `zri metrics`でも、端末の高さに収まらないときは、行の多い表から短くして書き換えるようにした([F07](features/F07-standard-metrics.md)のF07-10とF07-11、[D-072](decisions.md)、[issue #112](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/112))。
