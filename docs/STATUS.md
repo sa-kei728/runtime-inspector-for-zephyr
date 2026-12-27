@@ -80,6 +80,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: リリース前のE2Eテストを`main`で動かすと、E2E-02とE2E-06が失敗した。どちらもテストの間違いで、直した([issue #66](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/66)、[#67](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/67)、[D-057](decisions.md))。
 - 2026-12-27: 日本語の文書の2か所で、太字の記号`**`がそのまま表示されていたのを直した([issue #63](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/63))。サイトのテストで見つかるようにした。
 - 2026-12-27: 文書のサイトを英語と日本語に分け、どのページからも切り替えられるようにした([D-056](decisions.md)、[issue #57](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/57))。日本語のページのアドレスが変わった。
 - 2026-12-27: リリース前のE2Eテストを、1つのコマンドとGitHub Actionsで実行できるようにした([D-055](decisions.md))。最初の実行で、切断の直前のグラフが途切れる不具合が見つかり、直した([issue #58](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/58))。

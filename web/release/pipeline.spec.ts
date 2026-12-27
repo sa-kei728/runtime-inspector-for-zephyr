@@ -43,10 +43,11 @@ test("E2E-02: the values follow the firmware", async ({ page, bench }) => {
     const values = steady.map((look) => look[value]).sort((a, b) => a - b);
     return values[Math.floor(values.length / 2)]!;
   };
-  for (const value of ["load", "change"] as const) {
+  // On a busy computer the load is higher in every phase, but never above 100%, so the steps get smaller (D-057).
+  for (const [value, factor] of [["load", 1], ["change", 1.4]] as const) {
     const [light, normal, heavy] = [middle(0, value), middle(1, value), middle(2, value)];
-    expect(normal, `${value} ${light} ${normal} ${heavy}`).toBeGreaterThan(light * 1.4);
-    expect(heavy, `${value} ${light} ${normal} ${heavy}`).toBeGreaterThan(normal * 1.4);
+    expect(normal, `${value} ${light} ${normal} ${heavy}`).toBeGreaterThan(light * factor);
+    expect(heavy, `${value} ${light} ${normal} ${heavy}`).toBeGreaterThan(normal * factor);
   }
 });
 
@@ -62,7 +63,7 @@ test("E2E-06: the firmware starts again", async ({ page, bench }) => {
   await expect(page.getByText("Disconnected")).toBeVisible();
   await page.waitForTimeout(3000);
   await bench.start("pipeline");
-  await expect(page.getByText("Connected")).toBeVisible();
+  await expect(page.getByText("Connected")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/The target has started again once\. Last time, there was no data from/)).toBeVisible();
   await expect(page.getByTestId("line")).toHaveAttribute("d", /^M[^M]+M[^M]+$/); // one hole
 

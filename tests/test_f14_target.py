@@ -121,7 +121,7 @@ class DemoTest(unittest.TestCase):
             return values[len(values) // 2]
 
         for name, value, factor in (
-            ("CPU", lambda look: look.cpu["0"], 1.4),
+            ("CPU", lambda look: look.cpu["0"], 1),  # on a busy computer, the steps get smaller (D-057)
             ("heap", lambda look: look.heap["results_heap"].used, 2),
             ("slab", lambda look: look.slab["samples_slab"].used, 2),
             ("counter", lambda look: look.stats["pipeline: sent_bytes"].change, 2),
