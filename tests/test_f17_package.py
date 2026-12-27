@@ -100,8 +100,9 @@ class InstalledTest(unittest.TestCase):
 
         def run(system):
             command = ["docker", "run", "--rm", "-v", f"{Path(PACKAGE).resolve()}:/zri.deb:ro",
-                       "-v", f"{ROOT}:/repository:ro", system, "bash", "/repository/tests/installed_package.sh"]  # fmt: skip
-            return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=400)
+                       "-v", f"{ROOT}:/repository:ro", system,
+                       "timeout", "300", "bash", "/repository/tests/installed_package.sh"]  # fmt: skip
+            return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
         with ThreadPoolExecutor() as pool:
             for system, done in zip(SYSTEMS, pool.map(run, SYSTEMS)):

@@ -21,7 +21,7 @@ for _ in range(100):
         time.sleep(0.1)
 assert '<div id="root">' in page, page
 PYTHON
-kill -INT $serve
+kill $serve # not -INT, which a program in the background of a script ignores
 wait $serve || true
 
 echo "F17-3: other modules in the folder and a virtual environment do not matter"
