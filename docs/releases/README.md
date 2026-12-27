@@ -20,7 +20,7 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
    git push origin v1.2.3
    ```
 
-5. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there. If something fails, do not move the tag. Correct it on `main`, and start again with the next version.
+5. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there. If something fails, do not move the tag. Correct it on `main`, rename the file of the notes to the next version, and start again with that version. The documentation site leaves out a tag without notes.
 6. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
 
 ## A release with a serious problem
