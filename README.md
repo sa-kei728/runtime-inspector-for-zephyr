@@ -8,7 +8,7 @@
 
 ![The Overview screen of the dashboard: the load of the CPU over the last minute, the fullest memory, and the busiest threads](docs/images/dashboard-overview.png)
 
-*The demo app in QEMU. Values from a simulator do not represent the performance of real hardware.*
+*The demo [`pipeline`](docs/demos.md) in QEMU. Values from a simulator do not represent the performance of real hardware.*
 
 ## Quick Start
 
@@ -118,6 +118,7 @@ The dashboard has its own checks, which need Node.js. See [web/README.md](web/RE
 ## Documentation
 
 - [Board side](docs/board.md) and [host side](docs/host.md): how to use this tool
+- [Demos](docs/demos.md): applications whose values change, to try it without a board
 - [Guide to existing tools](docs/guide/README.md)
 - [Development tools](docs/tools.md)
 - [Agent harness](docs/harness.md)

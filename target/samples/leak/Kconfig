@@ -1,0 +1,17 @@
+config LEAK_FIXED
+	bool "Without the two mistakes"
+	help
+	  Give the memory of every message back, and refuse messages that are
+	  nested too deeply.
+
+config LEAK_HEAP_SIZE
+	int "Bytes of the heap for the messages"
+	default 16384
+	help
+	  The mistake uses up about 85 bytes in a second.
+
+config LEAK_SECONDS_PER_LEVEL
+	int "Seconds until the messages are nested one level deeper"
+	default 5
+
+source "Kconfig.zephyr"

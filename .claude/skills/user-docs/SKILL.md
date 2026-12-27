@@ -12,9 +12,10 @@ The README grew into one long text once, because each feature added a paragraph 
 | `README.md` | What the project is, a picture, Quick Start, the two sides in short, supported environments, links | Options, special cases, how a feature works |
 | `docs/board.md` | Everything done on the side of the firmware: the module, `CONFIG_` settings, boards, network | Commands of the Host |
 | `docs/host.md` | Everything done on the computer that looks at it: installing, the dashboard, commands, history, API | Settings of the firmware. Link to `docs/board.md` instead |
+| `docs/demos.md` | The demos of `target/samples`: how to run them, where to look, what it means | How to use the tool with an application of one's own |
 | `docs/architecture.md` | The software of each side by OSI layer, in Japanese | Instructions for users |
 
-The translations are `README.ja.md`, `docs/ja/board.md`, and `docs/ja/host.md`. Change them in the same change, with the same sections, commands, and pictures.
+The translations are `README.ja.md`, `docs/ja/board.md`, `docs/ja/host.md`, and `docs/ja/demos.md`. Change them in the same change, with the same sections, commands, and pictures.
 
 ## README
 
@@ -35,7 +36,7 @@ Keep these sections, in this order. A new feature gets one row in a table, not a
 
 ## Pictures
 
-- Take them with `npm run screenshots`, as `web/README.md` says, from the demo of `target/app`. Do not edit them by hand. Take them again when a screen changes.
+- Take them with `npm run screenshots`, as `web/README.md` says, from the demo `pipeline`. Do not edit them by hand. Take them again when a screen changes.
 - Look at every picture before you use it. It must not show a user name, a home folder, or an address of a real network.
 - A picture of a simulator must show the banner that says so, or the text next to it must say so.
 - When the tool runs on a real board, add a photo of it. Ask the user for the photo. Look for serial numbers, MAC addresses, labels, and faces in it. Until then, do not suggest that such a photo exists.
