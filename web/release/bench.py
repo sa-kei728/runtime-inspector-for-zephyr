@@ -62,7 +62,9 @@ class Bench:
         return self.firmware[name]
 
     def start(self, name):
-        self.running[name] = self.zephyr.start_in_qemu(self, self.folder / name, self.firmware[name]["port"])
+        # A backend may be waiting for this firmware, and would take its only connection.
+        wait = self.backend is None
+        self.running[name] = self.zephyr.start_in_qemu(self, self.folder / name, self.firmware[name]["port"], wait)
 
     def stop(self, name):
         self.running.pop(name)()

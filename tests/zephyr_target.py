@@ -108,10 +108,11 @@ def run_in_qemu(directory, last_line):
     raise AssertionError(f"QEMU did not print {last_line!r}\n{''.join(lines)}")
 
 
-def start_in_qemu(test_class, directory, port):
+def start_in_qemu(test_class, directory, port, wait=True):
     """Run a build until the tests of the class end. Return once it greets the Host on the port.
 
-    Call what it returns to stop it earlier.
+    Call what it returns to stop it earlier. Do not wait while a Host is connecting to the same port:
+    the firmware talks to one at a time, and greets nobody else.
     """
     console = directory / "console.txt"
     with console.open("wb") as output:
@@ -124,7 +125,7 @@ def start_in_qemu(test_class, directory, port):
 
     test_class.addClassCleanup(stop)
     deadline = time.monotonic() + 30
-    while True:
+    while wait:
         # QEMU itself accepts the connection, even while the firmware does not listen yet.
         with contextlib.suppress(OSError):
             with socket.create_connection(("127.0.0.1", port), timeout=1) as connection:
@@ -133,6 +134,7 @@ def start_in_qemu(test_class, directory, port):
         if qemu.poll() is not None or time.monotonic() > deadline:
             raise AssertionError(f"no hello from QEMU\n{console.read_text(errors='replace')}")
         time.sleep(0.1)
+    return stop
 
 
 @contextlib.contextmanager
