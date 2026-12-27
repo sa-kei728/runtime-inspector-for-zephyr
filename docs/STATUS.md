@@ -27,7 +27,7 @@
 | [F15](features/F15-site.md) | 文書のWebサイト | 完了 |
 | [F16](features/F16-e2e.md) | リリース前のE2Eテスト | 完了 |
 | [F17](features/F17-package.md) | `zri`コマンドとパッケージ | 完了 |
-| [F18](features/F18-compare-usage.md) | 使用量の比較 | 未着手 |
+| [F18](features/F18-compare-usage.md) | 使用量の比較 | 作業中 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -41,7 +41,7 @@
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
-ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)を進める。要求と仕様の案を書いた。次は、CLIで測って比べるところまでを作る。
+ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)を進める。CLIの`zri usage`と`zri compare`で、測って比べられる。次は、ダッシュボードでの比較(F18-9)と、E2Eテストの項目を加える。
 
 1. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。動いたら、実機の写真をREADMEに加え、対応環境の表を直す。
 2. 起動時間の一覧を取得できたら、Raspberry Pi Pico Hを使って、F06の「時間を比べる手順」を進める。
@@ -87,6 +87,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: `zri usage`を加え、`zri compare`で使用量の結果も比べられるようにした([F18](features/F18-compare-usage.md)のF18-1からF18-8)。デモの`leak`の間違いを、スタックとヒープの増加として見つけられる。
 - 2026-12-27: FW間の使用量の比較([F18](features/F18-compare-usage.md)、[D-068](decisions.md)、[issue #92](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/92))の要求と仕様の案を書いた。QEMUで4回ずつ測り、同じFWの揺れが小さいことを確かめた。
 - 2026-12-27: 定期点検のissueが重なって作られる不具合を直した([issue #90](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/90))。ワークフローを動かし、issueができることと、開いたままなら作らないことを確かめた。Wikiは無効にした。
 - 2026-12-27: 決まっていたルールと、保守のルールを[1つの文書](rules.md)にまとめた。月に1回の部品の更新と定期点検、脆弱性の報告方法を加え、リリースのタグの変更と削除を禁止した([D-067](decisions.md)、[issue #87](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/87))。

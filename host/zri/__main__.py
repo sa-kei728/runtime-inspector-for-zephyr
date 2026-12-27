@@ -15,6 +15,7 @@ from .api import LONGEST_TRACE_MS
 from .backend import Backend, Settings, read_names
 from .boot import report
 from .compare import Limits, compare, limit, render, warnings
+from .compare_usage import UsageLimits, compare_usage, render_usage, usage_warnings
 from .completion import SHELLS, write as write_completion
 from .connection import DEFAULT_PORT, open_target, request_trace
 from .elf import ElfError, OtherBuild, check_build, function_names, variable_names
@@ -23,9 +24,10 @@ from .intervals import ThreadChoiceError, analyze, render as render_intervals
 from .measurement import from_messages
 from .metrics import compare_looks, render as render_metrics
 from .protocol import Beat, Boot, Metrics, ProtocolError, Threads, Trace
-from .result_file import ResultFileError, from_json, to_json
+from .result_file import ResultFileError, from_json, to_json, usage_to_json
 from .server import PAGES, Server, read_pages
 from .threads import compare_samples, thread_table
+from .usage import Usage, UsageError, from_looks, looks as usage_looks, report as report_usage, wait_for
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
 
 if sys.platform == "win32":
@@ -34,7 +36,7 @@ if sys.platform == "win32":
     from ctypes import wintypes
 
 WORSE = 3  # exit code of compare
-LIMIT_HELP = f"exit with {WORSE} when a time grew by more than both limits (default: %(default)s)"
+LIMIT_HELP = "allow {} (default: %(default)s)"
 
 
 @contextlib.contextmanager
@@ -92,8 +94,29 @@ def boot(args):
     measurement = from_messages(now, hello, records, inits, names)
     print(report(measurement, args.by_time))
     if args.save:
-        with open(args.save, "x", encoding="utf-8", newline="\n") as file:
-            file.write(to_json(measurement))
+        save_new(args.save, to_json(measurement))
+
+
+def save_new(path, text):
+    with open(path, "x", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+
+
+def usage(args):
+    elf = NamesFrom(args.elf, variable_names)
+    if args.save and args.save.exists():  # found before the wait, not after it
+        raise FileExistsError(f"{args.save} already exists")
+    with connect(args) as (hello, messages, _):
+        if args.save:
+            elf.check(hello)  # do not keep wrong names
+        names = elf.of(hello)
+        begin = "" if args.from_seconds is None else f", from {args.from_seconds:g} s after the boot"
+        print(f"measuring for {args.seconds:g} s{begin}", flush=True)
+        start, end = wait_for(usage_looks(messages), args.seconds, args.from_seconds)
+    found = from_looks(datetime.now(timezone.utc).replace(microsecond=0), hello, start, end, names)
+    print(report_usage(found))
+    if args.save:
+        save_new(args.save, usage_to_json(found))
 
 
 def looks(messages, kind):
@@ -212,11 +235,28 @@ def read_result(path):
 
 def compare_results(args):
     old, new = read_result(args.old), read_result(args.new)
+    if type(old) is not type(new):
+        made = ["usage --save" if isinstance(result, Usage) else "boot --save" for result in (old, new)]
+        raise ResultFileError(f"{args.old} was made by {made[0]}, but {args.new} by {made[1]}")
+    if isinstance(old, Usage):
+        return compare_usages(args, old, new)
     for warning in warnings(old, new):
         print(f"warning: {warning}", file=sys.stderr)
     comparison = compare(old, new, Limits(args.limit_percent, args.limit_ms))
     print(render(comparison))
     return WORSE if comparison.is_worse else 0
+
+
+def compare_usages(args, old, new):
+    for warning in usage_warnings(old, new):
+        print(f"warning: {warning}", file=sys.stderr)
+    comparison = compare_usage(old, new, UsageLimits(args.limit_percent, args.limit_bytes, args.limit_cpu))
+    print(render_usage(comparison))
+    if comparison.lacking:
+        # Not a success: otherwise, a check in CI would end without a word when somebody changes a setting.
+        lacking = " and ".join(comparison.lacking)
+        sys.exit(f"error: {args.new} has no {lacking}, but {args.old} has. Build both with the same settings.")
+    return WORSE if comparison.worse else 0
 
 
 def program():
@@ -330,6 +370,20 @@ def make_parser():
     )
     metrics_parser.set_defaults(run=metrics)
 
+    usage_parser = commands.add_parser(
+        "usage", parents=[target], help="measure the CPU, stack, and heap use for some time, to compare it"
+    )
+    usage_parser.add_argument(
+        "--seconds", type=seconds, default=10.0, metavar="S", help="measure for S seconds (default: %(default)g)"
+    )
+    usage_parser.add_argument(
+        "--from", type=seconds, metavar="S", dest="from_seconds",
+        help="begin when the firmware has been up for S seconds (default: at once)",
+    )  # fmt: skip
+    usage_parser.add_argument("--elf", type=Path, metavar="FILE", help="show the names of heaps from this firmware file")
+    usage_parser.add_argument("--save", type=Path, metavar="FILE", help="save the result to this new file (needs --elf)")
+    usage_parser.set_defaults(run=usage, wrong_usage=usage_parser.error)
+
     trace_parser = commands.add_parser(
         "trace", parents=[target, zephyr], help="record what the threads do, and save it"
     )
@@ -365,11 +419,20 @@ def make_parser():
     intervals_parser.add_argument("thread", metavar="THREAD", help="name of the thread, or its ID, such as 0x20000430")
     intervals_parser.set_defaults(run=intervals)
 
-    compare_parser = commands.add_parser("compare", help="show what got slower between two saved results")
-    compare_parser.add_argument("old", type=Path, metavar="OLD", help="result of boot --save before the change")
-    compare_parser.add_argument("new", type=Path, metavar="NEW", help="result of boot --save after the change")
-    compare_parser.add_argument("--limit-percent", type=limit, default="10", metavar="P", help=LIMIT_HELP)
-    compare_parser.add_argument("--limit-ms", type=limit, default="1", metavar="M", help=LIMIT_HELP)
+    compare_parser = commands.add_parser(
+        "compare", help="show what got slower, or uses more, between two saved results",
+        description=f"Shows what got slower, or uses more, between two saved results. Exits with {WORSE} when a time "
+        "or the use of memory grew by more than both of its limits, or the use of the CPU by more than its limit.",
+    )  # fmt: skip
+    compare_parser.add_argument("old", type=Path, metavar="OLD", help="result of boot or usage --save before the change")
+    compare_parser.add_argument("new", type=Path, metavar="NEW", help="result of the same command after the change")
+    for option, default, letter, what in (
+        ("--limit-percent", "10", "P", "P%% more time or memory"),
+        ("--limit-ms", "1", "M", "M ms more time"),
+        ("--limit-bytes", "128", "B", "B bytes more memory"),
+        ("--limit-cpu", "1", "C", "C points more of the CPU"),
+    ):
+        compare_parser.add_argument(option, type=limit, default=default, metavar=letter, help=LIMIT_HELP.format(what))
     compare_parser.set_defaults(run=compare_results)
 
     completion_parser = commands.add_parser("completion", help="write what a shell needs to complete the command zri")
@@ -380,7 +443,7 @@ def make_parser():
 
 def main():
     args = make_parser().parse_args()
-    if args.run is boot and args.save and not args.elf:
+    if args.run in (boot, usage) and args.save and not args.elf:
         args.wrong_usage("--save needs --elf, because addresses differ in each build")
     # Names come from the Target, and the encoding of a redirected output may not have all their characters.
     sys.stdout.reconfigure(errors="backslashreplace")
@@ -390,7 +453,7 @@ def main():
         signal.signal(signal.SIGINT, signal.SIG_DFL)
     try:
         return args.run(args) or 0
-    except (OSError, ProtocolError, ElfError, HistoryError, ResultFileError, ThreadChoiceError, ZephyrTreeError) as error:
+    except (OSError, ProtocolError, ElfError, HistoryError, ResultFileError, ThreadChoiceError, UsageError, ZephyrTreeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

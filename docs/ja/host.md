@@ -84,7 +84,8 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 | コマンド | 内容 |
 |---|---|
 | [`boot`](#起動時間) | 起動の各処理にかかった時間を表示する |
-| [`compare`](#遅くなった処理) | 保存した2つの起動結果を比べ、遅くなったものを表示する |
+| [`usage`](#増えた使用量) | 一定の時間の、CPU、スタック、ヒープの使用量を測る |
+| [`compare`](#遅くなった処理) | 保存した2つの結果を比べ、遅くなったものや、[使用量が増えたもの](#増えた使用量)を表示する |
 | [`threads`](#スレッド) | 各スレッドのCPUとスタックの使用量を表示する |
 | [`metrics`](#メトリクス) | Zephyr自身が集めている値を表示する |
 | [`trace`、`intervals`](#スレッドが遅れる原因) | スレッドの動きを記録し、遅れた原因を表示する |
@@ -129,6 +130,40 @@ zri compare ~/old.json ~/new.json
 遅くなった量の大きい順に表示されます。増加が10%と1 msの両方を超えた時間があれば、`compare`は終了コード3で終わるので、CIを失敗させられます。許容範囲は`--limit-percent`と`--limit-ms`で変えられます。
 
 前のFWでは`zri_app_ready()`が呼ばれ、新しいFWでは保存した時点でまだ呼ばれていない場合も、終了コードは3です。`boot --save`は、アプリが利用可能になってから実行してください。
+
+### 増えた使用量
+
+スレッドのスタックが足りなくなってきたことや、ヒープが埋まってきたことは、起動時間には表れません。それぞれのFWを一定の時間測り、2つのファイルを比べます。
+
+```sh
+# 前のFWを動かした状態で
+zri usage 127.0.0.1 --from 10 --seconds 30 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/old-usage.json
+# ビルドし直して、新しいFWを動かした後
+zri usage 127.0.0.1 --from 10 --seconds 30 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/new-usage.json
+zri compare ~/old-usage.json ~/new-usage.json
+```
+
+次は、デモの[`leak`](demos.md#leak-戻ってこないメモリ)で、間違いを直したものを前のFW、間違いのあるものを新しいFWとして比べた結果です。
+
+```text
+ ...
+           OLD             NEW  DIFFERENCE  CPU
+                                            about the same: 8
+
+           OLD             NEW  DIFFERENCE  STACK MOST USED, BYTES
+           552            1152        +600  reader_thread  MORE
+                                            about the same: 6
+
+           OLD             NEW  DIFFERENCE  HEAP MOST USED, BYTES
+            44            3256       +3212  messages_heap  MORE
+                                            about the same: 2
+
+USES MORE than allowed (CPU: 1 points, memory: 10% and 128 bytes): stack of reader_thread, messages_heap
+```
+
+- 次のどちらかのとき、`compare`は終了コード3で終わります。スタックかヒープの最大使用量の増加が、10%と128バイトの両方を超えた。または、スレッドごとのCPU使用率か、アイドル以外の合計が、1ポイントを超えて増えた。許容範囲は`--limit-percent`、`--limit-bytes`、`--limit-cpu`で変えられます。既定の値は、実機で確かめるまでの仮のものです。
+- `--from 10`を付けると、FWが起動してから10秒後に測り始めます。値は、その間にFWが何をしたかで変わるので、`--from`と`--seconds`は両方で同じにしてください。違うときは、`compare`が警告します。
+- 前の結果にスレッドかヒープがあり、新しい結果にないときは、終了コード1で終わります。設定が変わっただけで、検査が通ってしまわないようにするためです。
 
 ### スレッド
 

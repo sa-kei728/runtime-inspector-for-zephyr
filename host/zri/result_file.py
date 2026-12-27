@@ -1,4 +1,4 @@
-"""Converts a measurement to and from the JSON text of a result file.
+"""Converts a boot or the usage of a Target to and from the JSON text of a result file.
 
 Everything read from a file is checked here.
 """
@@ -7,9 +7,12 @@ import json
 from datetime import datetime, timedelta
 
 from .measurement import Measurement, Step
-from .protocol import HZ, INT32, UINT32, ProtocolError, field, init_level, number, or_none, span
+from .protocol import HZ, INT32, STACK, UINT32, UINT64, ProtocolError, field, init_level, number, or_none, span
+from .usage import HeapsUse, HeapUse, ThreadsUse, ThreadUse, Usage
 
-FORMAT = 1  # When this changes, keep reading the files with the ones before (D-062).
+# When a format changes, give it a new number, and keep reading the files with the ones before (D-062).
+BOOT_FORMAT = 1
+USAGE_FORMAT = 2
 
 
 class ResultFileError(Exception):
@@ -19,7 +22,7 @@ class ResultFileError(Exception):
 def to_json(measurement: Measurement) -> str:
     return json.dumps(
         {
-            "format": FORMAT,
+            "format": BOOT_FORMAT,
             "time": measurement.time.isoformat(),
             "fw": measurement.fw,
             "board": measurement.board,
@@ -44,22 +47,51 @@ def to_json(measurement: Measurement) -> str:
     ) + "\n"  # fmt: skip
 
 
-def from_json(data: bytes) -> Measurement:
+def usage_to_json(usage: Usage) -> str:
+    threads, heaps = usage.threads, usage.heaps
+    return json.dumps(
+        {
+            "format": USAGE_FORMAT,
+            "time": usage.time.isoformat(),
+            "fw": usage.fw,
+            "board": usage.board,
+            "zephyr": usage.zephyr,
+            "start_ms": usage.start_ms,
+            "end_ms": usage.end_ms,
+            "threads": threads and {
+                "cycles": threads.cycles,
+                "lost": threads.lost,
+                "items": [
+                    {"name": thread.name, "cycles": thread.cycles, "stack": thread.stack, "used": thread.used}
+                    for thread in threads.items
+                ],
+            },
+            "heaps": heaps and {
+                "full": heaps.full,
+                "items": [{"name": heap.name, "most_used": heap.most_used, "size": heap.size} for heap in heaps.items],
+            },
+        },
+        indent=2,
+    ) + "\n"  # fmt: skip
+
+
+def from_json(data: bytes) -> Measurement | Usage:
     try:
         saved = json.loads(data)
     except (ValueError, RecursionError) as error:
         raise ResultFileError("not JSON, or damaged") from error
     try:
-        return _measurement(saved)
+        _check_object(saved)
+        version = field(saved, "format", int)
+        if version not in READERS:
+            supported = " and ".join(map(str, READERS))
+            raise ResultFileError(f"the file has format {version}, but this Host supports only {supported}")
+        return READERS[version](saved)
     except ProtocolError as error:
         raise ResultFileError(str(error)) from error
 
 
 def _measurement(saved):
-    _check_object(saved)
-    version = field(saved, "format", int)
-    if version != FORMAT:
-        raise ResultFileError(f"the file has format {version}, but this Host supports only {FORMAT}")
     return Measurement(
         time=_utc_time(saved),
         fw=field(saved, "fw", str),
@@ -82,6 +114,56 @@ def _step(saved):
         span=span(saved),
         result=number(saved, "result", INT32),
     )
+
+
+def _usage(saved):
+    return Usage(
+        time=_utc_time(saved),
+        fw=field(saved, "fw", str),
+        board=field(saved, "board", str),
+        zephyr=field(saved, "zephyr", str),
+        start_ms=number(saved, "start_ms", UINT64),
+        end_ms=number(saved, "end_ms", range(saved["start_ms"], UINT64.stop)),
+        threads=or_none(_threads, saved, "threads", dict),
+        heaps=or_none(_heaps, saved, "heaps", dict),
+    )
+
+
+def _threads(saved, key, kind):
+    threads = field(saved, key, kind)
+    return ThreadsUse(
+        number(threads, "cycles", UINT64),
+        number(threads, "lost", UINT32),
+        tuple(_thread(thread) for thread in field(threads, "items", list)),
+    )
+
+
+def _thread(saved):
+    _check_object(saved)
+    stack = number(saved, "stack", STACK)
+    return ThreadUse(
+        name=field(saved, "name", str),
+        cycles=number(saved, "cycles", UINT64),
+        stack=stack,
+        used=or_none(number, saved, "used", range(stack + 1)),
+    )
+
+
+def _heaps(saved, key, kind):
+    heaps = field(saved, key, kind)
+    return HeapsUse(field(heaps, "full", bool), tuple(_heap(heap) for heap in field(heaps, "items", list)))
+
+
+def _heap(saved):
+    _check_object(saved)
+    return HeapUse(
+        name=field(saved, "name", str),
+        most_used=or_none(number, saved, "most_used", UINT64),
+        size=or_none(number, saved, "size", UINT64),
+    )
+
+
+READERS = {BOOT_FORMAT: _measurement, USAGE_FORMAT: _usage}
 
 
 def _utc_time(saved):

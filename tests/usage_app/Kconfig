@@ -1,0 +1,4 @@
+config USAGE_MORE
+	bool "Use more of the CPU, the stack, and the heap"
+
+source "Kconfig.zephyr"

@@ -84,7 +84,8 @@ Without a browser, each command shows one thing in the terminal. The target serv
 | Command | What it does |
 |---|---|
 | [`boot`](#boot-time) | Shows how long each boot step took |
-| [`compare`](#what-got-slower) | Shows what got slower between two saved boots |
+| [`usage`](#what-uses-more) | Measures the CPU, stack, and heap use for some time |
+| [`compare`](#what-got-slower) | Shows what got slower, or [uses more](#what-uses-more), between two saved results |
 | [`threads`](#threads) | Shows the CPU and stack use of each thread |
 | [`metrics`](#metrics) | Shows what Zephyr itself collects |
 | [`trace`, `intervals`](#why-a-thread-runs-late) | Record what the threads do, and show why one runs late |
@@ -129,6 +130,40 @@ zri compare ~/old.json ~/new.json
 The largest slowdown comes first. `compare` exits with 3 when a time grew by more than both 10% and 1 ms, so a CI job can fail on it. Change the limits with `--limit-percent` and `--limit-ms`.
 
 It also exits with 3 when the old firmware called `zri_app_ready()` and the new one had not called it by the time you saved its boot. Wait until the application is ready before you run `boot --save`.
+
+### What uses more
+
+A boot does not show that a thread needs more of its stack, or that a heap fills up. Measure each firmware for some time instead, and compare the two files:
+
+```sh
+# With the old firmware running
+zri usage 127.0.0.1 --from 10 --seconds 30 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/old-usage.json
+# After you rebuild and start the new firmware
+zri usage 127.0.0.1 --from 10 --seconds 30 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/new-usage.json
+zri compare ~/old-usage.json ~/new-usage.json
+```
+
+This is the demo [`leak`](demos.md#leak-memory-that-does-not-come-back), without its mistakes as the old firmware and with them as the new one:
+
+```text
+ ...
+           OLD             NEW  DIFFERENCE  CPU
+                                            about the same: 8
+
+           OLD             NEW  DIFFERENCE  STACK MOST USED, BYTES
+           552            1152        +600  reader_thread  MORE
+                                            about the same: 6
+
+           OLD             NEW  DIFFERENCE  HEAP MOST USED, BYTES
+            44            3256       +3212  messages_heap  MORE
+                                            about the same: 2
+
+USES MORE than allowed (CPU: 1 points, memory: 10% and 128 bytes): stack of reader_thread, messages_heap
+```
+
+- `compare` exits with 3 when the most used bytes of a stack or a heap grew by more than both 10% and 128 bytes, or when the CPU use of a thread, or of all but idle together, grew by more than 1 point. Change the limits with `--limit-percent`, `--limit-bytes`, and `--limit-cpu`. The defaults are provisional until they have been checked on real hardware.
+- `--from 10` begins when the firmware has been up for 10 seconds. Use the same `--from` and `--seconds` for both, because the values depend on what the firmware does in that time. `compare` warns when they differ.
+- When the old result has threads or heaps and the new one has none, `compare` exits with 1. A changed setting then cannot make a check pass.
 
 ### Threads
 

@@ -27,19 +27,25 @@ class Row:
 
 def compare_samples(before: Sample, after: Sample) -> list[Row]:
     """Return the threads of the later sample. The one that used the CPU most comes first."""
-    (start, old), (end, new) = before, after
-    elapsed = end.cycles - start.cycles
-    cycles = {(thread.id, thread.name): thread.cycles for thread in old}
+    elapsed = after[0].cycles - before[0].cycles
+    rows = [
+        Row(thread, Fraction(cycles * 100, elapsed) if elapsed > 0 else None)
+        for thread, cycles in cycles_between(before, after)
+    ]
+    return sorted(rows, key=lambda row: row.cpu or 0, reverse=True)
 
-    def cpu(thread):
-        if elapsed <= 0:
-            return None
+
+def cycles_between(before: Sample, after: Sample) -> list[tuple[Thread, int]]:
+    """Return the threads of the later sample, each with the cycles that it ran between the samples."""
+    cycles = {(thread.id, thread.name): thread.cycles for thread in before[1]}
+
+    def ran(thread):
         earlier = cycles.get((thread.id, thread.name), 0)
         if earlier > thread.cycles:  # created again, so it has counted from 0
             earlier = 0
-        return Fraction((thread.cycles - earlier) * 100, elapsed)
+        return thread.cycles - earlier
 
-    return sorted((Row(thread, cpu(thread)) for thread in new), key=lambda row: row.cpu or 0, reverse=True)
+    return [(thread, ran(thread)) for thread in after[1]]
 
 
 def thread_table(rows: list[Row], lost: int, stack_limit: Fraction) -> str:
