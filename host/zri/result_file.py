@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from .measurement import Measurement, Step
 from .protocol import HZ, INT32, UINT32, ProtocolError, field, init_level, number, or_none, span
 
-FORMAT = 1
+FORMAT = 1  # When this changes, keep reading the files with the ones before (D-062).
 
 
 class ResultFileError(Exception):

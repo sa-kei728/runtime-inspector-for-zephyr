@@ -61,6 +61,8 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 
 ファイルは`~/.local/share/zri/history.sqlite`、Windowsでは`%LOCALAPPDATA%\zri\history.sqlite`です。1 GB(デモなら約30日分)まで増え、その後は古いものから消えます。場所は`--history`、上限は`--history-limit`で変えられ、`--no-history`で止められます。
 
+前の版のzriが保存した履歴と起動結果は、新しい版でも使えます。逆に、新しい版のものを前の版では使えないことがあります。
+
 ## コマンド
 
 ブラウザーを使わずに、端末で1つずつ見ることもできます。Targetは一度に1つのHostしか扱わないので、先に`serve`を止めてください。以下の表示例は、QEMUのデモのものです。**実機の性能を表しません。**

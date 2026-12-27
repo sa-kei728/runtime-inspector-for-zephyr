@@ -61,6 +61,8 @@ You can also start `serve` without an address, and enter it on the page. The his
 
 The file is `~/.local/share/zri/history.sqlite`, or `%LOCALAPPDATA%\zri\history.sqlite` on Windows. It grows up to 1 GB, which is about 30 days of the demo, and then the oldest data is deleted. Change this with `--history` and `--history-limit`, or turn it off with `--no-history`.
 
+A newer version of zri can use the history and the saved boots of an older one, but an older one may refuse those of a newer one.
+
 ## Commands
 
 Without a browser, each command shows one thing in the terminal. The target serves one host at a time, so stop `serve` first. The outputs below are from the demo in QEMU. **They do not represent the performance of real hardware.**

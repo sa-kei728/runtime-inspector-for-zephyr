@@ -22,6 +22,8 @@ sys.path.insert(0, str(HOST_DIR))
 from zri.history import History, HistoryError, Name, Origin, default_file, reading  # noqa: E402
 from zri.protocol import Hello  # noqa: E402
 
+SAVED_BEFORE = Path(__file__).resolve().parent / "saved"  # by the released versions in their names
+
 HEAP = {"source": "heap", "id": "0x1000", "name": "0x1000", "field": "used"}
 READS = {"source": "stats", "id": "0x3000", "name": "sensor", "field": "reads"}
 NET_THREAD = {"source": "threads", "id": "0x20000430", "name": "net", "field": "cpu_percent"}
@@ -106,6 +108,24 @@ class HistoryTest(ServeTest):
         self.assertEqual(found["start"], run["start"])
         self.assertEqual((found["fw"], found["board"], found["goes_on"]), ("0.1.0", "qemu_cortex_m3", False))
         self.wait_for_values(later, found["run"], HEAP, [100, 200])
+
+    def test_f10_7_history_of_an_older_version(self):
+        files = sorted(SAVED_BEFORE.glob("history-*.sql"))
+        self.assertTrue(files)
+        for file in files:
+            with self.subTest(file.name):
+                self.file = self.folder / file.stem / "history.sqlite"
+                self.file.parent.mkdir()
+                with contextlib.closing(sqlite3.connect(self.file)) as db:
+                    db.execute("PRAGMA auto_vacuum = INCREMENTAL")
+                    db.executescript(file.read_text())
+                # Its target does not answer, so that every value is from the file.
+                backend = Backend(self, self.port, "--history", self.file)
+                [run] = backend.get("history")[1]["runs"]
+                self.assertEqual((run["fw"], run["board"], run["zephyr"]), ("0.1.0", "qemu_cortex_m3", "4.5.1"))
+                self.wait_for_values(backend, run["run"], HEAP, [100, 300])
+                self.wait_for_values(backend, run["run"], READS, [5, 9])
+                self.wait_for_values(backend, run["run"], NET_THREAD, [10])
 
     def test_target_that_ran_on_while_the_host_was_stopped(self):
         backend, _ = self.start(HELLO + report(500_000))
