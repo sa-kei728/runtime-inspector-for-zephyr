@@ -6,10 +6,9 @@ many lengths at the same time, because one memory may be used up in minutes and 
 
 import math
 from collections import deque
-from collections.abc import Hashable, Mapping
+from collections.abc import Hashable, Iterable, Mapping
 from dataclasses import dataclass, replace
-
-from .metrics import Memory
+from typing import NamedTuple
 
 # All of these are provisional, until F06 has checked them on hardware.
 PERIOD_S = 10  # The shortest periods last this long,
@@ -18,6 +17,13 @@ PERIODS = 10  # of the same length, which are judged together
 LEAST_FALLS = 3  # from one of these periods to the next
 LEAST_SHARE = 0.01  # of the memory, which all these falls take together
 NEARLY_USED_UP = 0.1  # The warning stays while less than this share is free, also when the fall has ended.
+
+
+class Space(NamedTuple):
+    """What one look says about a memory, in bytes."""
+
+    free: int
+    size: int
 
 
 @dataclass(frozen=True)
@@ -34,80 +40,123 @@ class Watch:
     """Follows the memories of one run of a Target."""
 
     def __init__(self):
-        self._followed = {}
+        self._followed: dict[Hashable, _Free] = {}
+        self._start = 0  # of the period that is not over yet
+        self._looks = 0
 
-    def look(self, time: float, memories: Mapping[Hashable, Memory]) -> dict[Hashable, Fall]:
+    def look(self, time: float, memories: Mapping[Hashable, Space | None]) -> dict[Hashable, Fall]:
         """Take the memories at this time, in seconds since 1970. Return the falls that go on, by the same keys."""
-        followed = {key: self._followed.get(key) or Free() for key in memories}
-        self._followed = followed
+        if self._followed.keys() != memories.keys():
+            self._followed = {key: self._followed.get(key) or _Free() for key in memories}
+        # The clock of the computer may be set back.
+        if self._looks >= PERIOD_LOOKS and not 0 <= time - self._start < PERIOD_S:
+            for followed in self._followed.values():
+                followed.end_period(self._start)
+            self._looks = 0
+        if self._looks == 0:
+            self._start = time
+        self._looks += 1
         falls = {}
-        for key, memory in memories.items():
-            if memory.used is None or memory.free is None:
-                continue
-            followed[key].look(time, memory.free, memory.used + memory.free)
-            if fall := followed[key].fall:
-                falls[key] = fall
+        for key, space in memories.items():
+            if space:
+                followed = self._followed[key]
+                followed.look(space)
+                if followed.fall:
+                    falls[key] = followed.fall
         return falls
 
 
-class Free:
+@dataclass
+class PastFall:
+    key: Hashable
+    since: float  # in seconds since 1970
+    until: float  # the last look with a warning
+    free: int  # bytes at that time
+    goes_on: bool = True  # until the last look of all
+
+
+def past_falls(looks: Iterable[tuple[float, Mapping[Hashable, Space | None]]]) -> list[PastFall]:
+    """Find what the memories of a whole run would have been warned about, the earliest first."""
+    watch = Watch()
+    found = []
+    latest = {}
+    falls = {}
+    for time, memories in looks:
+        falls = watch.look(time, memories)
+        for key, fall in falls.items():
+            past = latest.get(key)
+            # A warning may go away for a short time, although the memory falls all the time.
+            if past is None or fall.since > past.until:
+                past = latest[key] = PastFall(key, fall.since, time, 0)
+                found.append(past)
+            past.since = min(past.since, fall.since)
+            past.until = time
+            past.free = memories[key].free
+    for past in found:
+        past.goes_on = past is latest[past.key] and past.key in falls
+    return sorted(found, key=lambda past: past.since)
+
+
+class _Free:
     """Follows the free bytes of one memory."""
 
     def __init__(self):
         self.fall: Fall | None = None
-        self._start = self._most = 0  # of the period that is not over yet
-        self._looks = 0
+        self._most = None  # in the period that is not over yet. None: not measured
+        self._size = 0
         self._lengths = [_Length()]
 
-    def look(self, time: float, free: int, size: int) -> None:
-        # The clock of the computer may be set back.
-        if self._looks >= PERIOD_LOOKS and not 0 <= time - self._start < PERIOD_S:
-            self._add_period(self._start, self._most)
-            self.fall = self._judge(self._most, size)
-            self._looks = 0
-        if self._looks == 0:
-            self._start, self._most = time, free
-        self._most = max(self._most, free)
-        self._looks += 1
+    def look(self, space):
+        free, self._size = space
+        if self._most is None or free > self._most:
+            self._most = free
 
-    def _add_period(self, start, most):
+    def end_period(self, start):
+        most, self._most = self._most, None
+        if most is not None:
+            self._add(start, most)
+            self.fall = self._judge(most)
+
+    def _add(self, start, most):
         for length in self._lengths:
-            both = length.add(start, most)
+            both = length.add(start, most, self._size)
             if both is None:
                 return
             start, most = both
         self._lengths.append(_Length())
-        self._lengths[-1].add(start, most)
+        self._lengths[-1].add(start, most, self._size)
 
-    def _judge(self, most, size):
-        fall = next(filter(None, (length.fall(size) for length in self._lengths)), None)
+    def _judge(self, most):
+        fall = next((length.fall for length in self._lengths if length.fall), None)
         if self.fall is None:
             return fall
         if fall:
             return replace(fall, since=min(fall.since, self.fall.since))
-        return replace(self.fall, bytes_per_s=None) if most < NEARLY_USED_UP * size else None
+        return replace(self.fall, bytes_per_s=None) if most < NEARLY_USED_UP * self._size else None
 
 
 class _Length:
     """The last periods of one length, with the most free memory in each."""
 
     def __init__(self):
+        self.fall: Fall | None = None
         self._periods = deque()
         self._least_before = math.inf  # of the periods that are not kept
         self._half = None  # of the next longer period
 
-    def add(self, start, most):
+    def add(self, start, most, size):
         """Add a period. Return the next longer one when this completes it."""
         self._periods.append((start, most))
         if len(self._periods) > PERIODS:
             self._least_before = min(self._least_before, self._periods.popleft()[1])
+        self.fall = self._judge(size)
         if self._half is None:
             self._half = start, most
             return None
         (first, before), self._half = self._half, None
         return first, max(before, most)
 
-    def fall(self, size):
+    def _judge(self, size):
         if len(self._periods) < PERIODS:
             return None
         starts, free = zip(*self._periods)

@@ -8,6 +8,7 @@ from fractions import Fraction
 from itertools import count
 
 from .boot import NOT_MEASURABLE
+from .falling import Space
 from .protocol import Metric, Metrics
 
 Look = tuple[Metrics, list[Metric]]
@@ -37,6 +38,10 @@ class Memory:
     used: int | None
     free: int | None
     most_used: int | None
+
+    @property
+    def space(self) -> Space | None:
+        return None if self.used is None or self.free is None else Space(self.free, self.used + self.free)
 
 
 @dataclass(frozen=True)

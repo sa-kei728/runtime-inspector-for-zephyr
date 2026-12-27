@@ -322,7 +322,9 @@ class Link:
         # Before the first beat of a connection, nobody knows whether the Target has started again.
         if self._snapshot.reports.beat is None:
             return {}
-        memories = {(source, item.id): item for source in ("heap", "slab") for item in report.items.get(source, [])}
+        memories = {
+            (source, item.id): item.space for source in ("heap", "slab") for item in report.items.get(source, [])
+        }
         return self._watch.look(now.timestamp(), memories)
 
     def _judge_gap(self, beat):

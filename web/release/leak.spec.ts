@@ -7,7 +7,8 @@ const WARNING_MS = 60_000; // after that. The warning about the heap comes when 
 
 test("E2E-03: memory that does not come back", async ({ page, bench }) => {
   const { elf, port } = await bench.start("leak");
-  await page.goto(`${await bench.serve("127.0.0.1", "--port", String(port), "--elf", elf)}#/metrics`);
+  const history = ["--history", await bench.path("leak.sqlite")];
+  await page.goto(`${await bench.serve("127.0.0.1", "--port", String(port), "--elf", elf, ...history)}#/metrics`);
   const used = async () => Number(/\(([\d.]+)%\)/.exec(await row(page, "messages_heap").innerText())?.[1]);
   await expect(row(page, "messages_heap")).toBeVisible();
   const shares: number[] = [];
@@ -26,6 +27,10 @@ test("E2E-03: memory that does not come back", async ({ page, bench }) => {
   );
   await go(page, "Metrics");
   await expect(row(page, "messages_heap")).toContainText(/Full in|Nearly used up/);
+  await go(page, "History");
+  const past = page.getByRole("table").filter({ hasText: "Falling since" });
+  await expect(past.getByRole("row", { name: /messages_heap/ })).toContainText("goes on");
+  await expect(past.getByRole("row")).toHaveCount(2); // with the heading
 });
 
 test("E2E-20: what uses more than before", async ({ page, bench }) => {

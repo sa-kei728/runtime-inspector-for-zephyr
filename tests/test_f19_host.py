@@ -4,10 +4,12 @@ import itertools
 import math
 import random
 import sys
+import tempfile
 import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest import mock
 
 from host_cli import HOST_DIR, FakeTargetTest
@@ -19,8 +21,8 @@ sys.path.insert(0, str(HOST_DIR))
 
 from zri import api  # noqa: E402
 from zri.backend import Link, Settings  # noqa: E402
-from zri.falling import Watch  # noqa: E402
-from zri.metrics import Memory  # noqa: E402
+from zri.falling import Space, Watch, past_falls  # noqa: E402
+from zri.history import History  # noqa: E402
 
 SIZE = 10_000
 START = 1_800_000_000  # seconds since 1970
@@ -28,7 +30,7 @@ DAY = 86_400
 
 
 def memory(free, size=SIZE):
-    return Memory(1, "heap", None if free is None else size - free, free, None)
+    return None if free is None else Space(free, size)
 
 
 def falls_of(frees, step=1, watch=None, start=START):
@@ -142,6 +144,40 @@ class EndTest(unittest.TestCase):
         self.assertEqual(watch.look(START + 151, {"heap": memory(SIZE - 3000)}), {})  # another one with this name
 
 
+class PastTest(unittest.TestCase):
+    """What the history says later."""
+
+    def past(self, frees):
+        looks = ((START + i, {"heap": memory(free)}) for i, free in enumerate(frees))
+        return [(past.since - START, past.until - START, past.free, past.goes_on) for past in past_falls(looks)]
+
+    def test_f19_8_fall_that_goes_on(self):
+        [(since, until, free, goes_on)] = self.past(leak(20, 300))
+        self.assertLess(since, 5)
+        self.assertEqual((until, free, goes_on), (299, SIZE - 299 * 20, True))
+
+    def test_f19_8_two_falls(self):
+        first, second = self.past(leak(20, 150) + [SIZE] * 1000 + leak(20, 400))
+        self.assertLess(first[0], 5)
+        self.assertLess(abs(first[1] - 150), 15)
+        self.assertFalse(first[3])
+        # The second counts from when it falls below the first.
+        self.assertGreaterEqual(second[0], 1150)
+        self.assertLess(second[0], 1300)
+        self.assertEqual(second[1:], (1549, SIZE - 399 * 20, True))
+
+    def test_f19_8_warning_that_went_away_for_a_while(self):
+        frees = leak(0.3, 6 * 3600, noise=3000)
+        warned = [fall is not None for fall in falls_of(frees)]
+        times = sum(now and not before for before, now in zip(warned, warned[1:]))
+        self.assertGreater(times, 1)  # as somebody saw it who looked all the time
+        self.assertEqual(len(self.past(frees)), 1)
+
+    def test_nothing_to_find(self):
+        self.assertEqual(self.past([]), [])
+        self.assertEqual(self.past([None] * 200 + [SIZE] * 200), [])
+
+
 class LinkTest(FakeTargetTest):
     """The connection to a fake Target, with a clock that goes on by a second for each look."""
 
@@ -157,7 +193,11 @@ class LinkTest(FakeTargetTest):
         silence = mock.patch("builtins.print")
         silence.start()
         self.addCleanup(silence.stop)
-        self.link = Link("127.0.0.1", self.port, Settings(10, None, None, None), None)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.history = History(Path(folder.name, "history.sqlite"), 10**9)
+        self.addCleanup(self.history._db.close)
+        self.link = Link("127.0.0.1", self.port, Settings(10, None, None, self.history), None)
         thread = threading.Thread(target=self.link.run, daemon=True)
         thread.start()
         self.addCleanup(thread.join, 10)
@@ -199,6 +239,41 @@ class LinkTest(FakeTargetTest):
         client.close()
         _, sources = self.accept(900, leak(20, 70))
         self.assertIsNone(sources["heap"]["items"][0]["falling"])
+
+    def falls(self, run):
+        return api.history_falls(mock.Mock(history=self.history), {"run": str(run)})["falls"]
+
+    def test_f19_8_api_names_what_fell_in_an_earlier_run(self):
+        client, _ = self.accept(500_000, leak(20, 120))
+        client.close()
+        self.accept(900, leak(20, 70))
+        [fall] = self.falls(1)
+        self.assertEqual({**fall, "since": "", "until": ""}, {
+            "source": "heap", "id": "0x1000", "name": "0x1000", "since": "", "until": "",
+            "goes_on": True, "free": SIZE - 119 * 20,
+        })  # fmt: skip
+        since, until = (datetime.fromisoformat(fall[name]).timestamp() - START for name in ("since", "until"))
+        self.assertLess(abs(since), 5)
+        self.assertLess(abs(until - 120), 5)
+        self.assertEqual(self.falls(2), [])
+        with self.assertRaisesRegex(api.ApiError, "no such run"):
+            self.falls(3)
+
+    def test_f19_8_memory_that_comes_later(self):
+        """Another set of values begins then. It does not hide what fell before."""
+        client, _ = self.server.accept()
+        self.addCleanup(client.close)
+        looks = b"".join(
+            look(heap(0x1000, free, SIZE - free), *([heap(0x5000, 100, 100)] if i >= 60 else [])) + beat(1000 + i)
+            for i, free in enumerate(leak(20, 120))
+        )
+        client.sendall(HELLO + beat(1000) + looks + beat(5000))
+        deadline = time.monotonic() + 10
+        while not ((reports := self.link.snapshot.reports) and reports.beat and reports.beat.uptime_ms == 5000):
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
+        [fall] = self.falls(1)
+        self.assertEqual((fall["id"], fall["goes_on"]), ("0x1000", True))
 
 
 if __name__ == "__main__":

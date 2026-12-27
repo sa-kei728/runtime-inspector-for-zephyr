@@ -1,7 +1,7 @@
 // What zri serve has kept, also of the runs before this one.
 
 import { useState } from "react";
-import type { Kept, PastPoints, PastRun, PastRunDetails, PastValue } from "./api.ts";
+import type { Answer, Kept, PastFalls, PastPoints, PastRun, PastRunDetails, PastValue } from "./api.ts";
 import { Trend } from "./charts.tsx";
 import { useAnswer, useLoaded } from "./dashboard.ts";
 import { bytes, change, megabytes, moment, number, percent, uptime } from "./format.ts";
@@ -166,6 +166,7 @@ function RunView({ run, choose }: { run: PastRun; choose: (run: number) => void 
       <div className={isLoading ? "past stale" : "past"}>
         <PastTrends run={details.run} value={shown} span={span} zoom={setSpan} />
       </div>
+      {details.values.some(isOfMemory) && <FallTable run={run} looks={looks} />}
       <GapTable details={details} />
     </section>
   );
@@ -293,6 +294,50 @@ export function pastPoints({ points }: PastPoints): Point[] {
     extent: [low, high],
     startsSegment: starts_segment,
   }));
+}
+
+function isOfMemory({ source }: PastValue): boolean {
+  return source === "heap" || source === "slab";
+}
+
+/** It loads on its own, because the server goes through all values of the run, which takes seconds for some weeks. */
+function FallTable({ run, looks }: { run: PastRun; looks: number }) {
+  const { answer, isLoading } = useLoaded<PastFalls>(`history/falls?run=${run.run}`, looks);
+  return (
+    <div aria-busy={isLoading}>
+      <h3>Memory that kept falling</h3>
+      {isLoading ? <p className="note">Looking through the run.</p> : <Falls answer={answer} run={run} />}
+    </div>
+  );
+}
+
+function Falls({ answer: { data, missing }, run }: { answer: Answer<PastFalls>; run: PastRun }) {
+  if (!data) return <p>{missing}</p>;
+  if (data.falls.length === 0) return <p className="note">No free memory kept falling in this run.</p>;
+  return (
+    <div className="scroll scroll-x">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Falling since</th>
+            <th>Warned until</th>
+            <th className="number">Free then</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.falls.map(({ source, id, name, since, until, goes_on, free }) => (
+            <tr key={`${source} ${id} ${since}`}>
+              <th scope="row">{name}</th>
+              <td className="when">{moment(since)}</td>
+              <td className="when">{!goes_on ? moment(until) : run.goes_on ? "goes on" : "the end of the run"}</td>
+              <td className="number">{bytes(free)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function GapTable({ details: { gaps } }: { details: PastRunDetails }) {
