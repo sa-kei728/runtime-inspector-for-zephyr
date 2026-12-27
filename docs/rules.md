@@ -45,7 +45,7 @@
 
 | ルール | 正本 |
 |---|---|
-| `main`への変更は、必ずプルリクエストで行う。`All checks`と`Documentation site`が通るまでマージできない | [D-053](decisions.md) |
+| `main`への変更は、必ずプルリクエストで行う。`All checks`と`Documentation site`が通るまでマージできない。管理者だけは例外だが、AIは明示的に頼まれたときだけ例外を使う | [D-053](decisions.md)、[D-071](decisions.md) |
 | 本文は日本語で、[決まった項目](../.github/pull_request_template.md)に沿って書く。題名の`docs:`のような種類は英語にする。Dependabotが作るものは英語のままでよい | [D-014](decisions.md)、[10](#10-部品とgithub-actionsの更新) |
 | マージは、利用者が内容を了承してから行う。了承した後は、チェックが通ると自動でマージされるようにしてよい | この表 |
 | 会話の中で了承されたものは、AIがマージする。利用者が手でマージする必要はない | [AGENTS.md](../AGENTS.md) |
@@ -154,7 +154,8 @@
 
 | 設定 | 値 | 理由 |
 |---|---|---|
-| `main`の保護(ruleset `main`) | プルリクエストと2つのチェックが必須。強制pushと削除は禁止 | [D-053](decisions.md) |
+| `main`の保護(ruleset `main`) | プルリクエストと2つのチェックが必須。強制pushは禁止。管理者は例外で、強制push、直接のpush、チェックを待たないマージができる | [D-053](decisions.md)、[D-071](decisions.md) |
+| `main`の削除の禁止(ruleset `main: no deletion`) | 管理者も含めて、誰も削除できない | [D-071](decisions.md) |
 | タグの保護(ruleset `release tags`) | `v*`のタグの変更と削除を禁止。新しく付けることはできる | [8](#タグ) |
 | 自動マージ、マージ後のブランチの削除 | 有効 | [D-053](decisions.md) |
 | Dependabotの警告と、脆弱性を直す更新 | 有効 | [10](#10-部品とgithub-actionsの更新) |
