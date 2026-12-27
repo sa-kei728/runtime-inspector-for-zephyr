@@ -89,6 +89,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-28: `zri threads`で、端末の高さより長い表は、CPUの使用が少ないスレッドを省いて書き換えるようにした([F04](features/F04-thread-monitor.md)のF04-8からF04-11、[issue #106](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/106))。疑似のTargetと疑似端末で確かめた。Windowsの端末では未確認。
 - 2026-12-28: E2Eテストのジョブが、部品の配布元が遅くても打ち切られないようにした([issue #96](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/96))。上限を40分に延ばし、使わない`gcc-multilib`を入れるのをやめた。
 - 2026-12-28: `v0.6.0`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。
 - 2026-12-27: `v0.6.0`の[リリースノート](releases/v0.6.0.md)を書いた。`main`でE2Eテストの自動の11項目が通り、手動の4項目も確かめた。

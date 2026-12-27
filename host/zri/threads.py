@@ -1,5 +1,6 @@
 """Turns two looks at the threads of a Target into a table for the user."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -48,18 +49,34 @@ def cycles_between(before: Sample, after: Sample) -> list[tuple[Thread, int]]:
     return [(thread, ran(thread)) for thread in after[1]]
 
 
-def thread_table(rows: list[Row], lost: int, stack_limit: Fraction) -> str:
-    """Return the table. A stack is low when more than stack_limit percent of it has been used."""
+def thread_table(
+    rows: list[Row], lost: int, stack_limit: Fraction, fits: Callable[[str], bool] | None = None
+) -> str:
+    """Return the table. A stack is low when more than stack_limit percent of it has been used.
+
+    With fits, leave out rows from the end until it accepts the table. The first row always stays.
+    """
+    shown = len(rows)
+    text = _table(rows, shown, lost, stack_limit)
+    while fits and shown > 1 and not fits(text):
+        shown -= 1
+        text = _table(rows, shown, lost, stack_limit)
+    return text
+
+
+def _table(rows, shown, lost, stack_limit):
     low = [row for row in rows if row.stack is not None and row.stack > stack_limit]
 
     lines = [f"{'CPU':>7}  {'PRIORITY':>8}  {'STACK USED':>16}  {'STACK SIZE':>10}  NAME"]
-    for row in rows:
+    for row in rows[:shown]:
         cpu = "-" if row.cpu is None else _percent(row.cpu)
         used = NOT_MEASURABLE if row.stack is None else f"{row.thread.used} ({_percent(row.stack)})"
         mark = "  STACK LOW" if row in low else ""
         lines.append(f"{cpu:>7}  {row.thread.prio:8}  {used:>16}  {row.thread.stack:10}  {row.name}{mark}")
 
     notes = []
+    if shown < len(rows):
+        notes.append(f"Not shown: {len(rows) - shown} more. Make the terminal taller to see them.")
     if low:
         names = ", ".join(row.name for row in low)
         notes.append(f"STACK LOW: more than {show_number(stack_limit)}% has been used by {names}")
