@@ -14,12 +14,12 @@
 
 See the demo in your browser, without any hardware. You need Linux or WSL2 with Python 3.12 or later, and [Zephyr v4.5.1 with its SDK](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html) in `~/zephyrproject`.
 
-**Terminal 1: the board side.** Build the demo app, and run it in QEMU:
+**Terminal 1: the board side.** Build the demo [`pipeline`](docs/demos.md#pipeline-a-load-that-comes-and-goes) with the agent in it, and run it in QEMU:
 
 ```sh
-git clone --branch v0.3.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
+git clone --branch v0.4.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
-west build -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/app
+west build -p -S zri -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/samples/pipeline -- -DEXTRA_ZEPHYR_MODULES=$HOME/zri-quickstart/target
 west build -d ~/zri-qemu -t run
 ```
 
@@ -27,13 +27,13 @@ west build -d ~/zri-qemu -t run
 
 ```sh
 cd ~/zri-quickstart
-curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.3.0/zri-v0.3.0.zip
-python3 -m zipfile -e zri-v0.3.0.zip .
-cd zri-v0.3.0
+curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.4.0/zri-v0.4.0.zip
+python3 -m zipfile -e zri-v0.4.0.zip .
+cd zri-v0.4.0
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
-Open <http://127.0.0.1:8243/>. With WSL2, a browser on Windows works too.
+Open <http://127.0.0.1:8243/>. With WSL2, a browser on Windows works too. The load of the CPU changes every 15 seconds: it goes up in two steps, and falls back.
 
 To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1.
 
