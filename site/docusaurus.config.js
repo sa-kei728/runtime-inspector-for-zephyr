@@ -2,20 +2,31 @@ import path from "node:path";
 import licenses from "./licenses.js";
 import { addressOf, DOCUMENTS } from "./languages.js";
 import links from "./links.js";
+import version from "./version.js";
 
 const REPOSITORY = "https://github.com/sa-kei728/runtime-inspector-for-zephyr";
 const ROOT = path.resolve(__dirname, "..");
 const BASE = "/runtime-inspector-for-zephyr/";
 
+const { release, hasChanged } = version(ROOT);
+
 const TEXTS = {
   en: {
     menus: { guide: "Guide", releases: "Releases", specification: "Specifications (Japanese)" },
+    version: hasChanged ? `${release} + unreleased` : release,
+    about: hasChanged
+      ? `These documents describe ${release} and later changes that are not released yet.`
+      : `These documents describe ${release}.`,
     licenses: "Licenses of the software in this site",
     notice:
       "This is an unofficial project. It is not affiliated with or endorsed by the Zephyr Project or The Linux Foundation. Zephyr is a registered trademark of The Linux Foundation.",
   },
   ja: {
     menus: { guide: "使い方", specification: "仕様", releases: "リリースノート(英語)" },
+    version: hasChanged ? `${release} + 未公開の変更` : release,
+    about: hasChanged
+      ? `この文書は、${release}と、その後のまだ公開していない変更について説明しています。`
+      : `この文書は、${release}について説明しています。`,
     licenses: "このサイトに含まれるソフトウェアのライセンス",
     notice:
       "これは非公式のプロジェクトです。Zephyr ProjectおよびThe Linux Foundationとは関係がなく、承認も受けていません。ZephyrはThe Linux Foundationの登録商標です。",
@@ -54,7 +65,7 @@ export default {
   future: {
     faster: { swcJsLoader: true, swcJsMinimizer: true, lightningCssMinimizer: true, rspackBundler: true },
   },
-  themes: ["@docusaurus/theme-classic", "@docusaurus/theme-mermaid"],
+  themes: [["@docusaurus/theme-classic", { customCss: "./src/style.css" }], "@docusaurus/theme-mermaid"],
   plugins: [
     [
       "@docusaurus/plugin-content-docs",
@@ -79,13 +90,14 @@ export default {
       title: "Runtime Inspector for Zephyr",
       items: [
         ...Object.entries(texts.menus).map(([sidebarId, label]) => ({ type: "docSidebar", sidebarId, label, position: "left" })),
+        { to: `/docs/releases/${release}`, label: texts.version, position: "right" },
         { type: "localeDropdown", position: "right" },
         { href: REPOSITORY, label: "GitHub", position: "right" },
       ],
     },
     footer: {
       links: [{ label: texts.licenses, href: "pathname:///licenses.txt" }],
-      copyright: texts.notice,
+      copyright: `${texts.about}<br>${texts.notice}`,
     },
   },
 };

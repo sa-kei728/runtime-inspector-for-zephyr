@@ -1,0 +1,4 @@
+/* In a narrow window, the title gets shorter, and no entry of the menu breaks into two lines. */
+.navbar__link {
+  white-space: nowrap;
+}

@@ -18,6 +18,10 @@ npm start -- --locale ja   # in Japanese
 
 The site exists twice, in English and in Japanese, and both have the same addresses: `docs/ja/board.md` is `/ja/docs/board`. The menu of languages leads to the same page in the other one. A document that exists in one language only, such as the specifications, is in both, and the menu says so. [languages.js](languages.js) decides which file belongs where.
 
+## Version
+
+Each page names the newest release, from the tags of Git, and says when `host/`, `target/`, or `web/src/` has changed since. So the build needs the tags: in a clone without them, run `git fetch --tags --unshallow`. After a release, the site shows the new version with the next change of `main`.
+
 ## Check it
 
 ```sh
