@@ -1,18 +1,13 @@
-import Head from "@docusaurus/Head";
-import { useDocsSidebar } from "@docusaurus/plugin-content-docs/client";
+import { useDoc } from "@docusaurus/plugin-content-docs/client";
 import Layout from "@theme-original/DocItem/Layout";
+import { languageOf } from "../../../../languages.js";
 
-const JAPANESE = ["japanese", "specification"];
-
-/** Browsers choose the shapes of the characters, and screen readers the voice, by the language of the page. */
+/** Browsers choose the shapes of the characters, and screen readers the voice, by the language of the text. */
 export default function DocItemLayout(props) {
-  const lang = JAPANESE.includes(useDocsSidebar()?.name) ? "ja" : "en";
+  const { source } = useDoc().metadata;
   return (
-    <>
-      <Head>
-        <html lang={lang} />
-      </Head>
+    <div lang={languageOf(source.replace(/^@site\/\.\.\//, ""))}>
       <Layout {...props} />
-    </>
+    </div>
   );
 }

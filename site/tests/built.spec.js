@@ -10,36 +10,125 @@ const FILES = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
   .split("\n")
   .filter((file) => file && fs.existsSync(path.join(ROOT, file)));
 const DOCUMENTS = FILES.filter((file) => /^(README.*|docs\/.*|web\/README|site\/README)\.md$/.test(file));
-const MENUS = ["Guide", "使い方", "仕様", "Releases"];
+const isJapanese = (file) => /^(README\.ja\.md|docs\/ja\/)/.test(file);
 
-/** Return the address of a document in the site. README.md is the page of its folder, as on GitHub. */
-const pageOf = (file) => file.replace(/\.md$/, "").replace(/(^|\/)README$/, "$1");
+const LANGUAGES = {
+  en: {
+    folder: "",
+    name: "English",
+    menus: ["Guide", "Releases", "Specifications (Japanese)"],
+    words: ["On this page", "Next"],
+    documents: DOCUMENTS.filter((file) => !isJapanese(file)),
+  },
+  ja: {
+    folder: "ja/",
+    name: "日本語",
+    menus: ["使い方", "仕様", "リリースノート(英語)"],
+    words: ["このページの見出し", "次へ"],
+    // Of a document in both languages, only the Japanese one.
+    documents: DOCUMENTS.filter((file) => isJapanese(file) || !inJapanese(file)),
+  },
+};
+
+/** Return the translation of an English document, if there is one. */
+function inJapanese(file) {
+  const translation = file === "README.md" ? "README.ja.md" : file.replace(/^docs\//, "docs/ja/");
+  return translation !== file && DOCUMENTS.includes(translation) ? translation : undefined;
+}
+
+/** Return the address of a document in both languages. README.md is the page of its folder, as on GitHub. */
+const pageOf = (file) =>
+  file
+    .replace("README.ja.md", "README.md")
+    .replace(/^docs\/ja\//, "docs/")
+    .replace(/\.md$/, "")
+    .replace(/(^|\/)README$/, "$1");
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
-const sidebar = (page) => page.getByRole("navigation", { name: "Docs sidebar" });
+const sidebar = (page) => page.getByRole("complementary").getByRole("navigation");
+const mainMenu = (page) => page.getByRole("navigation", { name: /^(Main|ナビゲーション)$/ });
 
-test("F15-1: every document can be reached from the menus", async ({ page, baseURL }) => {
-  const found = new Set();
-  for (const menu of MENUS) {
-    await page.goto("");
-    const entry = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: menu, exact: true });
-    await entry.click();
-    await expect(entry).toHaveClass(/navbar__link--active/); // until then, the sidebar is that of the page before
-    const links = sidebar(page).getByRole("link");
-    for (const category of await sidebar(page).getByRole("listitem").filter({ has: page.locator("[aria-expanded]") }).all()) {
-      await category.locator("[aria-expanded]").click();
-      await expect(category.getByRole("list").getByRole("link").last()).toBeVisible();
+for (const [language, { folder, menus, documents }] of Object.entries(LANGUAGES)) {
+  test(`F15-1: every document can be reached from the menus in ${language}`, async ({ page, baseURL }) => {
+    const site = baseURL + folder;
+    const found = new Set();
+    for (const menu of menus) {
+      await page.goto(folder);
+      const entry = mainMenu(page).getByRole("link", { name: menu, exact: true });
+      await entry.click();
+      await expect(entry).toHaveClass(/navbar__link--active/); // until then, the sidebar is that of the page before
+      const links = sidebar(page).getByRole("link");
+      for (const category of await sidebar(page).getByRole("listitem").filter({ has: page.locator("[aria-expanded]") }).all()) {
+        await category.locator("[aria-expanded]").click();
+        await expect(category.getByRole("list").getByRole("link").last()).toBeVisible();
+      }
+      for (const link of await links.all()) {
+        const href = new URL(await link.getAttribute("href"), baseURL).href;
+        if (href.startsWith(site)) found.add(href.slice(site.length).replace(/\/$/, ""));
+      }
     }
-    for (const link of await links.all()) {
-      const href = new URL(await link.getAttribute("href"), baseURL).href;
-      if (href.startsWith(baseURL)) found.add(href.slice(baseURL.length).replace(/\/$/, ""));
+    const missing = documents.filter((file) => !found.has(pageOf(file).replace(/\/$/, "")));
+    expect(documents.length).toBeGreaterThan(30);
+    expect(missing).toEqual([]);
+  });
+}
+
+test("F15-5: the menu of languages leads to the same document in the other language", async ({ page }) => {
+  const both = DOCUMENTS.filter(inJapanese);
+  expect(both.length).toBe(DOCUMENTS.filter(isJapanese).length);
+  const title = (file) => /^# (.+)$/m.exec(read(file))[1];
+  for (const file of both) {
+    await page.goto(pageOf(file));
+    for (const [from, to, text] of [["English", "日本語", inJapanese(file)], ["日本語", "English", file]]) {
+      await mainMenu(page).getByRole("button", { name: from }).hover();
+      await mainMenu(page).getByRole("link", { name: to, exact: true }).click();
+      await expect(mainMenu(page).getByRole("button", { name: to })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title(text));
+      expect(await page.locator("article").evaluate((article) => article.closest("[lang]").lang)).toBe(to === "English" ? "en" : "ja");
     }
   }
-  const missing = DOCUMENTS.filter((file) => !found.has(pageOf(file).replace(/\/$/, "")));
-  expect(DOCUMENTS.length).toBeGreaterThan(40);
-  expect(missing).toEqual([]);
 });
 
-const WITH_DIAGRAMS = DOCUMENTS.filter((file) => read(file).includes("```mermaid"));
+for (const [language, { folder, menus, words, name }] of Object.entries(LANGUAGES)) {
+  test(`F15-6: the menus and the words around a document are in ${language}`, async ({ page }) => {
+    await page.goto(`${folder}docs/board`);
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await expect(mainMenu(page).getByRole("button", { name })).toBeVisible();
+    for (const menu of menus) await expect(mainMenu(page).getByRole("link", { name: menu, exact: true })).toBeVisible();
+    for (const word of words) await expect(page.locator("body")).toContainText(word);
+    const labels = await sidebar(page).getByRole("link").allInnerTexts();
+    if (language === "en") expect(labels.join()).not.toMatch(/[ぁ-んァ-ヶ一-龠]/);
+    else expect(labels).toContain("デモ");
+    expect(await page.getByRole("contentinfo").innerText()).toMatch(language === "en" ? /unofficial/ : /非公式/);
+  });
+}
+
+test("F15-6: a document in one language names it, whatever language is around it", async ({ page }) => {
+  for (const [address, language] of [["docs/requirements", "ja"], ["ja/docs/releases/v0.3.0", "en"], ["ja/web/", "en"]]) {
+    await page.goto(address);
+    await expect(page.locator("html")).toHaveAttribute("lang", address.startsWith("ja/") ? "ja" : "en");
+    expect(await page.locator("article").evaluate((article) => article.closest("[lang]").lang)).toBe(language);
+  }
+});
+
+test("F15-3: links to the other language lead to a page and a heading that exist", async () => {
+  const build = path.join(__dirname, "../build");
+  const base = "/runtime-inspector-for-zephyr/";
+  const links = new Set();
+  for (const file of fs.readdirSync(build, { recursive: true }).filter((file) => file.endsWith("index.html"))) {
+    const html = fs.readFileSync(path.join(build, file), "utf8");
+    for (const [tag] of html.matchAll(/<a [^>]*hreflang=[^>]*>/gi)) links.add(/href="([^"]*)"/.exec(tag)[1]);
+  }
+  expect(links.size).toBeGreaterThan(20);
+  for (const link of links) {
+    const [address, heading] = decodeURI(link).split("#");
+    expect(address.startsWith(base), link).toBe(true);
+    const file = path.join(build, address.slice(base.length), "index.html");
+    expect(fs.existsSync(file), link).toBe(true);
+    if (heading) expect(fs.readFileSync(file, "utf8"), link).toContain(`id="${heading}"`);
+  }
+});
+
+const WITH_DIAGRAMS = LANGUAGES.en.documents.filter((file) => read(file).includes("```mermaid"));
 
 for (const file of WITH_DIAGRAMS) {
   test(`F15-1: the diagrams of ${file} are drawn, and nothing comes from another site`, async ({ page, baseURL }) => {
@@ -56,13 +145,6 @@ for (const file of WITH_DIAGRAMS) {
     expect(elsewhere).toEqual([]);
   });
 }
-
-test("F15-1: pages name their language", async ({ page }) => {
-  for (const [address, language] of [["", "en"], ["README.ja", "ja"], ["docs/ja/board", "ja"], ["docs/features/F01-connection", "ja"]]) {
-    await page.goto(address);
-    await expect(page.locator("html")).toHaveAttribute("lang", language);
-  }
-});
 
 test("F15-3: links to files that are not in the site lead to GitHub", async ({ page }) => {
   await page.goto("");

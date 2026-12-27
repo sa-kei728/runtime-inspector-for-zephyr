@@ -10,8 +10,13 @@ This needs [Node.js](https://nodejs.org/) 22.12 or later. Run the commands in th
 
 ```sh
 npm ci
-npm start   # shows changes at once
+npm start                  # shows changes at once, in English
+npm start -- --locale ja   # in Japanese
 ```
+
+## Languages
+
+The site exists twice, in English and in Japanese, and both have the same addresses: `docs/ja/board.md` is `/ja/docs/board`. The menu of languages leads to the same page in the other one. A document that exists in one language only, such as the specifications, is in both, and the menu says so. [languages.js](languages.js) decides which file belongs where.
 
 ## Check it
 
@@ -24,7 +29,7 @@ Before the first `npm test`, install the browser with `npx playwright install ch
 
 ## Change it
 
-- **A new document** in `docs/features/`, `docs/guide/`, `docs/ja/guide/`, or `docs/releases/` appears in its menu by itself. Add any other to [sidebars.js](sidebars.js). The test fails when a document is in no menu.
+- **A new document** in `docs/features/`, `docs/guide/`, `docs/ja/guide/`, or `docs/releases/` appears in its menu by itself. Add any other to [languages.js](languages.js) and to the menus in [sidebars/](sidebars/). The test fails when a document is in no menu.
 - **A link to a file that is not a document**, such as source code, leads to GitHub.
 - **A package without a license text** stops the build. Take the text from the source of the package, and add it to [licenses/](licenses/) with a line that says where it is from.
 
