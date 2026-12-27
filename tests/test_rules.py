@@ -25,6 +25,12 @@ class RulesTest(unittest.TestCase):
         self.assertIn("body=@.github/inspection.md", read(".github/workflows/inspection.yml"))
         self.assertRegex(read(".github/inspection.md"), r"(?m)^- \[ \] ")
 
+    def test_the_inspection_asks_for_open_issues_in_a_way_that_finds_them(self):
+        """gh issue list --author gives no issue of GitHub Actions, so every run made another one."""
+        workflow = read(".github/workflows/inspection.yml")
+        self.assertIn("issues?state=open&creator=github-actions%5Bbot%5D", workflow)
+        self.assertNotRegex(workflow, r"\$\(gh issue list")
+
     def test_external_actions_are_pinned(self):
         for path in [*ROOT.glob(".github/workflows/*.yml"), *ROOT.glob(".github/actions/*/action.yml")]:
             for action in re.findall(r"uses: ([^.\s]\S*)", path.read_text(encoding="utf-8")):

@@ -84,6 +84,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: 定期点検のissueが重なって作られる不具合を直した([issue #90](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/90))。ワークフローを動かし、issueができることと、開いたままなら作らないことを確かめた。Wikiは無効にした。
 - 2026-12-27: 決まっていたルールと、保守のルールを[1つの文書](rules.md)にまとめた。月に1回の部品の更新と定期点検、脆弱性の報告方法を加え、リリースのタグの変更と削除を禁止した([D-067](decisions.md)、[issue #87](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/87))。
 - 2026-12-27: 待つしかないときに要求を見直すルールと、作業のルールをテンプレートにも反映するルールを加えた([D-066](decisions.md))。
 - 2026-12-27: PyPIでは、今は公開しないと決めた([D-065](decisions.md))。
