@@ -15,8 +15,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Do not repeat tests that cannot give another result. "All checks" knows which jobs may be skipped.
+  choose:
+    name: What to test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      tests: ${{ steps.choose.outputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # to compare the commit with its parents
+      - id: choose
+        run: |
+          tests=$(python3 scripts/what_to_test.py)
+          echo "$tests"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   host:
     name: Documents and Host (${{ matrix.os }})
+    needs: choose
+    if: needs.choose.outputs.tests != 'none'
     strategy:
       fail-fast: false
       matrix:
@@ -33,6 +58,8 @@ jobs:
 
   web:
     name: Dashboard
+    needs: choose
+    if: needs.choose.outputs.tests == 'all'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -68,6 +95,8 @@ jobs:
   # second one by itself. When one half takes much longer than the other, move a file.
   target:
     name: Target (${{ matrix.half }})
+    needs: choose
+    if: needs.choose.outputs.tests == 'all'
     strategy:
       fail-fast: false
       matrix:
@@ -116,11 +145,21 @@ jobs:
   # The rules of main ask for this one, so that the jobs above can change without a change of the settings.
   all:
     name: All checks
-    needs: [host, web, target]
+    needs: [choose, host, web, target]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: test "$RESULTS" = "success success success"
+      - run: |
+          echo "$TESTS: $RESULTS"
+          case "$TESTS" in
+            all) test "$RESULTS" = "success success success success" ;;
+            documents) test "$RESULTS" = "success success skipped skipped" ;;
+            none) test "$RESULTS" = "success skipped skipped skipped" ;;
+            *) false ;;
+          esac
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          TESTS: ${{ needs.choose.outputs.tests }}
+          # Not needs.*.result, which gives no order that GitHub promises.
+          RESULTS: >-
+            ${{ needs.choose.result }} ${{ needs.host.result }} ${{ needs.web.result }} ${{ needs.target.result }}

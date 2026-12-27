@@ -30,6 +30,9 @@ jobs:
 
   test:
     needs: notes
+    permissions:
+      contents: read
+      checks: read # test.yml asks for it, but tests everything for a tag
     uses: ./.github/workflows/test.yml
 
   draft:
