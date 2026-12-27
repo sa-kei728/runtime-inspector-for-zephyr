@@ -82,6 +82,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: 計測機能によるCPU使用率の差を、Zephyr標準の`CONFIG_CPU_LOAD`で測ると決め、手順をF06に書いた([D-060](decisions.md)、[issue #48](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/48))。「なし」のFWの指定に、スレッドの計測が残っていたのも直した。実機では未確認。
 - 2026-12-27: GitHub Actionsのキャッシュの効果を測り、入れないと決めた([D-059](decisions.md)、[issue #62](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/62))。プルリクエストの最初の実行が、かえって遅くなるため。
 - 2026-12-27: 計算機が混むと失敗するテスト(F05-2、F05-3、F14-3)を、基準に合う記録が取れるまで繰り返すように直した([D-058](decisions.md)、[issue #46](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/46)、[#71](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/71))。[issue #47](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/47)は523回動かしても再現しなかったので、次に起きたときにHostの説明が出るようにした。
 - 2026-12-27: F16を完了にした。残っていたF16-5とF16-6を、`v0.4.0`の下書きと、ワークフローの設定を調べるテストで確かめた。
