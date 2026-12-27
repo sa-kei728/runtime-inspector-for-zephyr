@@ -54,3 +54,50 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --zephyr ~/zeph
 **分かること:** メモリの返し忘れは、値が一度低くなることではなく、線が上に戻らないことに表れます。FWが動けなくなるまでの残り時間も読み取れます。CPUの負荷を見ても、気づけません。
 
 **間違いを直すと:** 最初のコマンドの末尾に`-DCONFIG_LEAK_FIXED=y`を付けてビルドします。`messages_heap`はメッセージを扱うたびに空に戻り、警告は出ません。断った深いメッセージの数が`messages: too_deep`に出ます。
+
+## late: 待たされるスレッド
+
+`control_thread`は、10 msごとにモーターを制御します。`save_thread`は、100 msごとに記録を保存し、1回に15 msかかります。間違いは、`save_thread`の優先度のほうが高いことです。そのため、モーターの制御が待たされます。
+
+| 見るところ | 様子 |
+|---|---|
+| Threads | 優先度は、`save_thread`が4、`control_thread`が5。数の小さいほうが先に動く |
+| Metrics、History | `motor: missed`が1秒に約10ずつ増える。`save_thread`が動くたびに、周期を1回逃している |
+| Trace | 300 ms記録する(1秒ではバッファーに入りきらない)。`trace.json`を開くと、`control_thread`が動くはずのところで`save_thread`が3回動いている |
+
+原因は、`intervals`コマンドが名前で示します。Targetは一度に1つの相手としかつながらないので、先に`serve`をCtrl+Cで終えてください。
+
+```sh
+python3 -m zri trace 127.0.0.1 --ms 300 --save ~/late --zephyr ~/zephyrproject/zephyr
+python3 -m zri intervals ~/late control_thread --zephyr ~/zephyrproject/zephyr
+```
+
+```text
+control_thread: started 28 times in 304.762 ms
+Interval: shortest 4.893 ms, average 11.114 ms, longest 25.111 ms
+The longest ended at 128.785 ms. The thread was ready at 113.658 ms, and waited 15.127 ms for the CPU while these ran:
+    15.069 ms  save_thread
+     0.040 ms  interrupts
+     0.011 ms  idle
+```
+
+**分かること:** スレッドが遅れたこと、遅れの長さ、その間にCPUを使っていたスレッドです。負荷は約25%しかないので、CPUの速さは足りていて、動く順番だけが間違っています。
+
+**間違いを直すと:** 最初のコマンドの末尾に`-DCONFIG_LATE_FIXED=y`を付けてビルドします。`save_thread`の優先度が6になり、`motor: missed`は増えず、`control_thread`が待つのは1 ms未満になります。ただし、計算機が混雑しているとQEMU自体がときどき遅れるので、周期を逃すことがあります。
+
+## slow_boot: 遅くなった初期化処理
+
+`main()`の前に、3つの処理がアプリの準備をします。ある設定を付けると、そのうちの`check_storage`が、1ブロックだけでなく保存領域の全体を調べるようになります。
+
+1. 上の手順でデモを動かし、Boot画面で**Save this result**を選びます。
+2. QEMUを終えます。最初のコマンドの末尾に`-DCONFIG_SLOW_BOOT_CHECK_ALL=y`を付けてビルドし直し、動かします。画面は自動でつなぎ直します。
+3. Boot画面の**What got slower?**で、保存したファイルを選び、**Compare**を選びます。
+
+| 見るところ | 様子 |
+|---|---|
+| Boot(**Slowest first**を選ぶ) | 変える前の`check_storage`は、数msかかるいくつかの処理の1つ。変えた後は約40 msで、一番上に来る |
+| Bootの**What got slower?** | 約4 msだった`check_storage`に、遅くなった印が付く。その後に始まる`main()`にも付く。`load_settings`と`calibrate_sensor`は変わらない |
+
+**分かること:** 起動が遅くなったことだけでなく、どの処理が遅くしたかです。CIでは、[`compare`](host.md#遅くなった処理)コマンドで同じことを確かめられます。
+
+計算機が混雑していると、`net_init`など、ほかの処理も遅く見えることがあります。もう一度比べると、毎回遅いのは`check_storage`だけです。

@@ -1,0 +1,7 @@
+config LATE_FIXED
+	bool "Without the mistake"
+	help
+	  Give the thread that saves a lower priority than the one that has to
+	  be on time.
+
+source "Kconfig.zephyr"

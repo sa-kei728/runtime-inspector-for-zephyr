@@ -109,7 +109,10 @@ def run_in_qemu(directory, last_line):
 
 
 def start_in_qemu(test_class, directory, port):
-    """Run a build until the tests of the class end. Return once it greets the Host on the port."""
+    """Run a build until the tests of the class end. Return once it greets the Host on the port.
+
+    Call what it returns to stop it earlier.
+    """
     console = directory / "console.txt"
     with console.open("wb") as output:
         qemu = start_west("build", "-d", directory, "-t", "run", stdout=output, start_new_session=True)
@@ -126,7 +129,7 @@ def start_in_qemu(test_class, directory, port):
         with contextlib.suppress(OSError):
             with socket.create_connection(("127.0.0.1", port), timeout=1) as connection:
                 if connection.recv(1):
-                    return
+                    return stop
         if qemu.poll() is not None or time.monotonic() > deadline:
             raise AssertionError(f"no hello from QEMU\n{console.read_text(errors='replace')}")
         time.sleep(0.1)

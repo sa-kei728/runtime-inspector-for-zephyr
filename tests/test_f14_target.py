@@ -1,4 +1,4 @@
-"""F14-1, F14-2, and F14-5 with the demos of target/samples, built as docs/demos.md says, in QEMU."""
+"""F14-1 to F14-5 with the demos of target/samples, built as docs/demos.md says, in QEMU."""
 
 import re
 import tempfile
@@ -7,8 +7,19 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 
-from host_cli import Backend, run_host, shown_metrics, shown_threads, start_host
-from zephyr_target import build, needs_zephyr, reserved_port, start_in_qemu
+from host_cli import (
+    Backend,
+    finish,
+    run_compare,
+    run_host,
+    shown_changes,
+    shown_intervals,
+    shown_metrics,
+    shown_threads,
+    start_host,
+    start_zri,
+)
+from zephyr_target import WORKSPACE, build, needs_zephyr, reserved_port, start_in_qemu
 
 MODULE = Path(__file__).resolve().parent.parent / "target"
 SAMPLES = MODULE / "samples"
@@ -16,6 +27,9 @@ SAMPLES = MODULE / "samples"
 LIGHT, NORMAL, HEAVY = 0, 1, 2
 ONE_ROUND = 50  # looks, one in a second. The demo needs 45 s for its three phases.
 LEAK_LOOKS = 45
+LATE_LOOKS = 5
+TRACE_MS = 300  # In this time, save_thread has work three times. A second does not fit into the buffer.
+BOOTS = 3
 # As in the demo, but it is over sooner.
 SMALL = "-DCONFIG_LEAK_HEAP_SIZE=3072", "-DCONFIG_LEAK_SECONDS_PER_LEVEL=1"
 
@@ -29,7 +43,18 @@ class DemoTest(unittest.TestCase):
         demos = {
             "pipeline": ("pipeline",),
             "leak": ("leak", *SMALL),
-            "fixed": ("leak", *SMALL, "-DCONFIG_LEAK_FIXED=y"),
+            "leak_fixed": ("leak", *SMALL, "-DCONFIG_LEAK_FIXED=y"),
+            "late": ("late",),
+            "late_fixed": ("late", "-DCONFIG_LATE_FIXED=y"),
+            "slow_boot": ("slow_boot",),
+            "slow_boot_all": ("slow_boot", "-DCONFIG_SLOW_BOOT_CHECK_ALL=y"),
+        }
+        counts = {
+            "pipeline": ONE_ROUND,
+            "leak": LEAK_LOOKS,
+            "leak_fixed": LEAK_LOOKS,
+            "late": LATE_LOOKS,
+            "late_fixed": LATE_LOOKS,
         }
         with ThreadPoolExecutor() as pool:
             with ExitStack() as reserved:
@@ -46,16 +71,32 @@ class DemoTest(unittest.TestCase):
                 elfs = {name: found.result() for name, found in builds.items()}
 
             def look(name):
-                """Watch from the start of the firmware, all demos at the same time."""
+                """Watch from the start of the firmware."""
                 start_in_qemu(cls, elfs[name].parent.parent, cls.ports[name])
-                count = ONE_ROUND if name == "pipeline" else LEAK_LOOKS
+                count = counts[name]
                 watching = start_host(cls.ports[name], "metrics", "--count", str(count), "--elf", elfs[name])
-                out, err = watching.communicate(timeout=count * 2)
+                out, err = watching.communicate(timeout=count * 2 + 10)
                 if watching.returncode != 0:
                     raise AssertionError(f"{name}: {err}")
                 return shown_metrics(out)
 
-            cls.looks = dict(zip(demos, pool.map(look, demos)))
+            def save_boots(name):
+                """Start the firmware several times, and return the saved boots. The last one goes on."""
+                files = [Path(tmp.name, f"{name}_{i}.json") for i in range(BOOTS)]
+                for i, file in enumerate(files):
+                    if i > 0:
+                        stop()
+                    stop = start_in_qemu(cls, elfs[name].parent.parent, cls.ports[name])
+                    code, _, err = run_host(cls.ports[name], "boot", "--elf", elfs[name], "--save", file)
+                    if code != 0:
+                        raise AssertionError(f"{name}: {err}")
+                return files
+
+            # All demos at the same time.
+            looks = {name: pool.submit(look, name) for name in counts}
+            boots = {name: pool.submit(save_boots, name) for name in demos.keys() - counts.keys()}
+            cls.looks = {name: found.result() for name, found in looks.items()}
+            cls.boots = {name: found.result() for name, found in boots.items()}
 
     def threads(self, name):
         code, out, err = run_host(self.ports[name], "threads", "--count", "1")
@@ -102,14 +143,52 @@ class DemoTest(unittest.TestCase):
         self.assertTrue(self.threads("leak")["reader_thread"].stack_low)
 
     def test_f14_2_leak_without_the_mistakes(self):
-        looks = self.looks["fixed"]
+        looks = self.looks["leak_fixed"]
         self.assertEqual({look.heap["messages_heap"].used for look in looks}, {0})
         self.assertEqual(looks[-1].stats["messages: no_memory"].value, 0)
         self.assertGreater(looks[-1].stats["messages: too_deep"].change, 0)
-        self.assertFalse(self.threads("fixed")["reader_thread"].stack_low)
+        self.assertFalse(self.threads("leak_fixed")["reader_thread"].stack_low)
+
+    def missed(self, name):
+        """Return how many periods of control_thread were missed in a usual second."""
+        changes = sorted(look.stats["motor: missed"].change for look in self.looks[name][1:])
+        return changes[len(changes) // 2]
+
+    def intervals(self, name):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp, "trace")
+            zephyr = "--zephyr", WORKSPACE / "zephyr"
+            code, _, err = run_host(self.ports[name], "trace", "--save", folder, "--ms", str(TRACE_MS), *zephyr)
+            self.assertEqual((code, err), (0, ""))
+            code, out, err = finish(start_zri("intervals", folder, "control_thread", *zephyr))
+            self.assertEqual((code, err), (0, ""))
+            return shown_intervals(out)
+
+    def test_f14_3_late_and_what_it_waited_for(self):
+        self.assertGreaterEqual(self.missed("late"), 8)  # 10, unless the computer is busy
+        shown = self.intervals("late")
+        self.assertGreater(shown.longest, 24)
+        self.assertGreater(shown.waited, 14)
+        self.assertGreater(shown.ran["save_thread"], 14)
+
+    def test_f14_3_late_without_the_mistake(self):
+        self.assertEqual(self.missed("late_fixed"), 0)
+        shown = self.intervals("late_fixed")
+        self.assertAlmostEqual(shown.average, 10, delta=1)
+        # Not the longest interval: a busy computer gives QEMU its time late, but not the thread its CPU.
+        self.assertLess(shown.waited, 1)
+
+    def test_f14_4_slow_boot_names_the_slower_step(self):
+        slower = []
+        for old, new in zip(self.boots["slow_boot"], self.boots["slow_boot_all"]):
+            code, out, err = run_compare(old, new)
+            self.assertEqual((code, err), (3, ""))
+            slower.append({change.name for change in shown_changes(out) if change.slower} - {"main()"})
+        # On a busy computer, any step can be slow once, but not each time.
+        self.assertEqual(set.intersection(*slower), {"check_storage"}, slower)
 
     def test_f14_5_dashboard_knows_that_it_is_a_simulator(self):
-        for name in ("pipeline", "leak"):
+        for name in ("pipeline", "leak", "late", "slow_boot"):
             with self.subTest(name):
                 backend = Backend(self, self.ports[name])
                 target = backend.wait_for("target", lambda target: target["uptime_ms"] is not None)
