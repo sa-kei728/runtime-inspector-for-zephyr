@@ -1,0 +1,6 @@
+config SLOW_BOOT_CHECK_ALL
+	bool "Check the whole storage during the boot"
+	help
+	  Without this, the boot checks only the newest block.
+
+source "Kconfig.zephyr"

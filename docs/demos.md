@@ -54,3 +54,50 @@ A thread handles about nine messages in a second, and makes two mistakes. It doe
 **What it tells you:** a leak looks like a line that never goes up again, not like one low value. It also shows how much time is left before the firmware fails, and that the CPU load says nothing about it.
 
 **Without the mistakes:** build it with `-DCONFIG_LEAK_FIXED=y` at the end of the first command. `messages_heap` then stays empty between two messages, the warning does not come, and `messages: too_deep` counts the messages that it refuses.
+
+## late: a thread that has to wait
+
+`control_thread` controls a motor every 10 ms. `save_thread` saves a record every 100 ms, which takes 15 ms. The mistake is that `save_thread` has the higher priority, so the motor has to wait for it.
+
+| Look at | What you see |
+|---|---|
+| Threads | `save_thread` has priority 4, and `control_thread` has 5. The lower number goes first |
+| Metrics, History | `motor: missed` grows by about 10 in a second: one missed period each time `save_thread` works |
+| Trace | Record for 300 ms, because a whole second does not fit into the buffer. In `trace.json`, `save_thread` runs three times where `control_thread` should |
+
+The command `intervals` names the reason. The target serves one host at a time, so end `serve` with Ctrl+C first:
+
+```sh
+python3 -m zri trace 127.0.0.1 --ms 300 --save ~/late --zephyr ~/zephyrproject/zephyr
+python3 -m zri intervals ~/late control_thread --zephyr ~/zephyrproject/zephyr
+```
+
+```text
+control_thread: started 28 times in 304.762 ms
+Interval: shortest 4.893 ms, average 11.114 ms, longest 25.111 ms
+The longest ended at 128.785 ms. The thread was ready at 113.658 ms, and waited 15.127 ms for the CPU while these ran:
+    15.069 ms  save_thread
+     0.040 ms  interrupts
+     0.011 ms  idle
+```
+
+**What it tells you:** that a thread was late, by how much, and which thread had the CPU instead. The load is only about 25%, so the CPU is fast enough, and only the order is wrong.
+
+**Without the mistake:** build it with `-DCONFIG_LATE_FIXED=y` at the end of the first command. `save_thread` then has priority 6. `motor: missed` stands still, and `control_thread` waits for less than 1 ms. On a busy computer QEMU itself is late now and then, and a period can still be missed.
+
+## slow_boot: a step that got slower
+
+Three steps prepare the application before `main()`. A setting makes one of them, `check_storage`, look at the whole storage instead of one block.
+
+1. Run the demo as above. On the Boot screen, select **Save this result**.
+2. Leave QEMU. Build again with `-DCONFIG_SLOW_BOOT_CHECK_ALL=y` at the end of the first command, and run it. The page connects again by itself.
+3. On the Boot screen, choose the saved file under **What got slower?**, and select **Compare**.
+
+| Look at | What you see |
+|---|---|
+| Boot, with **Slowest first** | Before, `check_storage` is one of several steps of a few ms. Now it is at the top, with about 40 ms |
+| Boot, **What got slower?** | `check_storage` took about 4 ms before, and is marked as slower. So is `main()`, because it comes after it. `load_settings` and `calibrate_sensor` stay the same |
+
+**What it tells you:** which step makes the boot slower, not only that it is slower. The command [`compare`](host.md#what-got-slower) finds the same in a CI job.
+
+On a busy computer, another step such as `net_init` can seem slower too. Compare a second time: only `check_storage` is slower each time.
