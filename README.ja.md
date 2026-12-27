@@ -113,7 +113,7 @@ python3 scripts/check_docs.py          # 要求、機能、テスト、リンク
 python3 -m unittest discover tests     # テスト
 ```
 
-ダッシュボードと文書のWebサイトの検査は別にあり、Node.jsが必要です。[web/README.md](web/README.md)と[site/README.md](site/README.md)(どちらも英語)を参照してください。GitHub Actionsでも、プルリクエストごとと`main`の更新時に、すべてを実行します。Zephyrがいらないテストは、Windowsでも実行します。
+ダッシュボードと文書のWebサイトの検査は別にあり、Node.jsが必要です。[web/README.md](web/README.md)と[site/README.md](site/README.md)(どちらも英語)を参照してください。GitHub Actionsでも、プルリクエストごとに実行します。変更の影響を受けない検査は省きます。Zephyrがいらないテストは、Windowsでも実行します。
 
 作業を始める前に、[現在の状況](docs/STATUS.md)を読んでください。
 

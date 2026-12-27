@@ -113,7 +113,7 @@ python3 scripts/check_docs.py          # requirements, features, tests, and link
 python3 -m unittest discover tests     # tests
 ```
 
-The dashboard and the documentation site have their own checks, which need Node.js. See [web/README.md](web/README.md) and [site/README.md](site/README.md). GitHub Actions runs all of them for every pull request and on `main`. The tests that need no Zephyr run on Windows too.
+The dashboard and the documentation site have their own checks, which need Node.js. See [web/README.md](web/README.md) and [site/README.md](site/README.md). GitHub Actions runs them for every pull request, and leaves out those that the change cannot affect. The tests that need no Zephyr run on Windows too.
 
 ## Documentation
 

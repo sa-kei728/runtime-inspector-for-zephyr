@@ -78,6 +78,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: GitHub Actionsで、結果が変わらないテストを省くようにした([D-054](decisions.md)、[issue #54](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/54))。`main`の保護も有効にした([D-053](decisions.md))。
 - 2026-12-27: 不具合、開発アイテム、後でやることを、型(Bug、Feature、Task)の付いたGitHubのissueで管理するルールを決めた。人のためのフォームと、エージェントのためのスキル`track-work`を用意した。この文書にあった未解決事項7件は、issueに移した。
 - 2026-12-27: 文書のWebサイトを公開し、F15を完了にした。F04-2がまれに失敗する原因は、割り込みで`logging`のスタックの使用量が増えることだったので、テスト用アプリを直した([issue #44](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/44))。
 - 2026-12-27: GitHub ActionsのTargetのチェックを2つに分け、同時に動かすようにした。上限20分のうち17分27秒かかっていたため。
