@@ -43,11 +43,10 @@
 
 ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)まで済んだ。[`v0.6.0`](releases/v0.6.0.md)で公開する。許容値の既定は仮の値で、F06で実機の揺れを測って決め直す。
 
-`v0.6.0`の公開は途中。[リリースの手順](releases/README.md)の3まで済んだ。残りは次のとおり。
+`v0.6.0`の公開は途中。[リリースの手順](releases/README.md)の4まで済み、タグ`v0.6.0`をpushした。残りは次のとおり。
 
-1. このリリースノートが入った`main`のコミットに、タグ`v0.6.0`を付けてpushする。
-2. GitHub Actionsが作る下書きの、ノート、添付ファイル、E2Eテストの結果を確かめ、公開する。E2Eテストのジョブが、部品のダウンロードに時間がかかって打ち切られたら([issue #96](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/96))、タグは変えずに、そのジョブだけを実行し直す。
-3. READMEのクイックスタートと、`docs/host.md`、`docs/ja/host.md`にある版を`v0.6.0`に変え、コマンドを実行して確かめる。
+1. GitHub Actionsの[リリースの処理](https://github.com/sa-kei728/runtime-inspector-for-zephyr/actions/runs/52123640466)が作る下書きの、ノート、添付ファイル、E2Eテストの結果を確かめ、公開する。E2Eテストのジョブが、部品のダウンロードに時間がかかって打ち切られたら([issue #96](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/96))、タグは変えずに、そのジョブだけを実行し直す。
+2. ブランチ`docs/quickstart-v0.6.0`で、READMEのクイックスタートと、`docs/host.md`、`docs/ja/host.md`にある版を`v0.6.0`に変えた。公開した後に、クイックスタートのHost側のコマンドを実行して確かめ、この文書を直してからプルリクエストを開く。公開の前にマージすると、READMEのダウンロード先がまだない。
 
 その後は、次のとおり。
 
@@ -95,6 +94,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: `main`のf52e2e6にタグ`v0.6.0`を付けた。クイックスタートのBoard側は、このタグからビルドできた。Host側は、公開の後に確かめる。
 - 2026-12-27: `v0.6.0`の[リリースノート](releases/v0.6.0.md)を書いた。`main`でE2Eテストの自動の11項目が通り、手動の4項目も確かめた。
 - 2026-12-27: `main`の保護で、管理者だけを例外にした。`main`の削除は、管理者にも禁じたままにした。AIは、明示的に頼まれたときだけ例外を使う([D-071](decisions.md))。
 - 2026-12-27: テンプレートに加わったルールを、作業の前に確かめて取り込むようにした([D-070](decisions.md)、[issue #97](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/97))。了承されたプルリクエストをAIがマージするルールも取り込んだ。
