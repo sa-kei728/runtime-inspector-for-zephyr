@@ -10,13 +10,13 @@ FWの様子を見るPCの側で行うことをまとめています。FWにはAg
 
 Python 3.12以降が必要です。追加のパッケージはいりません。入れ方は3つあります。
 
-- **Ubuntu 24.04、Ubuntu 26.04、Debian 13のパッケージを使う。** `v0.4.0`より後のリリースに付いています。[下の説明](#パッケージ)を参照してください。
+- **Ubuntu 24.04、Ubuntu 26.04、Debian 13のパッケージを使う。** [下の説明](#パッケージ)を参照してください。
 - **リリースのzipを使う。** どのOSでも使えます。[Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)からzipをダウンロードして展開します。ダッシュボードの画面も入っています。コマンドは、展開したフォルダーで実行します。
 - **リポジトリをcloneする。** コマンドは、`host`フォルダーで実行します。ダッシュボードを使うには、Node.js 22以降で一度だけ画面をビルドします。手順は[web/README.md](../../web/README.md)(英語)にあります。
 
-FWとHostは、同じ版を使ってください。FWは、`v0.4.0`のようなリリースのタグか、同じcloneからビルドします。
+FWとHostは、同じ版を使ってください。FWは、`v0.5.0`のようなリリースのタグか、同じcloneからビルドします。
 
-Windowsでは、Pythonの入れ方に応じて、`py -m zri`か`python -m zri`で起動してください。
+文書のコマンドは、パッケージを入れた場合の`zri`で書いています。zipやcloneを使う場合は、上のフォルダーで、`zri`の代わりに`python3 -m zri`と打ってください。Windowsでは、Pythonの入れ方に応じて、`py -m zri`か`python -m zri`になります。
 
 ### パッケージ
 
@@ -26,7 +26,7 @@ Windowsでは、Pythonの入れ方に応じて、`py -m zri`か`python -m zri`�
 sudo apt install ./zri_*_all.deb
 ```
 
-- この文書で`python3 -m zri`と書いているところは、どのフォルダーでも`zri`と打てます。仮想環境が有効でも、OSのPythonで動きます。
+- `zri`は、どのフォルダーでも使えます。仮想環境が有効でも、OSのPythonで動きます。
 - `zri --version`で版が分かります。FWは、同じ版からビルドしてください。
 - bashとzshでは、Tabキーでコマンド、オプション、ファイル名を補完できます。入れた後に、新しい端末を開いてください。bashでは`bash-completion`パッケージが必要です。Ubuntuには最初から入っています。
 - 更新するには、新しいリリースのファイルを同じように入れます。削除するには、`sudo apt remove zri`を実行します。[履歴](#履歴)のファイルは、自分で消すまで残ります。
@@ -34,7 +34,7 @@ sudo apt install ./zri_*_all.deb
 ## ダッシュボード
 
 ```sh
-python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
+zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
 表示されたアドレス`http://127.0.0.1:8243/`をブラウザーで開きます。画面は1秒ごとに更新されます。画面を開いたままzriを別の版に入れ替えると、再読み込みを求める表示が出ることがあります。
@@ -79,7 +79,7 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 
 ## コマンド
 
-ブラウザーを使わずに、端末で1つずつ見ることもできます。Targetは一度に1つのHostしか扱わないので、先に`serve`を止めてください。以下の表示例は、QEMUのデモのものです。**実機の性能を表しません。**
+ブラウザーを使わずに、端末で1つずつ見ることもできます。Targetは一度に1つのHostしか扱わないので、先に`serve`を止めてください。以下の表示例は、QEMUで動かしたデモの[`pipeline`](demos.md#pipeline-増えたり減ったりする負荷)で、負荷が少ないときのものです。**実機の性能を表しません。**
 
 | コマンド | 内容 |
 |---|---|
@@ -95,21 +95,21 @@ python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zep
 ### 起動時間
 
 ```sh
-python3 -m zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --by-time
+zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --by-time
 ```
 
 ```text
 firmware 0.1.0 on qemu_x86
   #  LEVEL                   TIME  FUNCTION
- 14  APPLICATION        10.364 ms  tracing_init
- 12  POST_KERNEL         2.645 ms  net_init
- 11  POST_KERNEL         1.093 ms  e1000_probe (eth0)
+ 13  APPLICATION        10.337 ms  tracing_init
+ 11  POST_KERNEL        10.135 ms  net_init
+ 10  POST_KERNEL         1.367 ms  e1000_probe (eth0)
  ...
   1  PRE_KERNEL_1  not measurable  statics_init
  ...
-main(): 16.261 ms
-ready:  16.383 ms
-Counted from the start of step 9 (enable_logger), not from power-on.
+main(): 23.552 ms
+ready:  zri_app_ready() has not been called
+Counted from the start of step 9 (malloc_prepare), not from power-on.
 ```
 
 `--by-time`を付けなければ、動いた順に並びます。時刻を信頼できない段階で動いた処理は、時間の代わりに`not measurable`(計測不可)と表示されます。
@@ -120,10 +120,10 @@ Counted from the start of step 9 (enable_logger), not from power-on.
 
 ```sh
 # 前のFWを動かした状態で
-python3 -m zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/old.json
+zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/old.json
 # ビルドし直して、新しいFWを動かした後
-python3 -m zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/new.json
-python3 -m zri compare ~/old.json ~/new.json
+zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/new.json
+zri compare ~/old.json ~/new.json
 ```
 
 遅くなった量の大きい順に表示されます。増加が10%と1 msの両方を超えた時間があれば、`compare`は終了コード3で終わるので、CIを失敗させられます。許容範囲は`--limit-percent`と`--limit-ms`で変えられます。
@@ -133,16 +133,16 @@ python3 -m zri compare ~/old.json ~/new.json
 ### スレッド
 
 ```sh
-python3 -m zri threads 127.0.0.1
+zri threads 127.0.0.1
 ```
 
 ```text
 firmware 0.1.0 on qemu_x86
     CPU  PRIORITY        STACK USED  STACK SIZE  NAME
-  99.4%        15       272 (53.1%)         512  idle
-   0.4%        14      1492 (72.9%)        2048  zri_agent
-   0.1%        -1       988 (65.9%)        1500  rx_q[0]
-   0.0%         0       524 (51.2%)        1024  main
+  88.6%        15       272 (53.1%)         512  idle
+   5.3%         5       540 (52.7%)        1024  process_thread
+   5.2%         6       468 (45.7%)        1024  send_thread
+   0.7%        14      1500 (73.2%)        2048  zri_agent
  ...
 ```
 
@@ -151,44 +151,47 @@ firmware 0.1.0 on qemu_x86
 ### メトリクス
 
 ```sh
-python3 -m zri metrics 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf
+zri metrics 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf
 ```
 
 ```text
             CPU LOAD  CPU
-                0.5%  0
+               11.1%  0
 
+     HEAP BYTES USED          FREE       MOST USED  NAME
+          576 (7.2%)          7464             612  results_heap
+ ...
      SLAB BYTES USED          FREE       MOST USED  NAME
-        1352 (33.3%)          2704            1352  tcp_conns_slab
+        1360 (33.3%)          2720            1360  tcp_conns_slab
  ...
                STATS        CHANGE  NAME
-                  92           +10  demo: wakeups
-
+                 471          +101  pipeline: measured
+ ...
              NETWORK        CHANGE  NAME
-               34770         +3888  eth0: bytes_sent
+               28176         +4553  eth0: bytes_sent
  ...
 ```
 
-`CHANGE`は1秒前との差です。FWが集めていない種類については、必要な設定名が表示されます。ネットワーク統計には、このツール自身の通信も含まれます。メトリクスの分は、毎秒約2キロバイトです。
+`CHANGE`は1秒前との差です。FWが集めていない種類については、必要な設定名が表示されます。ネットワーク統計には、このツール自身の通信も含まれます。このデモでは、毎秒約3キロバイトです。
 
 ### スレッドが遅れる原因
 
 ```sh
-python3 -m zri trace 127.0.0.1 --save ~/trace --zephyr ~/zephyrproject/zephyr
-python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
+zri trace 127.0.0.1 --save ~/trace --zephyr ~/zephyrproject/zephyr
+zri intervals ~/trace measure_thread --zephyr ~/zephyrproject/zephyr
 ```
 
 ```text
-main: started 10 times in 1025.848 ms
-Interval: shortest 101.994 ms, average 102.098 ms, longest 102.251 ms
-The longest ended at 791.107 ms. The thread was ready at 791.048 ms, and waited 0.059 ms for the CPU while these ran:
-     0.041 ms  interrupts
-     0.009 ms  idle
+measure_thread: started 16 times in 155.316 ms
+Interval: shortest 9.945 ms, average 9.997 ms, longest 10.027 ms
+The longest ended at 34.751 ms. The thread was ready at 34.717 ms, and waited 0.034 ms for the CPU while these ran:
+     0.020 ms  interrupts
+     0.012 ms  idle
 ```
 
-`trace`は1秒間(`--ms`で変更可)記録し、フォルダーに保存します。その中の`trace.json`を[ui.perfetto.dev](https://ui.perfetto.dev)で開くと、すべてのスレッドと割り込みの動きを時系列で見られます。`intervals`は、スレッドが動き始める間隔と、最も長い間隔で待たされていた間に何が動いていたかを表示します。デモの`main`スレッドは、100 msごとに動きます。
+`trace`は1秒間(`--ms`で変更可)記録し、フォルダーに保存します。その中の`trace.json`を[ui.perfetto.dev](https://ui.perfetto.dev)で開くと、すべてのスレッドと割り込みの動きを時系列で見られます。`intervals`は、スレッドが動き始める間隔と、最も長い間隔で待たされていた間に何が動いていたかを表示します。デモの`measure_thread`は、10 msごとに動きます。この例では、155 msでFWのバッファーがいっぱいになりました。そのことは`trace`が表示します。
 
-記録が途中で切れる場合は、[Board側](board.md#トレースが途中で切れる場合)を参照してください。
+もっと長く記録するには、[Board側](board.md#トレースが途中で切れる場合)を参照してください。
 
 ## 自分のプログラムから使う
 

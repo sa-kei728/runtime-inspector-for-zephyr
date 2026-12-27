@@ -10,13 +10,13 @@ The commands below are for the demo in QEMU, whose address is `127.0.0.1`. For a
 
 You need Python 3.12 or later, and no other packages. There are three ways:
 
-- **The package for Ubuntu 24.04, Ubuntu 26.04, and Debian 13.** Releases after `v0.4.0` have it. See [below](#the-package).
+- **The package for Ubuntu 24.04, Ubuntu 26.04, and Debian 13.** See [below](#the-package).
 - **The archive of a release**, for any system. Download it from [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases), and unpack it. It contains the dashboard. Run the commands in the unpacked folder.
 - **A clone of this repository.** Run the commands in its folder `host`. For the dashboard, build the page once with Node.js 22 or later, as [web/README.md](../web/README.md) says.
 
-Use the same version on both sides: build the firmware from the tag of the release, such as `v0.4.0`, or from the same clone.
+Use the same version on both sides: build the firmware from the tag of the release, such as `v0.5.0`, or from the same clone.
 
-On Windows, start the commands with `py -m zri` or `python -m zri`, depending on how you installed Python.
+The commands in these documents start with `zri`, as with the package. With the archive or a clone, type `python3 -m zri` instead, in the folder named above. On Windows, that is `py -m zri` or `python -m zri`, depending on how you installed Python.
 
 ### The package
 
@@ -26,7 +26,7 @@ Download the file that ends with `.deb` from [Releases](https://github.com/sa-ke
 sudo apt install ./zri_*_all.deb
 ```
 
-- Type `zri` in any folder, wherever this page says `python3 -m zri`. It uses the Python of the system, also while a virtual environment is active.
+- `zri` works in any folder. It uses the Python of the system, also while a virtual environment is active.
 - `zri --version` shows the version, to build the firmware from the same one.
 - In bash and zsh, the Tab key completes commands, options, and file names. Open a new terminal after the installation. bash needs the package `bash-completion`, which Ubuntu has from the start.
 - To update, install the file of the newer release. To remove it, run `sudo apt remove zri`. The [history](#history) stays until you delete its file.
@@ -34,7 +34,7 @@ sudo apt install ./zri_*_all.deb
 ## Dashboard
 
 ```sh
-python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
+zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
 Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. If you replace zri with another version while a page is open, the page may ask you to reload it.
@@ -79,7 +79,7 @@ A newer version of zri can use the history and the saved boots of an older one, 
 
 ## Commands
 
-Without a browser, each command shows one thing in the terminal. The target serves one host at a time, so stop `serve` first. The outputs below are from the demo in QEMU. **They do not represent the performance of real hardware.**
+Without a browser, each command shows one thing in the terminal. The target serves one host at a time, so stop `serve` first. The outputs below are from the demo [`pipeline`](demos.md#pipeline-a-load-that-comes-and-goes) in QEMU, with a light load. **They do not represent the performance of real hardware.**
 
 | Command | What it does |
 |---|---|
@@ -95,21 +95,21 @@ Without a browser, each command shows one thing in the terminal. The target serv
 ### Boot time
 
 ```sh
-python3 -m zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --by-time
+zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --by-time
 ```
 
 ```text
 firmware 0.1.0 on qemu_x86
   #  LEVEL                   TIME  FUNCTION
- 14  APPLICATION        10.364 ms  tracing_init
- 12  POST_KERNEL         2.645 ms  net_init
- 11  POST_KERNEL         1.093 ms  e1000_probe (eth0)
+ 13  APPLICATION        10.337 ms  tracing_init
+ 11  POST_KERNEL        10.135 ms  net_init
+ 10  POST_KERNEL         1.367 ms  e1000_probe (eth0)
  ...
   1  PRE_KERNEL_1  not measurable  statics_init
  ...
-main(): 16.261 ms
-ready:  16.383 ms
-Counted from the start of step 9 (enable_logger), not from power-on.
+main(): 23.552 ms
+ready:  zri_app_ready() has not been called
+Counted from the start of step 9 (malloc_prepare), not from power-on.
 ```
 
 Without `--by-time`, the steps are in the order in which they ran. Steps that ran before the clock could be trusted show `not measurable`.
@@ -120,10 +120,10 @@ Save the boot of each firmware, and compare the two files:
 
 ```sh
 # With the old firmware running
-python3 -m zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/old.json
+zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/old.json
 # After you rebuild and start the new firmware
-python3 -m zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/new.json
-python3 -m zri compare ~/old.json ~/new.json
+zri boot 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --save ~/new.json
+zri compare ~/old.json ~/new.json
 ```
 
 The largest slowdown comes first. `compare` exits with 3 when a time grew by more than both 10% and 1 ms, so a CI job can fail on it. Change the limits with `--limit-percent` and `--limit-ms`.
@@ -133,16 +133,16 @@ It also exits with 3 when the old firmware called `zri_app_ready()` and the new 
 ### Threads
 
 ```sh
-python3 -m zri threads 127.0.0.1
+zri threads 127.0.0.1
 ```
 
 ```text
 firmware 0.1.0 on qemu_x86
     CPU  PRIORITY        STACK USED  STACK SIZE  NAME
-  99.4%        15       272 (53.1%)         512  idle
-   0.4%        14      1492 (72.9%)        2048  zri_agent
-   0.1%        -1       988 (65.9%)        1500  rx_q[0]
-   0.0%         0       524 (51.2%)        1024  main
+  88.6%        15       272 (53.1%)         512  idle
+   5.3%         5       540 (52.7%)        1024  process_thread
+   5.2%         6       468 (45.7%)        1024  send_thread
+   0.7%        14      1500 (73.2%)        2048  zri_agent
  ...
 ```
 
@@ -151,44 +151,47 @@ The table is updated every second, with the thread that used the CPU most at the
 ### Metrics
 
 ```sh
-python3 -m zri metrics 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf
+zri metrics 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf
 ```
 
 ```text
             CPU LOAD  CPU
-                0.5%  0
+               11.1%  0
 
+     HEAP BYTES USED          FREE       MOST USED  NAME
+          576 (7.2%)          7464             612  results_heap
+ ...
      SLAB BYTES USED          FREE       MOST USED  NAME
-        1352 (33.3%)          2704            1352  tcp_conns_slab
+        1360 (33.3%)          2720            1360  tcp_conns_slab
  ...
                STATS        CHANGE  NAME
-                  92           +10  demo: wakeups
-
+                 471          +101  pipeline: measured
+ ...
              NETWORK        CHANGE  NAME
-               34770         +3888  eth0: bytes_sent
+               28176         +4553  eth0: bytes_sent
  ...
 ```
 
-`CHANGE` is the difference from one second before. For whatever the firmware does not collect, the command names the settings that it needs. The network statistics include the connection of this tool itself, about 2 KB per second for the metrics.
+`CHANGE` is the difference from one second before. For whatever the firmware does not collect, the command names the settings that it needs. The network statistics include the connection of this tool itself, about 3 KB per second in this demo.
 
 ### Why a thread runs late
 
 ```sh
-python3 -m zri trace 127.0.0.1 --save ~/trace --zephyr ~/zephyrproject/zephyr
-python3 -m zri intervals ~/trace main --zephyr ~/zephyrproject/zephyr
+zri trace 127.0.0.1 --save ~/trace --zephyr ~/zephyrproject/zephyr
+zri intervals ~/trace measure_thread --zephyr ~/zephyrproject/zephyr
 ```
 
 ```text
-main: started 10 times in 1025.848 ms
-Interval: shortest 101.994 ms, average 102.098 ms, longest 102.251 ms
-The longest ended at 791.107 ms. The thread was ready at 791.048 ms, and waited 0.059 ms for the CPU while these ran:
-     0.041 ms  interrupts
-     0.009 ms  idle
+measure_thread: started 16 times in 155.316 ms
+Interval: shortest 9.945 ms, average 9.997 ms, longest 10.027 ms
+The longest ended at 34.751 ms. The thread was ready at 34.717 ms, and waited 0.034 ms for the CPU while these ran:
+     0.020 ms  interrupts
+     0.012 ms  idle
 ```
 
-`trace` records for one second (change this with `--ms`) and saves a folder. Open `trace.json` from it at [ui.perfetto.dev](https://ui.perfetto.dev) to see every thread and interrupt on a timeline. `intervals` shows the time between the starts of a thread, and what ran while the thread waited for the longest one. The demo's `main` thread wakes up every 100 ms.
+`trace` records for one second (change this with `--ms`) and saves a folder. Open `trace.json` from it at [ui.perfetto.dev](https://ui.perfetto.dev) to see every thread and interrupt on a timeline. `intervals` shows the time between the starts of a thread, and what ran while the thread waited for the longest one. The demo's `measure_thread` wakes up every 10 ms. Here the buffer of the firmware was full after 155 ms, and `trace` says so.
 
-If the recording is cut off, see [the board side](board.md#if-a-trace-is-cut-off).
+To record for longer, see [the board side](board.md#if-a-trace-is-cut-off).
 
 ## Use it from your own programs
 
