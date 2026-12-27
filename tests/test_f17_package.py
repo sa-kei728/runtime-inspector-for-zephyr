@@ -80,6 +80,13 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(fields, "Version: 1.2.3~rc.1\nArchitecture: all\nDepends: python3 (>= 3.12)\n")
         self.assertEqual(self.package.name, "zri_1.2.3~rc.1_all.deb")
 
+    def test_the_description_does_not_ask_for_firmware_of_the_same_version(self):
+        """Firmware of an older release still works, as long as its protocol is the same (issue #138)."""
+        text = subprocess.run(["dpkg-deb", "-f", self.package, "Description"],
+                              check=True, capture_output=True, text=True).stdout  # fmt: skip
+        self.assertNotIn("same version", " ".join(text.split()))
+        self.assertIn("The notes of each release say whether you have to build it again.", " ".join(text.split()))
+
     def test_f17_1_a_prerelease_is_older_than_its_release(self):
         subprocess.run(["dpkg", "--compare-versions", "1.2.3~rc.1", "lt", "1.2.3"], check=True)
 
