@@ -159,6 +159,9 @@ def compare_results(backend: Backend, request: object) -> dict:
             results[key] = from_json(json.dumps(request.get(key)).encode())
         except ResultFileError as error:
             raise ApiError(HTTPStatus.BAD_REQUEST, f"{key}: {error}") from error
+        if not isinstance(results[key], Measurement):
+            reason = "this is a result of zri usage. Compare it in a terminal, with zri compare"
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"{key}: {reason}")
     old, new = results["old"], results["new"]
     comparison = compare(old, new, Limits(_limit(request, "limit_percent", 10), _limit(request, "limit_ms", 1)))
 

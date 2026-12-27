@@ -55,7 +55,7 @@ HostとTargetの間で、同じ層どうしがやり取りする内容は次の�
 flowchart TB
   subgraph out["層の外: 分析、保存、操作"]
     cli["CLI<br>__main__.py<br>シェルの補完<br>completion.py"]
-    analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py"]
+    analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py、<br>usage.py、compare_usage.py"]
     store["保存と名前の検索<br>history.py(SQLite)、<br>result_file.py、elf.py"]
   end
   subgraph l7["第7層 アプリケーション"]

@@ -41,7 +41,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 | 機能 | 答えたい疑問 | 画面 | コマンド |
 |---|---|---|---|
 | 起動時間の内訳 | どの初期化処理のせいで起動が遅いのか | Boot | `boot` |
-| FW間の比較 | 今回の更新で何が遅くなったのか | Boot | `compare` |
+| FW間の比較 | 今回の更新で何が遅くなったのか、何がCPUやメモリを多く使うようになったのか | Boot(時間だけ) | `compare`、`usage` |
 | スレッド監視 | デバッグプローブのない機器で、各スレッドがCPUとスタックをどれだけ使っているか | Threads | `threads` |
 | Zephyr標準のメトリクス | メモリ、CPUの負荷、ネットワーク統計、自分で定義したカウンターがどう変わるか | Metrics | `metrics` |
 | スケジューリング分析 | 周期処理のスレッドがなぜ遅れるのか | Trace | `trace`、`intervals` |
