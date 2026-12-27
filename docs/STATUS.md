@@ -24,7 +24,7 @@
 | [F12](features/F12-large-firmware.md) | 値の多いFWへの対応 | 完了 |
 | [F13](features/F13-easy-setup.md) | 簡単な組み込み | 完了 |
 | [F14](features/F14-demo-apps.md) | 動きのあるデモ | 完了 |
-| [F15](features/F15-site.md) | 文書のWebサイト | 作業中 |
+| [F15](features/F15-site.md) | 文書のWebサイト | 完了 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -32,7 +32,7 @@
 
 要求と仕様の見直しが終わった。矛盾の修正、要求への理由と非機能要求と対応環境の追加、足りない受け入れ条件とテストの追加、[F11](features/F11-target-choice.md)(接続先の選択と、取り違えの防止)、[F12](features/F12-large-firmware.md)(値の多いFWへの対応)まで済み、`v0.3.0`として公開した。
 
-ボードの到着を待つ間に、[F15](features/F15-site.md)(文書のWebサイト)を進める。サイトはできていて、残りは公開だけ。リポジトリの設定でGitHub Pagesを有効にし(配信元はGitHub Actions)、`main`にマージして、公開したサイトを確かめる。
+ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。次は、開発のルールと、リリース前のE2Eテストの準備を進める。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -86,6 +86,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: 文書のWebサイトを公開し、F15を完了にした。F04-2がまれに失敗する原因は、割り込みで`logging`のスタックの使用量が増えることだったので、テスト用アプリを直した([issue #44](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/44))。
 - 2026-12-27: GitHub ActionsのTargetのチェックを2つに分け、同時に動かすようにした。上限20分のうち17分27秒かかっていたため。
 - 2026-12-27: F15のサイトを`site/`に作り、文書を変えずに全ページを載せられることを確かめた。脆弱性のある部品は直った版に差し替えた([D-052](decisions.md))。公開はまだ。
 - 2026-12-27: F14の後半。周期に遅れるデモ`late`と、起動が遅くなるデモ`slow_boot`を作った。文書の手順をQEMUとブラウザーで確かめ、テストの判定方法を混雑させて測って決めた([D-051](decisions.md))。実機では未確認。
