@@ -8,6 +8,7 @@ import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urlencode
 
 from fake_zephyr import make_tree
@@ -326,6 +327,43 @@ class FileTest(unittest.TestCase):
             self.assertEqual(reader.details(run.id).names, [name])
         with reading(self.file) as reader:
             self.assertIsNone(reader.details(run.id))
+
+    def test_new_run_goes_on_as_soon_as_it_can_be_read(self):
+        """The API reads the file while the history is saved, also right after the commit."""
+        history = self.open()
+        self.save(history, 0, {Name("stats", "0x1", "s", "v"): 1})
+        transaction, seen = history._transaction, []
+
+        @contextlib.contextmanager
+        def read_after_commit():
+            with transaction():
+                yield
+            with reading(self.file) as reader:
+                seen.append(([run.id for run in reader.runs()], history.run))
+
+        history.connected(ORIGIN)
+        later = START + timedelta(seconds=10)
+        history.add("metrics", later, {Name("stats", "0x1", "s", "v"): 2})
+        with mock.patch.object(history, "_transaction", read_after_commit):
+            history.save(later, 0, True)
+        self.assertIsNone(history.error)
+        self.assertEqual(seen, [([2, 1], 2)])
+
+    def test_run_that_was_not_saved_does_not_go_on(self):
+        """Another zri serve may give its number to a run of its own."""
+        history = self.open()
+        transaction = history._transaction
+
+        @contextlib.contextmanager
+        def fail_to_commit():
+            with transaction():
+                yield
+                raise sqlite3.OperationalError("disk is full")
+
+        history.add("metrics", START, {Name("stats", "0x1", "s", "v"): 1})
+        with mock.patch.object(history, "_transaction", fail_to_commit):
+            history.save(START, 0, None)
+        self.assertEqual((history.error, history.run), ("disk is full", None))
 
     def test_large_values(self):
         history = self.open()
