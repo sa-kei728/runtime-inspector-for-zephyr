@@ -131,6 +131,8 @@ The largest slowdown comes first. `compare` exits with 3 when a time grew by mor
 
 It also exits with 3 when the old firmware called `zri_app_ready()` and the new one had not called it by the time you saved its boot. Wait until the application is ready before you run `boot --save`.
 
+The times of `main()` and `ready` are counted from the first step that has a time. When this is another step in the new firmware, `compare` warns you. Then look at the steps, and do not rely on the difference of these two times.
+
 ### What uses more
 
 A boot does not show that a thread needs more of its stack, or that a heap fills up. Measure each firmware for some time instead, and compare the two files:

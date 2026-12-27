@@ -110,7 +110,20 @@ def warnings(old: Measurement, new: Measurement) -> list[str]:
     for title, boot in (("OLD", old), ("NEW", new)):
         if boot.lost:
             found.append(f"{title} lacks steps that were not recorded: {boot.lost}. Raise CONFIG_ZRI_BOOT_RECORDS.")
+    if old.origin is not None and new.origin is not None and _origin_identity(old) != _origin_identity(new):
+        found.append(
+            f"main() and ready are counted from {_show_origin(old)} of OLD, but from {_show_origin(new)} of NEW."
+            " Do not rely on how much they differ."
+        )
     return found
+
+
+def _origin_identity(boot):
+    return list(_by_identity(boot.steps))[boot.origin]
+
+
+def _show_origin(boot):
+    return f"step {boot.origin + 1} ({boot.steps[boot.origin].name})"
 
 
 def render(comparison: Comparison) -> str:
