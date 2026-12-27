@@ -1,8 +1,10 @@
 """Compares two looks at the metrics that Zephyr itself collects, and shows them to the user."""
 
+import collections
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import count
 
 from .boot import NOT_MEASURABLE
 from .protocol import Metric, Metrics
@@ -88,8 +90,20 @@ def _join(look):
     """Return the values by source, ID, and name. What has many values takes several messages."""
     joined = {}
     for metric in look[1]:
-        joined.setdefault((metric.source, metric.id, metric.name), {}).update(metric.values)
-    return joined
+        joined.setdefault((metric.source, metric.id, metric.name), []).extend(metric.values)
+    return {key: _tell_apart(values) for key, values in joined.items()}
+
+
+def _tell_apart(values):
+    """Number the values of the same name in the order they came: "reads (1)", "reads (2)"."""
+    times = collections.Counter(name for name, _ in values)
+    numbered = {name: _numbered(name, times) for name in times if times[name] > 1}
+    return {next(numbered[name]) if name in numbered else name: value for name, value in values}
+
+
+def _numbered(name, taken):
+    names = (f"{name} ({number})" for number in count(1))
+    return (new for new in names if new not in taken)
 
 
 def _load(old, new):

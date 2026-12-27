@@ -281,7 +281,7 @@ class CompareTest(ResultFileTest):
 
     def test_same_functions_are_matched_in_the_order_they_ran(self):
         old = [step("init", 1000), step("init", 2000), step("init", 500, "uart0")]
-        new = [step("init", 500, "uart0"), step("init", 1000), step("init", 2300), step("init", 9000)]
+        new = [step("init", 1000), step("init", 500, "uart0"), step("init", 2300), step("init", 9000)]
         _, out = self.compare(old, new)
         self.assertEqual(shown_changes(out)[:-2], [Change(2.0, 2.3, 0.3, "+15.0%", "init", False)])
         self.assertEqual(len(self.section(out, "Added:")), 1)
@@ -431,7 +431,7 @@ class CompareTest(ResultFileTest):
 
     def test_f03_5_added_and_removed_steps_are_not_judged(self):
         old = [step("kept", 1000), step("gone", 2000, "uart0")]
-        new = [step("extra", 50000), step("kept", 1000), step("broken", 0, result=-5)]
+        new = [step("kept", 1000), step("extra", 50000), step("broken", 0, result=-5)]
         code, out = self.compare(old, new)
         self.assertEqual(code, 0)
         added, broken = self.section(out, "Added:")
@@ -465,6 +465,41 @@ class CompareTest(ResultFileTest):
                 [row] = self.section(out, "Cannot be compared:")
                 self.assertRegex(row, rf"^ *{shown} +a$")
                 self.assertRegex(out, r"(?m)^Same time: 1 step$")
+
+    def test_f03_9_warns_when_main_and_ready_are_counted_from_different_steps(self):
+        uart, clock = step("init", 20000, "uart0"), {**step("init", 30000), "start": 20000}
+        not_measurable = step("init", None, "uart0")
+        reached = {"main": 40000, "ready": 50000}
+        for name, old, new, first, second in (
+            ("NEW lacks the time", [uart, clock], [not_measurable, clock], r"1 \(init \(uart0\)\)", r"2 \(init\)"),
+            ("OLD lacks the time", [not_measurable, clock], [uart, clock], r"2 \(init\)", r"1 \(init \(uart0\)\)"),
+            ("another step came first", [clock], [uart, clock], r"1 \(init\)", r"1 \(init \(uart0\)\)"),
+            ("same name", [step("a", 0), step("a", 1)], [step("a", None), step("a", 1)], r"1 \(a\)", r"2 \(a\)"),
+        ):
+            with self.subTest(name):
+                _, out, err = self.run_compare(old, new, old_boot=reached, new_boot=reached)
+                self.assertRegex(err, rf"^warning: main\(\) and ready .*step {first} of OLD.*step {second} of NEW.*\n$")
+                self.assertNotIn("warning", out)
+
+    def test_f03_9_warning_does_not_change_the_verdict(self):
+        old = [step("a", 20000), {**step("b", 30000), "start": 20000}]
+        new = [step("a", None), old[1]]
+        for main, expected in ((40000, 0), (90000, 3)):  # 40 ms before. Now 20 ms, or 70 ms
+            old_boot, new_boot = {"main": 40000, "ready": 40000}, {"main": main, "ready": main}
+            code, _, err = self.run_compare(old, new, old_boot=old_boot, new_boot=new_boot)
+            self.assertEqual(code, expected)
+            self.assertIn("warning: main()", err)
+
+    def test_f03_9_no_warning_without_a_reason(self):
+        a, b, lost = step("a", 1000), step("b", 1000), step("c", None)
+        for name, old, new in (
+            ("same steps", [a, b], [a, b]),
+            ("both lack the same time", [lost, a], [lost, a]),
+            ("the same step at another place", [a, b], [lost, a, b]),
+            ("no trusted time, so that they are not compared at all", [a], [step("a", None)]),
+        ):
+            with self.subTest(name):
+                self.compare(old, new)
 
     def test_unusable_file_is_an_error_that_names_it(self):
         good = self.write("good.json", [])

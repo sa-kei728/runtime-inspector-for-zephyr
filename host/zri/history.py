@@ -210,9 +210,14 @@ class History:
                 self.run = self._run_that_goes_on(_ms(time), uptime_ms) if restarted is None else None
             self._is_first_beat = False
             if self._unsaved:
-                with self._transaction():
-                    run = self._save(_ms(time), uptime_ms)
-                self.run = run
+                before = self.run
+                try:
+                    with self._transaction():
+                        # Known before the commit, because others read the file and this without the lock.
+                        self.run = self._save(_ms(time), uptime_ms)
+                except sqlite3.Error:
+                    self.run = before
+                    raise
         except sqlite3.Error as error:
             self.interrupted("not_saved")
             if self.error is None:
