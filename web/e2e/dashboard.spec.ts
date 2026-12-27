@@ -67,6 +67,43 @@ test("F09-2: a boot is saved and compared with that of the running firmware", as
   await expect(comparison.getByRole("status")).toHaveText("Nothing got slower by more than allowed.");
 });
 
+test("F18-9: two results of zri usage are compared", async ({ page, backend }) => {
+  const usage = (used: number, heaps: object | null) => ({
+    format: 2,
+    time: "2026-12-27T00:00:00+00:00",
+    fw: "0.1.0",
+    board: "qemu_x86",
+    zephyr: "4.5.1",
+    start_ms: 5000,
+    end_ms: 15000,
+    threads: { cycles: 1000, lost: 0, items: [{ name: "work", cycles: 100, stack: 1000, used }] },
+    heaps,
+  });
+  const choose = (label: string, result: object) =>
+    page
+      .getByLabel(label)
+      .setInputFiles({ name: "usage.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(result)) });
+  const heaps = { full: false, items: [{ name: "demo_heap", most_used: 100, size: 4000 }] };
+  const comparison = page.getByRole("region", { name: "Compare" });
+  const compare = () => comparison.getByRole("button", { name: "Compare" }).click();
+
+  await page.goto(`${backend.url}#/boot`);
+  await expect(comparison.getByLabel(/Compare it with the running firmware/)).toBeChecked();
+  await choose("Old result", usage(400, heaps));
+  await choose("New result", usage(700, heaps));
+  await compare();
+  await expect(comparison.getByRole("status")).toHaveText("Uses more: stack of work");
+  await expect(comparison.getByRole("row", { name: /work.*400/ })).toContainText("400 B700 B+300 BMore");
+
+  await comparison.getByLabel("Allowed bytes").fill("300");
+  await compare();
+  await expect(comparison.getByRole("status")).toHaveText("Nothing uses more than allowed.");
+
+  await choose("New result", usage(400, null));
+  await compare();
+  await expect(comparison.getByRole("status")).toContainText("the new result has no heaps");
+});
+
 test("F09-6: a trace is recorded and saved", async ({ page, backend }) => {
   await page.goto(`${backend.url}#/trace`);
   await page.getByLabel(/Record for/).fill("3000");

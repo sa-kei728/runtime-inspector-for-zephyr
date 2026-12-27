@@ -1,4 +1,4 @@
-// F16-2: the item of docs/e2e.md that uses the demo leak.
+// F16-2: the items of docs/e2e.md that use the demo leak.
 
 import { expect, go, row, test } from "./bench.ts";
 
@@ -19,4 +19,36 @@ test("E2E-03: memory that does not come back", async ({ page, bench }) => {
 
   await go(page, "Overview");
   await expect(page.getByRole("region", { name: "Warnings" })).toContainText(/reader_thread has used \d+\.\d% of its stack/);
+});
+
+test("E2E-20: what uses more than before", async ({ page, bench }) => {
+  const save = async (name: "leak_fixed" | "leak") => {
+    const { elf, port } = await bench.start(name);
+    const file = await bench.path(`${name}.json`);
+    // As in docs/host.md. After 20 s, the stack has not grown by more than what is allowed.
+    const options = ["--from", "10", "--seconds", "30", "--elf", elf, "--save", file];
+    const { code, err } = await bench.zri("usage", "127.0.0.1", "--port", String(port), ...options);
+    expect(code, err).toBe(0);
+    await bench.stop(name);
+    return file;
+  };
+  const old = await save("leak_fixed");
+  const now = await save("leak");
+
+  const { code, out } = await bench.zri("compare", old, now);
+  expect(code, out).toBe(3);
+  // On a busy computer, the CPU use can seem higher too.
+  const verdict = /[Uu](ses|SES) (more|MORE).*: .*stack of reader_thread.*messages_heap/;
+  expect(out).toMatch(verdict);
+
+  await page.goto(`${await bench.serve()}#/boot`);
+  for (const [label, name] of [["Old result", "leak_fixed"], ["New result", "leak"]] as const) {
+    const buffer = Buffer.from(await bench.read(`${name}.json`));
+    await page.getByLabel(label).setInputFiles({ name: `${name}.json`, mimeType: "application/json", buffer });
+  }
+  await page.getByRole("heading", { name: "What uses more?" }).waitFor();
+  await page.getByRole("button", { name: "Compare" }).click();
+  const comparison = page.getByRole("region", { name: "Compare" });
+  await expect(comparison.getByRole("status")).toHaveText(verdict);
+  await expect(comparison.getByRole("row", { name: /messages_heap/ })).toContainText("More");
 });

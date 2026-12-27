@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { post, type Answer, type Boot, type Comparison, type Origin, type Step, type TimeChange } from "./api.ts";
+import { post, type Answer, type Boot, type Comparison, type Step, type TimeChange, type UsageComparison } from "./api.ts";
 import { Meter } from "./charts.tsx";
+import { ChangeTable, Names, Origins, Verdict } from "./comparison.tsx";
 import { useAnswer } from "./dashboard.ts";
 import { ms, number, UNKNOWN } from "./format.ts";
 import { Missing } from "./screens.tsx";
-import { isSimulator } from "./simulator.ts";
+import { isUsage, UsageView } from "./usage.tsx";
 
 export function BootScreen() {
   const boot = useAnswer<Boot>("boot");
@@ -109,37 +110,61 @@ async function read(form: FormData, field: string): Promise<object> {
   }
 }
 
+type Shown = { boots: Answer<Comparison> } | { usages: Answer<UsageComparison> };
+
 export function CompareCard({ running }: { running: Boot | null }) {
   const [usesFile, setUsesFile] = useState(false);
-  const [answer, setAnswer] = useState<Answer<Comparison> | null>(null);
+  const [ofUsage, setOfUsage] = useState(false); // whether the old result is one of zri usage
+  const [missing, setMissing] = useState<string | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
   const result = running?.result ?? null;
-  const needsFile = usesFile || !result;
+  const canUseRunning = result !== null && !ofUsage;
+  const needsFile = usesFile || !canUseRunning;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const limits = Object.fromEntries(
+      (ofUsage ? ["percent", "bytes", "cpu"] : ["percent", "ms"]).map((name) => [`limit_${name}`, Number(form.get(name))]),
+    );
     try {
       const request = {
         old: await read(form, "old"),
         new: needsFile ? await read(form, "new") : result,
-        limit_percent: Number(form.get("percent")),
-        limit_ms: Number(form.get("ms")),
+        ...limits,
       };
-      setAnswer(await post<Comparison>("compare", request));
+      const answer = ofUsage
+        ? { usages: await post<UsageComparison>("compare-usage", request) }
+        : { boots: await post<Comparison>("compare", request) };
+      setShown(answer);
+      setMissing(null);
     } catch (error) {
-      setAnswer({ data: null, missing: (error as Error).message });
+      setShown(null);
+      setMissing((error as Error).message);
     }
   };
+  const problem = missing ?? (shown && ("boots" in shown ? shown.boots : shown.usages).missing);
 
   return (
     <section className="card" aria-label="Compare">
-      <h2>What got slower?</h2>
+      <h2>{ofUsage ? "What uses more?" : "What got slower?"}</h2>
       <form onSubmit={submit}>
         <label>
-          Old result <input type="file" name="old" accept=".json" />
+          Old result{" "}
+          <input
+            type="file"
+            name="old"
+            accept=".json"
+            onChange={async (event) => setOfUsage(await isUsage(event.target.files?.[0]))}
+          />
         </label>
         <label>
-          <input type="checkbox" checked={!needsFile} disabled={!result} onChange={(e) => setUsesFile(!e.target.checked)} />{" "}
+          <input
+            type="checkbox"
+            checked={!needsFile}
+            disabled={!canUseRunning}
+            onChange={(event) => setUsesFile(!event.target.checked)}
+          />{" "}
           Compare it with the running firmware
         </label>
         {needsFile && (
@@ -148,15 +173,32 @@ export function CompareCard({ running }: { running: Boot | null }) {
           </label>
         )}
         <label>
-          Allow a time to grow by <input type="number" name="percent" min="0" step="any" defaultValue="10" required />% or
+          Allow {ofUsage ? "memory" : "a time"} to grow by{" "}
+          <input type="number" name="percent" min="0" step="any" defaultValue="10" required />% or
         </label>
-        <label>
-          <input type="number" name="ms" aria-label="Allowed ms" min="0" step="any" defaultValue="1" required /> ms
-        </label>
+        {ofUsage ? (
+          <>
+            <label>
+              <input type="number" name="bytes" aria-label="Allowed bytes" min="0" step="any" defaultValue="128" required />{" "}
+              bytes, and
+            </label>
+            <label>
+              CPU use by <input type="number" name="cpu" min="0" step="any" defaultValue="1" required /> points
+            </label>
+          </>
+        ) : (
+          <label>
+            <input type="number" name="ms" aria-label="Allowed ms" min="0" step="any" defaultValue="1" required /> ms
+          </label>
+        )}
         <button type="submit">Compare</button>
       </form>
-      {answer?.missing && <p role="alert">Cannot compare: {answer.missing}</p>}
-      {answer?.data && <ComparisonView comparison={answer.data} />}
+      {ofUsage && (
+        <p className="note">This is a result of zri usage. To compare it, choose a second one as the new result.</p>
+      )}
+      {problem && <p role="alert">Cannot compare: {problem}</p>}
+      {shown && "boots" in shown && shown.boots.data && <ComparisonView comparison={shown.boots.data} />}
+      {shown && "usages" in shown && shown.usages.data && <UsageView comparison={shown.usages.data} />}
     </section>
   );
 }
@@ -166,32 +208,22 @@ export function ComparisonView({ comparison }: { comparison: Comparison }) {
   const slower = [...changed, ...reached].filter((change) => change.slower);
   return (
     <div className="comparison">
-      <p role="status">
-        <span className={comparison.worse ? "badge critical" : "badge good"}>
-          {comparison.no_longer_ready
-            ? "Not ready: the new result was saved before zri_app_ready() was called, or it is never called."
-            : slower.length > 0
-              ? `Slower: ${slower.map((change) => change.name).join(", ")}`
-              : "Nothing got slower by more than allowed."}
-        </span>
-      </p>
-      <p className="note">Old: {describe(old)}</p>
-      <p className="note">New: {describe(now)}</p>
-      {[old, now].some(({ board }) => isSimulator(board)) && (
-        <p>A simulator took at least one of them. Its times do not represent the performance of real hardware.</p>
-      )}
-      {comparison.warnings.length > 0 && (
-        <ul className="warnings">
-          {comparison.warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
-          ))}
-        </ul>
-      )}
+      <Verdict bad={comparison.worse}>
+        {comparison.no_longer_ready
+          ? "Not ready: the new result was saved before zri_app_ready() was called, or it is never called."
+          : slower.length > 0
+            ? `Slower: ${slower.map((change) => change.name).join(", ")}`
+            : "Nothing got slower by more than allowed."}
+      </Verdict>
+      <Origins
+        {...{ old, now, warnings: comparison.warnings }}
+        simulator="A simulator took at least one of them. Its times do not represent the performance of real hardware."
+      />
       <Changes title="Steps with another time" changes={changed} />
       <Changes title="Reached after" changes={reached} />
       <Changes title="Cannot be compared" changes={not_comparable} />
-      <Steps title="Added" steps={added} />
-      <Steps title="Removed" steps={removed} />
+      <Names title="Added" names={added.map(timeOf)} />
+      <Names title="Removed" names={removed.map(timeOf)} />
       {results.length > 0 && (
         <>
           <h3>Another result</h3>
@@ -209,40 +241,18 @@ export function ComparisonView({ comparison }: { comparison: Comparison }) {
   );
 }
 
-const describe = ({ fw, board, zephyr, time }: Origin) =>
-  `firmware ${fw} on ${board}, Zephyr ${zephyr}, taken ${new Date(time).toLocaleString("sv-SE")}`;
+const timeOf = (step: Step) => `${nameOf(step)}: ${ms(step.ms)}`;
 
 function Changes({ title, changes }: { title: string; changes: TimeChange[] }) {
-  if (changes.length === 0) return null;
-  return (
-    <>
-      <h3>{title}</h3>
-      <div className="scroll-x">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th className="number">Old</th>
-              <th className="number">New</th>
-              <th className="number">Difference</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {changes.map((change, i) => (
-              <tr key={i}>
-                <th scope="row">{change.name}</th>
-                <td className="number">{change.old_ms === null ? UNKNOWN : ms(change.old_ms)}</td>
-                <td className="number">{change.new_ms === null ? UNKNOWN : ms(change.new_ms)}</td>
-                <td className="number">{difference(change)}</td>
-                <td>{change.slower && <span className="badge critical">Slower</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
+  const time = (value: number | null) => (value === null ? UNKNOWN : ms(value));
+  const rows = changes.map((change) => ({
+    name: change.name,
+    old: time(change.old_ms),
+    now: time(change.new_ms),
+    difference: difference(change),
+    mark: change.slower && "Slower",
+  }));
+  return <ChangeTable title={title} rows={rows} />;
 }
 
 function difference({ old_ms, increase_ms }: TimeChange): string {
@@ -250,20 +260,4 @@ function difference({ old_ms, increase_ms }: TimeChange): string {
   const sign = increase_ms > 0 ? "+" : "";
   const share = old_ms ? ` (${sign}${number(Number(((increase_ms * 100) / old_ms).toFixed(1)))}%)` : "";
   return `${sign}${ms(increase_ms)}${share}`;
-}
-
-function Steps({ title, steps }: { title: string; steps: Step[] }) {
-  if (steps.length === 0) return null;
-  return (
-    <>
-      <h3>{title}</h3>
-      <ul>
-        {steps.map((step, i) => (
-          <li key={i}>
-            {nameOf(step)}: {ms(step.ms)}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
 }

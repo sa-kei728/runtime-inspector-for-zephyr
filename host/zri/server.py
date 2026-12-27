@@ -31,6 +31,7 @@ HISTORY = {
 }
 POST = {
     "/api/compare": api.compare_results,
+    "/api/compare-usage": api.compare_usages,
     "/api/target": api.choose_target,
     "/api/trace": api.start_trace,
 }

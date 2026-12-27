@@ -32,12 +32,12 @@ def start_host(port, command, *options):
     return start_zri(command, "127.0.0.1", "--port", str(port), *options)
 
 
-def finish(host):
+def finish(host, timeout=20):
     """Wait for the Host to exit by itself. Return its exit code, stdout, and stderr."""
     with host:
         try:
             # Longer than the Host itself waits for a silent Target, so that it can say what is missing.
-            out, err = host.communicate(timeout=20)
+            out, err = host.communicate(timeout=timeout)
         except subprocess.TimeoutExpired as error:
             host.kill()
             out, err = host.communicate()

@@ -41,7 +41,7 @@ To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1. To rem
 | Feature | Question it answers | Screen | Command |
 |---|---|---|---|
 | Boot-time breakdown | Which initialization step makes my device slow to start? | Boot | `boot` |
-| Firmware comparison | What got slower, or uses more CPU or memory, after this update? | Boot (times only) | `compare`, `usage` |
+| Firmware comparison | What got slower, or uses more CPU or memory, after this update? | Boot | `compare`, `usage` |
 | Thread monitoring | How much CPU and stack does each thread use, on a device without a debug probe? | Threads | `threads` |
 | Zephyr's own metrics | How do memory, CPU load, network statistics, and my own counters change? | Metrics | `metrics` |
 | Scheduling analysis | Why does my periodic thread run late? | Trace | `trace`, `intervals` |

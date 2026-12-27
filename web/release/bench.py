@@ -83,7 +83,8 @@ class Bench:
             process.wait(10)
 
     def zri(self, *arguments):
-        code, out, err = self.cli.finish(self.cli.start_zri(*arguments))
+        # Longer than a measurement with zri usage takes.
+        code, out, err = self.cli.finish(self.cli.start_zri(*arguments), timeout=60)
         return {"code": code, "out": out, "err": err}
 
     def path(self, name):

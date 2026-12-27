@@ -1,6 +1,6 @@
 // Answers of zri serve for the tests.
 
-import type { Answers, Boot, Comparison, Metrics, Target, Threads } from "./api.ts";
+import type { Answers, Boot, Comparison, Metrics, Target, Threads, UsageComparison } from "./api.ts";
 
 export const NOON = Date.parse("2026-12-26T12:00:00Z");
 
@@ -101,4 +101,20 @@ export const COMPARISON: Comparison = {
   added: [],
   removed: [],
   results: [],
+};
+
+const MEASURED = { ...ORIGIN, start_ms: 5000, end_ms: 15000 };
+
+export const USAGE_COMPARISON: UsageComparison = {
+  old: MEASURED,
+  new: { ...MEASURED, fw: "1.3.0" },
+  warnings: [],
+  worse: false,
+  lacking: [],
+  cpu: [{ name: "work", old: 10, new: 10.25, increase: 0.25, worse: false }],
+  stacks: [{ name: "work", old: 400, new: 400, increase: 0, worse: false }],
+  heaps: [{ name: "demo_heap", old: null, new: 1200, increase: null, worse: false }],
+  stack_sizes: [],
+  added: [],
+  removed: [],
 };

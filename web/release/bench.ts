@@ -25,13 +25,14 @@ interface Ended {
 const FIRMWARE: Record<string, string[]> = {
   pipeline: ["pipeline"],
   leak: ["leak"],
+  leak_fixed: ["leak", "-DCONFIG_LEAK_FIXED=y"],
   late: ["late"],
   slow_boot: ["slow_boot"],
   slow_boot_all: ["slow_boot", "-DCONFIG_SLOW_BOOT_CHECK_ALL=y"],
   hello_world: ["hello_world"],
 };
 
-export type Name = "pipeline" | "leak" | "late" | "slow_boot" | "slow_boot_all" | "hello_world";
+export type Name = "pipeline" | "leak" | "leak_fixed" | "late" | "slow_boot" | "slow_boot_all" | "hello_world";
 type Ask = <Answer>(...request: string[]) => Promise<Answer>;
 
 export class Bench {
