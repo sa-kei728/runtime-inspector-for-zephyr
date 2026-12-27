@@ -89,6 +89,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-28: 利用者が不在の時間帯の進め方を、[ルール](rules.md#4-プルリクエストとmain)に加えた([D-074](decisions.md))。
 - 2026-12-28: Targetのテストのジョブの上限を、部品の配布元が遅くても打ち切られないように40分に延ばした([D-073](decisions.md)、[issue #108](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/108))。
 - 2026-12-28: `zri metrics`でも、端末の高さに収まらないときは、行の多い表から短くして書き換えるようにした([F07](features/F07-standard-metrics.md)のF07-10とF07-11、[D-072](decisions.md)、[issue #112](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/112))。
 - 2026-12-28: `zri threads`で、端末の高さより長い表は、CPUの使用が少ないスレッドを省いて書き換えるようにした([F04](features/F04-thread-monitor.md)のF04-8からF04-11、[issue #106](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/106))。疑似端末のテストのほか、QEMUのFWにつなぎ、WindowsのConsoleでも確かめた。
