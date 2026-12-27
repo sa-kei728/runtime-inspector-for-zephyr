@@ -8,7 +8,7 @@
 
 ![ダッシュボードのOverview画面。直近1分のCPUの負荷、使用率の高いメモリ、CPUをよく使うスレッドが並ぶ](docs/images/dashboard-overview.png)
 
-*QEMUで動かしたデモアプリの様子です。シミュレーターの値は、実機の性能を表しません。*
+*デモの[`pipeline`](docs/ja/demos.md)を、QEMUで動かした様子です。シミュレーターの値は、実機の性能を表しません。*
 
 ## クイックスタート
 
@@ -120,6 +120,7 @@ python3 -m unittest discover tests     # テスト
 ## ドキュメント
 
 - [Board側](docs/ja/board.md)と[Host側](docs/ja/host.md): このツールの使い方
+- [デモ](docs/ja/demos.md): ボードがなくても試せる、値が変わるアプリ
 - [既存ツールの手引き](docs/ja/guide/README.md)
 - [開発ツール](docs/ja/tools.md)
 - [エージェントハーネス](docs/ja/harness.md)

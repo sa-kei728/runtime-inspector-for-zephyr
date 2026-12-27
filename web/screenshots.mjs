@@ -14,14 +14,14 @@ const SCREENS = [
     path: "#/history",
     ready: "Runs of the target",
     finish: async (page) => {
-      await page.getByRole("combobox").selectOption({ label: "demo: wakeups" });
+      await page.getByRole("combobox").selectOption({ label: "pipeline: sent_bytes" });
       await page.getByRole("button", { name: "Load the latest data" }).click();
       await page.waitForTimeout(1000);
     },
   },
 ];
 const PERSONAL = /\/home\/|\/Users\/|\\Users\\/; // folders with the name of a user
-const WAIT_MS = 45_000; // so that the lines have a shape
+const WAIT_MS = 62_000; // so that the lines show more than one round of the demo
 
 const folder = fileURLToPath(new URL("../docs/images/", import.meta.url));
 await mkdir(folder, { recursive: true });

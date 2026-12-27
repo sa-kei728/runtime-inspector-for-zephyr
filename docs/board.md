@@ -14,7 +14,7 @@ cd ~/zephyrproject && source .venv/bin/activate
 
 ## Run the demo
 
-The demo in `target/app` has everything turned on. Both simulators use port 4243, so run only one at a time.
+The demo in `target/app` has everything turned on, but does nearly nothing. The other [demos](demos.md) have a load and mistakes to find. Both simulators use port 4243, so run only one at a time.
 
 **In QEMU**, which can show everything. Leave it with Ctrl+A, and then X:
 
