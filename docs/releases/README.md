@@ -4,7 +4,7 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
 
 ## Release
 
-1. Read the [plan of the end-to-end tests](../e2e.md) (Japanese). Add an item for what is new.
+1. Choose the version. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. The [rules](../rules.md#版番号) (Japanese) say more. Then read the [plan of the end-to-end tests](../e2e.md) (Japanese), and add an item for what is new.
 2. Run them on `main`, in the project folder or on GitHub. They take the archive, real firmware in QEMU, and a browser:
 
    ```sh
@@ -20,8 +20,12 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
    git push origin v1.2.3
    ```
 
-5. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there.
+5. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there. If something fails, do not move the tag. Correct it on `main`, and start again with the next version.
 6. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
+
+## A release with a serious problem
+
+Do not delete the release, and do not move its tag. Write the problem, the versions that have it, and what to do instead at the top of its file here. [Make its notes again](#make-the-notes-again), and publish a corrected version. If it is a vulnerability, publish the corrected version first. The [rules](../rules.md#公開した版に重大な問題が見つかったとき) (Japanese) say more.
 
 ## Release by hand
 

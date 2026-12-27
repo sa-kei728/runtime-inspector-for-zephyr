@@ -12,5 +12,6 @@ export const specification = (features) => [
   folder(features, "docs/features"),
   "docs/e2e",
   "docs/decisions",
+  "docs/rules",
   "docs/STATUS",
 ];

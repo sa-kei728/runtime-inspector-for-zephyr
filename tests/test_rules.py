@@ -1,0 +1,36 @@
+"""The files that keep the rules of maintenance in docs/rules.md running."""
+
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class RulesTest(unittest.TestCase):
+    def test_dependabot_looks_at_every_npm_project(self):
+        tracked = subprocess.run(
+            ["git", "ls-files", "*package-lock.json"], cwd=ROOT, check=True, capture_output=True, encoding="utf-8"
+        ).stdout.split()
+        self.assertTrue(tracked)
+        [directories] = re.findall(r"directories: \[(.+)\]", read(".github/dependabot.yml"))
+        self.assertEqual(sorted(directories.split(", ")), sorted(f"/{Path(path).parent.as_posix()}" for path in tracked))
+
+    def test_the_inspection_has_a_list_to_tick(self):
+        self.assertIn("body=@.github/inspection.md", read(".github/workflows/inspection.yml"))
+        self.assertRegex(read(".github/inspection.md"), r"(?m)^- \[ \] ")
+
+    def test_external_actions_are_pinned(self):
+        for path in [*ROOT.glob(".github/workflows/*.yml"), *ROOT.glob(".github/actions/*/action.yml")]:
+            for action in re.findall(r"uses: ([^.\s]\S*)", path.read_text(encoding="utf-8")):
+                with self.subTest(file=path.name, action=action):
+                    self.assertRegex(action, r"@[0-9a-f]{40}$")
+
+
+if __name__ == "__main__":
+    unittest.main()
