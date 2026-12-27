@@ -39,6 +39,14 @@ describe("the history", () => {
     );
   });
 
+  test("has no hole before the last report, when it comes together with the news that the connection is lost", () => {
+    const gone = { state: "disconnected", error: "gone", gaps: [{ start: at(1), end: null, restarted: null }] } as const;
+    const back = { gaps: [{ start: at(1), end: at(3), restarted: false }] };
+    const steps: [number, Answers][] = [[0, answers(0, 1)], [1, answers(1, 2, { ...gone, gaps: [...gone.gaps] })]]; // prettier-ignore
+    expect(loads(follow(...steps))).toEqual(["|1", "2"]);
+    expect(loads(follow(...steps, [4, answers(4, 3, back)], [5, answers(5, 4, back)]))).toEqual(["|1", "2", "|3", "4"]);
+  });
+
   test("has a hole for a gap that ended before the page asked again", () => {
     const gaps = [{ start: at(0.5), end: at(0.8), restarted: true }];
     expect(loads(follow([0, answers(0, 1)], [1, answers(1, 2, { gaps })], [2, answers(2, 3, { gaps })]))).toEqual([

@@ -39,7 +39,7 @@ export function receive(last: Dashboard, answers: Answers, now: number): Dashboa
   const before = isOther ? { ...START, changes: last.changes + 1 } : last;
   const isFlowing = target.state === "connected";
   const paused = before.answeredAt > 0 && now - before.answeredAt > LONGEST_PAUSE_MS;
-  const interrupted = before.interrupted || paused || !isFlowing;
+  const interrupted = before.interrupted || paused;
   const updated = metrics.data?.updated ?? threads.data?.updated;
   const history = updated
     ? addSample(before.history, Date.parse(updated), valuesOf(metrics.data, threads.data), interrupted, target.gaps)
@@ -49,7 +49,8 @@ export function receive(last: Dashboard, answers: Answers, now: number): Dashboa
     answeredAt: now,
     ...answers,
     history,
-    interrupted: history === before.history ? interrupted : !isFlowing,
+    // A report that comes in the same answer as the end of the connection is still from before the end.
+    interrupted: !isFlowing || (history === before.history && interrupted),
     changes: before.changes,
   };
 }
