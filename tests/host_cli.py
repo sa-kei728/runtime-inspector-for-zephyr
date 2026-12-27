@@ -11,6 +11,7 @@ import time
 import unittest
 from pathlib import Path
 from typing import NamedTuple
+from unittest import mock
 
 # ZRI_HOST_DIR names an unpacked release, to test that instead.
 HOST_DIR = Path(os.environ.get("ZRI_HOST_DIR") or Path(__file__).resolve().parent.parent / "host").resolve()
@@ -28,8 +29,8 @@ def start_zri(*arguments, stdout=subprocess.PIPE):
     )
 
 
-def start_host(port, command, *options):
-    return start_zri(command, "127.0.0.1", "--port", str(port), *options)
+def start_host(port, command, *options, **streams):
+    return start_zri(command, "127.0.0.1", "--port", str(port), *options, **streams)
 
 
 def finish(host, timeout=20):
@@ -268,6 +269,29 @@ def shown_intervals(output):
     return Intervals(int(starts), *map(float, times), {name: float(ms) for ms, name in rows})
 
 
+def last_screen(output, columns, height=None):
+    """Return the lines that a terminal shows after the output.
+
+    With a height, include the lines that have scrolled away. The cursor cannot go back to those.
+    """
+    lines, row, top = [], 0, 0
+    for part in re.split(r"(\x1b\[\d+F|\x1b\[J|\r\n)", output):
+        if part == "\r\n":
+            lines += [""] * (row + 1 - len(lines))
+            row += 1
+        elif part == "\x1b[J":
+            del lines[row:]
+        elif part.startswith("\x1b["):
+            row = max(top, row - int(part[2:-1]))
+        elif part:
+            wrapped = [part[i : i + columns] for i in range(0, len(part), columns)]
+            lines[row : row + len(wrapped)] = wrapped
+            row += len(wrapped) - 1
+        if height:
+            top = max(top, row - height + 1)
+    return lines
+
+
 class FakeTargetTest(unittest.TestCase):
     """Gives the Host prepared data instead of a real Target."""
 
@@ -285,6 +309,32 @@ class FakeTargetTest(unittest.TestCase):
         self.addCleanup(client.close)
         client.sendall(data)
         return host, client
+
+    def on_terminal(self, size, data, command, *options):
+        """Run the Host on a terminal of this many lines and columns, send it data, and return what it wrote."""
+        import pty
+        import termios
+
+        terminal, stdout = pty.openpty()
+        self.addCleanup(os.close, terminal)
+        termios.tcsetwinsize(stdout, size)
+        with mock.patch.dict(os.environ):
+            for name in ("LINES", "COLUMNS"):  # they would hide the size of the terminal
+                os.environ.pop(name, None)
+            host = start_host(self.port, command, *options, stdout=stdout)
+        os.close(stdout)
+        self.addCleanup(host.kill)
+        client, _ = self.server.accept()
+        self.addCleanup(client.close)
+        client.sendall(data)
+        output = b""
+        while True:
+            try:
+                output += os.read(terminal, 4096)
+            except OSError:  # the Host has closed its end
+                break
+        self.assertEqual(finish(host), (0, None, ""))
+        return output.decode()
 
     def assert_reports_error(self, result):
         code, _, err = result

@@ -1,13 +1,15 @@
 """F07 on the Host side, without Zephyr: the metrics command, message parsing, and the other commands."""
 
 import json
+import os
 import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from host_cli import HOST_DIR, FakeTargetTest, finish, run_host, shown_metrics, shown_threads
+from host_cli import HOST_DIR, FakeTargetTest, finish, last_screen, run_host, shown_metrics, shown_threads
 from test_f02_host import BEAT, HELLO, boot_messages, elf, line
 from test_f04_host import THREAD, sample
 
@@ -219,6 +221,74 @@ firmware 0.1.0 on qemu_cortex_m3
             with self.subTest(name):
                 host, _ = self.serve(HELLO + data, "metrics")
                 self.assert_reports_error(finish(host))
+
+
+def many_looks(count, heaps=2, stats=40, nets=30):
+    """Return looks of which STATS has the most rows, and then the network."""
+    return [
+        look(
+            metric("cpu", 0, total=1000 * number, busy=100 * number),
+            *[heap(id=0x1000 + n) for n in range(heaps)],
+            *[metric("stats", 1, "app", **{f"s{n:02}": n for n in range(stats)})],
+            *[metric("net", 1, "eth0", **{f"n{n:02}": number + 1 for n in range(nets)})],
+            sources=["heap", "cpu", "stats", "net"],
+        )
+        for number in range(count)
+    ]
+
+
+@unittest.skipIf(sys.platform == "win32", "Windows has no pseudoterminals like this")
+class LowTerminalTest(FakeTargetTest):
+    def history(self, size, count, looks):
+        """Return all lines that the terminal has shown and not replaced, and the output."""
+        output = self.on_terminal(size, HELLO + BEAT.join(looks), "metrics", "--count", str(count))
+        return last_screen(output, size[1], size[0]), output.replace("\r\n", "\n")
+
+    def test_f07_10_longest_tables_are_cut_to_the_same_length(self):
+        history, _ = self.history((30, 100), 1, many_looks(2))
+        [shown] = shown_metrics("\n".join(history))
+        self.assertEqual([len(table) for table in (shown.cpu, shown.heap, shown.stats, shown.net)], [1, 2, 8, 8])
+        self.assertEqual(list(shown.stats), [f"app: s{n:02}" for n in range(8)])
+        self.assertIn("Not shown: 32 more of stats, 22 more of net. Make the terminal taller to see them.", history)
+        self.assertIn("Not collected: slab. It needs CONFIG_OBJ_CORE=y.", history)
+        # Below the line that names the firmware. The last line of the terminal is for the cursor.
+        self.assertEqual(len(history) - 1, 29)
+
+    def test_f07_10_next_look_replaces_the_one_before(self):
+        # On 50 columns, the rows of the tables and the notes wrap.
+        for size in ((24, 100), (45, 50)):
+            with self.subTest(size=size):
+                history, output = self.history(size, 3, many_looks(4))
+                self.assertEqual(output.count("CPU LOAD"), 3)
+                self.assertEqual("".join(history).count("CPU LOAD"), 1)
+                self.assertEqual("".join(history).count("firmware"), 1)
+                self.assertIn("Not shown", "".join(history))
+                self.assertLess(len(history) - 1, size[0])
+
+    def test_f07_10_terminal_too_low_for_all_still_shows_a_row_of_each(self):
+        history, _ = self.history((5, 100), 1, many_looks(2))
+        [shown] = shown_metrics("\n".join(history))
+        self.assertEqual([len(table) for table in (shown.cpu, shown.heap, shown.stats, shown.net)], [1, 1, 1, 1])
+        self.assertIn("1 more of heap, 39 more of stats, 29 more of net", "".join(history))
+
+    def test_f07_11_look_that_fits_is_whole(self):
+        # The headers, the rows, an empty line after each table, and the note. The last line is for the cursor.
+        height = 4 + (1 + 2 + 4 + 3) + 4 + 1 + 1
+        for lines, is_whole in ((height, True), (height - 1, False)):
+            with self.subTest(lines=lines):
+                history, _ = self.history((lines, 100), 1, many_looks(2, stats=4, nets=3))
+                self.assertEqual("Not shown" not in "".join(history), is_whole)
+
+
+class NoTerminalTest(FakeTargetTest):
+    def test_f07_11_output_to_a_pipe_is_whole(self):
+        with mock.patch.dict(os.environ, LINES="10", COLUMNS="80"):
+            host, _ = self.serve(HELLO + BEAT.join(many_looks(2)), "metrics", "--count", "1")
+        code, out, err = finish(host)
+        self.assertEqual((code, err), (0, ""))
+        [shown] = shown_metrics(out)
+        self.assertEqual((len(shown.stats), len(shown.net)), (40, 30))
+        self.assertNotIn("Not shown", out)
 
 
 class OtherCommandsTest(FakeTargetTest):
