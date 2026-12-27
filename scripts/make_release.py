@@ -32,6 +32,7 @@ def pack(root: Path, version: str, output: Path) -> Path:
         for path in files:
             base = root / "host" if package in path.parents else root
             packed.write(path, f"{folder}/{path.relative_to(base).as_posix()}")
+        packed.writestr(f"{folder}/zri/VERSION", version[1:])  # what zri --version shows
     return archive
 
 

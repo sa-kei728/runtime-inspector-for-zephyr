@@ -26,6 +26,7 @@
 | [F14](features/F14-demo-apps.md) | 動きのあるデモ | 完了 |
 | [F15](features/F15-site.md) | 文書のWebサイト | 完了 |
 | [F16](features/F16-e2e.md) | リリース前のE2Eテスト | 完了 |
+| [F17](features/F17-package.md) | `zri`コマンドとパッケージ | 作業中 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -36,6 +37,8 @@
 ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。[F16](features/F16-e2e.md)(リリース前のE2Eテスト)も、自動の10項目が開発PCとGitHub Actionsで動く。
 
 [`v0.4.0`](releases/v0.4.0.md)として公開した。クイックスタートは、この版の`pipeline`を使う。
+
+[F17](features/F17-package.md)で、Hostを`.deb`でも配れるようにした。次のリリースを公開したら、クイックスタートと[Host側の文書](ja/host.md)のコマンドを、`.deb`と`zri`を使う形に変える。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -82,6 +85,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: `zri`コマンド、`zri --version`、bashとzshの補完を加え、DebianとUbuntuの`.deb`を作れるようにした([F17](features/F17-package.md)、[D-064](decisions.md)、[issue #79](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/79))。`.deb`の付いたリリースはまだない。
 - 2026-12-27: 文書のサイトのどのページにも、最新のリリースの版と、未公開の変更を含むかを表示するようにした(F15-7、[D-063](decisions.md)、[issue #77](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/77))。
 - 2026-12-27: 前の版のHostが保存した結果と履歴を、新しい版でも読むと決めた(REQ-056、REQ-057、[D-062](decisions.md)、[issue #51](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/51))。v0.1.0とv0.2.0が保存したファイルを、テストに加えた。
 - 2026-12-27: `zri serve`を別の版に入れ替えたとき、開いたままの画面が値を消して再読み込みを促すようにした(F09-9、[D-061](decisions.md)、[issue #50](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/50))。

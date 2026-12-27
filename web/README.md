@@ -54,6 +54,6 @@ Look at the pictures before you commit them.
 
 ## Release
 
-The archive has the Host and the built page, and needs only Python. To see what is in it, run `python3 scripts/make_release.py v0.0.0` in the repository after a build. It writes `build/zri-v0.0.0.zip`.
+The archive has the Host and the built page, and needs only Python. To see what is in it, run `python3 scripts/make_release.py v0.0.0` in the repository after a build. It writes `build/zri-v0.0.0.zip`. On Debian and Ubuntu, `python3 scripts/make_deb.py build/zri-v0.0.0.zip` makes the package from it.
 
 [docs/releases/README.md](../docs/releases/README.md) says how to release it, and how to make the notes of a release.

@@ -8,14 +8,28 @@ FWの様子を見るPCの側で行うことをまとめています。FWにはAg
 
 ## 用意する
 
-Python 3.12以降が必要です。追加のパッケージはいりません。入れ方は2つあります。
+Python 3.12以降が必要です。追加のパッケージはいりません。入れ方は3つあります。
 
-- **リリースを使う。** [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)からzipをダウンロードして展開します。ダッシュボードの画面も入っています。コマンドは、展開したフォルダーで実行します。
+- **Ubuntu 24.04、Ubuntu 26.04、Debian 13のパッケージを使う。** `v0.4.0`より後のリリースに付いています。[下の説明](#パッケージ)を参照してください。
+- **リリースのzipを使う。** どのOSでも使えます。[Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)からzipをダウンロードして展開します。ダッシュボードの画面も入っています。コマンドは、展開したフォルダーで実行します。
 - **リポジトリをcloneする。** コマンドは、`host`フォルダーで実行します。ダッシュボードを使うには、Node.js 22以降で一度だけ画面をビルドします。手順は[web/README.md](../../web/README.md)(英語)にあります。
 
 FWとHostは、同じ版を使ってください。FWは、`v0.4.0`のようなリリースのタグか、同じcloneからビルドします。
 
 Windowsでは、Pythonの入れ方に応じて、`py -m zri`か`python -m zri`で起動してください。
+
+### パッケージ
+
+[Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)から、名前が`.deb`で終わるファイルをダウンロードして入れます。
+
+```sh
+sudo apt install ./zri_*_all.deb
+```
+
+- この文書で`python3 -m zri`と書いているところは、どのフォルダーでも`zri`と打てます。仮想環境が有効でも、OSのPythonで動きます。
+- `zri --version`で版が分かります。FWは、同じ版からビルドしてください。
+- bashとzshでは、Tabキーでコマンド、オプション、ファイル名を補完できます。入れた後に、新しい端末を開いてください。bashでは`bash-completion`パッケージが必要です。Ubuntuには最初から入っています。
+- 更新するには、新しいリリースのファイルを同じように入れます。削除するには、`sudo apt remove zri`を実行します。[履歴](#履歴)のファイルは、自分で消すまで残ります。
 
 ## ダッシュボード
 

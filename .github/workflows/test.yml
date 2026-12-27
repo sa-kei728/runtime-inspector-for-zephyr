@@ -65,6 +65,8 @@ jobs:
     defaults:
       run:
         working-directory: web
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,8 +84,11 @@ jobs:
           python3 ../scripts/make_release.py "$VERSION" ../build
           unzip -q "../build/zri-$VERSION.zip" -d ../build
           ZRI_HOST_DIR="../build/zri-$VERSION" npm run e2e
-        env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+      # Install, use, and remove the package in fresh systems.
+      - run: |
+          package=$(python3 scripts/make_deb.py "build/zri-$VERSION.zip")
+          ZRI_DEB=$package python3 -m unittest discover tests -p test_f17_package.py
+        working-directory: .
 
   # Two halves at the same time, each about half of the time of the tests. A new test file belongs to the
   # second one by itself. When one half takes much longer than the other, move a file.

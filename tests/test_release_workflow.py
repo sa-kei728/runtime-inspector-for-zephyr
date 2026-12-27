@@ -35,11 +35,13 @@ class ReleaseWorkflowTest(unittest.TestCase):
         makers = [name for name, job in self.jobs.items() if "gh release create" in job]
         self.assertEqual(makers, ["draft"])
 
-    def test_f16_6_the_draft_gets_the_archive_that_was_tested_and_its_results(self):
+    def test_f16_6_the_draft_gets_the_files_that_were_tested_and_the_results(self):
         [upload] = re.findall(r"name: release\n +path: \|\n((?: +build/.+\n)+)", self.e2e)
-        self.assertEqual(upload.split(), ["build/zri-*.zip", "build/e2e-*.md"])
-        self.assertIn('"zri-$GITHUB_REF_NAME.zip" "e2e-$GITHUB_REF_NAME.md"', self.jobs["draft"])
-        self.assertNotIn("make_release.py", self.release)  # nobody packs a second archive
+        self.assertEqual(upload.split(), ["build/zri-*.zip", "build/zri_*_all.deb", "build/e2e-*.md"])
+        self.assertIn('"zri-$GITHUB_REF_NAME.zip" zri_*_all.deb "e2e-$GITHUB_REF_NAME.md"', self.jobs["draft"])
+        self.assertLess(self.e2e.index("ZRI_DEB=$package"), self.e2e.index("name: release\n"))
+        for script in ("make_release.py", "make_deb.py"):
+            self.assertNotIn(script, self.release)  # nobody packs them a second time
 
 
 if __name__ == "__main__":
