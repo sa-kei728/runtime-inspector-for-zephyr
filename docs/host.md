@@ -71,7 +71,7 @@ When the free memory of a heap or a memory slab keeps falling and does not come 
 
 ### History
 
-`serve` keeps the metrics and the threads in a file, so that you can look back later. The History screen shows each run of the target, from one start to the next, with the times without data.
+`serve` keeps the metrics and the threads in a file, so that you can look back later. The History screen shows each run of the target, from one start to the next, with the times without data. It also lists each heap and memory slab whose free memory kept falling, and since when. For a run of several weeks, this list can take some time to appear.
 
 ![The History screen: the runs of the target, and one value over time](images/dashboard-history.png)
 

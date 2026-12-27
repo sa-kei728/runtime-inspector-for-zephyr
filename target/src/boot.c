@@ -33,7 +33,7 @@ static struct moment app_ready;
 
 /*
  * The time since the boot in cycles. k_cycle_get_32() alone starts again from 0 after
- * 2^32 cycles, and a boot can take longer than that (D-078).
+ * 2^32 cycles, and a boot can take longer than that (D-079).
  */
 #ifdef CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER
 static uint64_t cycles_now(void)

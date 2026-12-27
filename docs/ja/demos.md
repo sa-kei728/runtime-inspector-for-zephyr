@@ -47,7 +47,7 @@ zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --zephyr ~/zephyrproject/z
 | 見るところ | 様子 |
 |---|---|
 | Overview | 約1分後に、`reader_thread`のスタックの残りが少ないという警告が出る。`messages_heap`が、使用率の最も高いメモリになる。約100秒後に、`messages_heap`が減り続けているという2つ目の警告が、使い切るまでの時間の目安と一緒に出る |
-| Metrics、History | `messages_heap`の空きが減る一方で、約3分で使い切る。その後は`messages: no_memory`が増え、`messages: handled`は止まる |
+| Metrics、History | `messages_heap`の空きが減る一方で、約3分で使い切る。その後は`messages: no_memory`が増え、`messages: handled`は止まる。警告が出た後は、Historyの**Memory that kept falling**にも`messages_heap`が並ぶ |
 | Threads | `reader_thread`が、CPUはほとんど使わないのに、スタックをだんだん深く使う |
 
 **分かること:** メモリの返し忘れは、値が一度低くなることではなく、線が上に戻らないことに表れます。ダッシュボードは、このような線を自動で見つけ、FWが動けなくなるまでの時間の目安を示します。CPUの負荷を見ても、気づけません。

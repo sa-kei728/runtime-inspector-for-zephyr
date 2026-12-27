@@ -44,7 +44,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 | FW間の比較 | 今回の更新で何が遅くなったのか、何がCPUやメモリを多く使うようになったのか | Boot | `compare`、`usage` |
 | スレッド監視 | デバッグプローブのない機器で、各スレッドがCPUとスタックをどれだけ使っているか | Threads | `threads` |
 | Zephyr標準のメトリクス | メモリ、CPUの負荷、ネットワーク統計、自分で定義したカウンターがどう変わるか | Metrics | `metrics` |
-| メモリの警告 | メモリの返し忘れで、ヒープがなくなりかけていないか | Overview、Metrics | `serve` |
+| メモリの警告 | メモリの返し忘れで、ヒープがなくなりかけていないか | Overview、Metrics、History | `serve` |
 | スケジューリング分析 | 周期処理のスレッドがなぜ遅れるのか | Trace | `trace`、`intervals` |
 | 履歴 | 見ていなかった間に、メトリクスがどう変わったか | History | `serve` |
 

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Kept, PastRun, PastRunDetails, PastValue } from "./api.ts";
+import type { Kept, PastFalls, PastRun, PastRunDetails, PastValue } from "./api.ts";
+import { moment } from "./format.ts";
 import { findSame, HistoryView, labelOf } from "./past.tsx";
 import { at, NOON } from "./samples.ts";
 
@@ -24,10 +25,12 @@ const DETAILS = {
 
 let asked: URL[] = [];
 let details: Record<number, Partial<PastRunDetails>> = {};
+let falls: PastFalls["falls"] = [];
 
 beforeEach(() => {
   asked = [];
   details = {};
+  falls = [];
   vi.stubGlobal("fetch", async (path: string) => {
     const url = new URL(path, "http://127.0.0.1");
     asked.push(url);
@@ -38,7 +41,9 @@ beforeEach(() => {
     ];
     const answer = url.pathname.endsWith("/run")
       ? { ...KEPT.runs.find((kept) => kept.run === run), ...DETAILS, ...details[run] }
-      : { points };
+      : url.pathname.endsWith("/falls")
+        ? { falls }
+        : { points };
     return { ok: true, json: async () => ({ format: 1, ...answer }) };
   });
 });
@@ -132,6 +137,35 @@ test("a run that goes on is loaded again on request", async () => {
   expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(1);
   expect(lastPoints().get("run")).toBe("2");
   expect(screen.queryByRole("button", { name: "Load the latest data" })).toBeNull();
+});
+
+test("F19-8: the memory that kept falling, and since when", async () => {
+  const fall = { source: "heap", id: "0x1", name: "demo_heap", since: at(600), until: at(7200), goes_on: true, free: 1234 } as const;
+  falls = [fall, { ...fall, name: "blocks", source: "slab", until: at(900), goes_on: false }];
+  const { rerender } = render(<HistoryView kept={KEPT} />);
+  const rows = async () => {
+    const table = (await screen.findByText("Falling since")).closest("table")!;
+    return within(table).getAllByRole("row").slice(1).map((row) => [...row.children].map((cell) => cell.textContent));
+  }; // prettier-ignore
+  expect(await rows()).toEqual([
+    ["demo_heap", moment(at(600)), "the end of the run", "1,234 B"],
+    ["blocks", moment(at(600)), moment(at(900)), "1,234 B"],
+  ]);
+  rerender(<HistoryView kept={{ ...KEPT, runs: [{ ...RUN, goes_on: true }, OLD] }} />);
+  expect((await rows())[0]![2]).toBe("goes on");
+
+  // The latest data may say something else.
+  falls = [];
+  fireEvent.click(screen.getByRole("button", { name: "Load the latest data" }));
+  await screen.findByText("No free memory kept falling in this run.");
+});
+
+test("a run without heaps and slabs says nothing about them", async () => {
+  details[2] = { values: [LOAD] };
+  render(<HistoryView kept={KEPT} />);
+  await chart();
+  expect(screen.queryByText("Memory that kept falling")).toBeNull();
+  expect(asked.some(({ pathname }) => pathname.endsWith("/falls"))).toBe(false);
 });
 
 test("without data, the screen says why", () => {

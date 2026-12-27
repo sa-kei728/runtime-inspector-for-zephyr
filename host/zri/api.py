@@ -12,6 +12,7 @@ from .backend import Backend, CannotRecord, Reports, Snapshot
 from .compare import Limits, compare, limit, warnings
 from .compare_usage import UsageLimits, compare_usage, usage_warnings
 from .connection import DEFAULT_PORT
+from .falling import past_falls
 from .history import HistoryError, Name, reading
 from .measurement import Measurement
 from .metrics import NEEDS, Group, Load, compare_looks
@@ -247,9 +248,7 @@ def history(backend: Backend, query: Mapping[str, str]) -> dict:
 def history_run(backend: Backend, query: Mapping[str, str]) -> dict:
     kept = _history(backend)
     with _read_history(kept) as reader:
-        details = reader.details(_whole_number(query, "run"))
-    if details is None:
-        raise ApiError(HTTPStatus.NOT_FOUND, "there is no such run. It may have been deleted for newer ones")
+        details = _details(reader, query)
     return {
         **_run(kept, details.run),
         "interval_ms": details.interval_ms,
@@ -257,6 +256,27 @@ def history_run(backend: Backend, query: Mapping[str, str]) -> dict:
             {"start": _iso(gap.start_ms), "end": _iso(gap.end_ms), "reason": gap.reason} for gap in details.gaps
         ],
         "values": [name._asdict() for name in details.names],
+    }
+
+
+def history_falls(backend: Backend, query: Mapping[str, str]) -> dict:
+    with _read_history(_history(backend)) as reader:
+        details = _details(reader, query)
+        falls = past_falls(reader.spaces(details.run.id))
+    names = {(name.source, name.id): name.name for name in details.names}
+    return {
+        "falls": [
+            {
+                "source": fall.key[0],
+                "id": fall.key[1],
+                "name": names[fall.key],
+                "since": _iso(fall.since * 1000),
+                "until": _iso(fall.until * 1000),
+                "goes_on": fall.goes_on,
+                "free": fall.free,
+            }
+            for fall in falls
+        ]
     }
 
 
@@ -302,6 +322,13 @@ def _read_history(kept):
             yield reader
     except HistoryError as error:
         raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, str(error)) from error
+
+
+def _details(reader, query):
+    details = reader.details(_whole_number(query, "run"))
+    if details is None:
+        raise ApiError(HTTPStatus.NOT_FOUND, "there is no such run. It may have been deleted for newer ones")
+    return details
 
 
 def _run(kept, run):

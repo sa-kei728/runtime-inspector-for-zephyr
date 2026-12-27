@@ -3,10 +3,12 @@
 F08-6: GitHub Actions runs this file and the tests of the CLI on Linux and on Windows.
 """
 
+import contextlib
 import http.client
 import json
 import os
 import re
+import signal
 import socket
 import statistics
 import sys
@@ -562,6 +564,31 @@ class StartTest(ServeTest):
         code, _, err = finish(host)
         self.assertEqual(code, 1)
         self.assertRegex(err, re.escape("another Host, such as zri serve"))
+
+
+class EndTest(ServeTest):
+    @unittest.skipIf(sys.platform == "win32", "Windows cannot send SIGINT to one process")
+    def test_ctrl_c_while_a_message_is_printed(self):
+        # A shell starts background jobs with SIGINT ignored, and the Host would inherit that.
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, previous)
+        backend, client = self.start(HELLO + BEAT)
+
+        # A full pipe holds up the message about the lost connection until somebody reads.
+        stdout = os.open(f"/proc/{backend.process.pid}/fd/1", os.O_WRONLY | os.O_NONBLOCK)
+        with contextlib.suppress(BlockingIOError):
+            while True:
+                os.write(stdout, b"\n")
+        os.close(stdout)
+        client.close()
+        backend.wait_for("target", lambda target: target["state"] == "disconnected")
+        time.sleep(0.2)  # for the message, which comes right after the change of the state
+
+        backend.process.send_signal(signal.SIGINT)
+        time.sleep(0.5)  # for Python to end, if it does not wait for the message
+        code, out, err = finish(backend.process)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("not connected: the Target closed the connection", out)
 
 
 if __name__ == "__main__":

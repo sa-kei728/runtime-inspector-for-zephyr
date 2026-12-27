@@ -134,7 +134,16 @@ class Backend:
         self._settings = settings
         self._failed = failed  # called after a bug, when the data gets old
         self._lock = threading.Lock()
+        self._printing = threading.Lock()
         self._link = None
+
+    def close(self) -> None:
+        """Print nothing any more. Python cannot end properly while another thread is printing."""
+        self._printing.acquire()
+
+    def _say(self, text):
+        with self._printing:
+            print(text, flush=True)
 
     @property
     def snapshot(self) -> Snapshot:
@@ -161,7 +170,7 @@ class Backend:
             before = self._link
             if before and before.target == (host, port):
                 return
-            link = Link(host, port, self._settings, before.leave() if before else None)
+            link = Link(host, port, self._settings, before.leave() if before else None, self._say)
             self._link = link
 
         def follow():
@@ -177,13 +186,16 @@ class Backend:
 class Link:
     """Follows one Target. Only run() talks to it. The other threads read snapshots, which never change."""
 
-    def __init__(self, host: str, port: int, settings: Settings, recording: Recording | None):
+    def __init__(
+        self, host: str, port: int, settings: Settings, recording: Recording | None, say: Callable[[str], None]
+    ):
         self.target = host, port
         self._timeout = settings.timeout
         self._elf = settings.elf
         self._zephyr = settings.zephyr
         self._history = settings.history
         self._settings = settings
+        self._say = say
         self._lock = threading.Lock()
         self._snapshot = Snapshot(address=f"{host}:{port}", recording=recording)
         self._last_beat = None  # of any connection, with the time.monotonic() when it came
@@ -263,7 +275,7 @@ class Link:
 
         self._update(change)
         self._keep(lambda history: history.connected(Origin(self._snapshot.address, hello)))
-        print(f"connected to firmware {hello.fw} on {hello.board}", flush=True)
+        self._say(f"connected to firmware {hello.fw} on {hello.board}")
 
     def _disconnected(self, error):
         before = self._snapshot
@@ -278,7 +290,7 @@ class Link:
 
         self._update(change)
         if before.is_connected or before.error != error:
-            print(f"not connected: {error}", flush=True)
+            self._say(f"not connected: {error}")
 
     def _received(self, message, records, connection):
         now = _now()
@@ -322,7 +334,9 @@ class Link:
         # Before the first beat of a connection, nobody knows whether the Target has started again.
         if self._snapshot.reports.beat is None:
             return {}
-        memories = {(source, item.id): item for source in ("heap", "slab") for item in report.items.get(source, [])}
+        memories = {
+            (source, item.id): item.space for source in ("heap", "slab") for item in report.items.get(source, [])
+        }
         return self._watch.look(now.timestamp(), memories)
 
     def _judge_gap(self, beat):

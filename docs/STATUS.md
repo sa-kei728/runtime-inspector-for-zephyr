@@ -28,7 +28,7 @@
 | [F16](features/F16-e2e.md) | リリース前のE2Eテスト | 完了 |
 | [F17](features/F17-package.md) | `zri`コマンドとパッケージ | 完了 |
 | [F18](features/F18-compare-usage.md) | 使用量の比較 | 完了 |
-| [F19](features/F19-memory-warning.md) | 減り続けるメモリの警告 | 作業中 |
+| [F19](features/F19-memory-warning.md) | 減り続けるメモリの警告 | 完了 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -44,11 +44,11 @@
 
 ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)まで済み、`v0.6.0`で公開した。許容値の既定は仮の値で、F06で実機の揺れを測って決め直す。
 
-続けて、[F19](features/F19-memory-warning.md)(減り続けるメモリの警告、[issue #125](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/125))を進めている。判定、API、画面の警告までできた。
+[F19](features/F19-memory-warning.md)(減り続けるメモリの警告)も、履歴を含めて済んだ。まだ公開していない。判定の数値は仮で、F06で決め直す。
 
 残りは、次のとおり。
 
-1. F19の履歴(REQ-067、F19-8)を作る。過去の記録で、減り続けたメモリと、減り始めた時刻を表示する。
+1. F19を入れた次の版を公開する。
 2. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。動いたら、実機の写真をREADMEに加え、対応環境の表を直す。
 3. 起動時間の一覧を取得できたら、Raspberry Pi Pico Hを使って、F06の「時間を比べる手順」を進める。
 
@@ -93,7 +93,9 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
-- 2026-12-28: 起動中に32ビットのカウンターが一周しても、`zri boot`が正しい時間を表示するようにした([F02](features/F02-boot-time.md)のF02-9、[D-078](decisions.md)、[issue #123](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/123))。`native_sim`で確かめ、実機では未確認。
+- 2026-12-28: 起動中に32ビットのカウンターが一周しても、`zri boot`が正しい時間を表示するようにした([F02](features/F02-boot-time.md)のF02-9、[D-079](decisions.md)、[issue #123](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/123))。`native_sim`で確かめ、実機では未確認。
+- 2026-12-28: `zri serve`をCtrl+Cで終えるとき、切断の表示と重なるとPythonの致命的なエラーで終わることがある不具合を直した([issue #121](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/121))。
+- 2026-12-28: 履歴の画面でも、減り続けたメモリと、減り始めた時刻が分かるようにした([F19](features/F19-memory-warning.md)のF19-8、[D-078](decisions.md))。保存済みの値から判定するので、前の版の記録でも分かる。
 - 2026-12-28: 空きが減り続けるヒープとメモリスラブを、ダッシュボードで警告するようにした([F19](features/F19-memory-warning.md)のF19-1からF19-7、[D-077](decisions.md)、[issue #125](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/125))。QEMUのデモ`leak`で、使い切る約80秒前に警告が出る。実機では未確認。
 - 2026-12-28: `scripts/check_docs.py`で、壊れた表も見つけるようにした([D-076](decisions.md)、[issue #124](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/124))。テンプレートの新しいルールは、外部に接続できず確かめていない。
 - 2026-12-28: `v0.7.0`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。
