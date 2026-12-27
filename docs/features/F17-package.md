@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 状態 | 作業中 |
+| 状態 | 完了 |
 | 対応する要求 | REQ-059, REQ-060, REQ-061 |
 | テスト | `tests/test_f17_package.py`, `tests/installed_package.sh`, `tests/shell_completion.py` |
 
@@ -56,6 +56,12 @@ Hostを、OSの普段の方法で入れ、更新し、削除できるように�
 | F17-6 | `.deb`を入れると、bashとzshで、コマンド、オプション、ファイル名がTabキーで補完される。空白を含む名前も正しく渡る | REQ-061 |
 
 F17-1、F17-3からF17-6は、`tests/installed_package.sh`が、使い捨てのコンテナーの中で確かめます。GitHub Actionsでは、リリースに付けるファイルそのものを使います。開発PCで動かすにはDockerが必要で、ないときは省かれます。補完は、本物のbashとzshでTabキーを送って確かめます。
+
+## 確かめた結果
+
+2026-12-27に、GitHub Actionsで確かめた。Ubuntu 24.04(Python 3.12.3)、Ubuntu 26.04(Python 3.14.4)、Debian 13(Python 3.13.5)のコンテナーで、インストールから削除まで通った。3つを同時に動かして約90秒かかる。
+
+デスクトップのあるPCへのインストールは、まだ試していない。
 
 ## 未決事項
 

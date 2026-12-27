@@ -26,7 +26,7 @@
 | [F14](features/F14-demo-apps.md) | 動きのあるデモ | 完了 |
 | [F15](features/F15-site.md) | 文書のWebサイト | 完了 |
 | [F16](features/F16-e2e.md) | リリース前のE2Eテスト | 完了 |
-| [F17](features/F17-package.md) | `zri`コマンドとパッケージ | 作業中 |
+| [F17](features/F17-package.md) | `zri`コマンドとパッケージ | 完了 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -85,6 +85,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: `v0.5.0`の[リリースノート](releases/v0.5.0.md)を書いた。`main`でE2Eテストの自動の10項目が通り、手動の4項目も確かめた。まっさらなUbuntu 24.04、26.04、Debian 13で`.deb`のインストールから削除までが通ったので、F17を完了にした。
 - 2026-12-27: `zri`コマンド、`zri --version`、bashとzshの補完を加え、DebianとUbuntuの`.deb`を作れるようにした([F17](features/F17-package.md)、[D-064](decisions.md)、[issue #79](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/79))。`.deb`の付いたリリースはまだない。
 - 2026-12-27: 文書のサイトのどのページにも、最新のリリースの版と、未公開の変更を含むかを表示するようにした(F15-7、[D-063](decisions.md)、[issue #77](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/77))。
 - 2026-12-27: 前の版のHostが保存した結果と履歴を、新しい版でも読むと決めた(REQ-056、REQ-057、[D-062](decisions.md)、[issue #51](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/51))。v0.1.0とv0.2.0が保存したファイルを、テストに加えた。

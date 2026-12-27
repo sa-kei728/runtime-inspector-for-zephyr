@@ -99,8 +99,8 @@ Not supported: recording a trace on firmware that uses several CPUs (`CONFIG_SMP
 
 | Item | Tested | Not tested |
 |---|---|---|
-| Operating system | Ubuntu 24.04 (also in WSL2), Windows 11, Windows Server 2025 | macOS, other Linux distributions |
-| Python | 3.12. No other packages are needed | 3.13 and later, which should work |
+| Operating system | Ubuntu 24.04 (also in WSL2), Ubuntu 26.04 and Debian 13 (in containers), Windows 11, Windows Server 2025 | macOS, other Linux distributions |
+| Python | 3.12, 3.13, 3.14. No other packages are needed | Later versions |
 | Browser | Chromium | Firefox, Safari |
 | Node.js, only to build the page yourself | 26 | 22 to 25, which should work |
 
