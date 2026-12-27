@@ -8,14 +8,28 @@ The commands below are for the demo in QEMU, whose address is `127.0.0.1`. For a
 
 ## Install
 
-You need Python 3.12 or later, and no other packages. There are two ways:
+You need Python 3.12 or later, and no other packages. There are three ways:
 
-- **A release.** Download the archive from [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases), and unpack it. It contains the dashboard. Run the commands in the unpacked folder.
+- **The package for Ubuntu 24.04, Ubuntu 26.04, and Debian 13.** Releases after `v0.4.0` have it. See [below](#the-package).
+- **The archive of a release**, for any system. Download it from [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases), and unpack it. It contains the dashboard. Run the commands in the unpacked folder.
 - **A clone of this repository.** Run the commands in its folder `host`. For the dashboard, build the page once with Node.js 22 or later, as [web/README.md](../web/README.md) says.
 
 Use the same version on both sides: build the firmware from the tag of the release, such as `v0.4.0`, or from the same clone.
 
 On Windows, start the commands with `py -m zri` or `python -m zri`, depending on how you installed Python.
+
+### The package
+
+Download the file that ends with `.deb` from [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases), and install it:
+
+```sh
+sudo apt install ./zri_*_all.deb
+```
+
+- Type `zri` in any folder, wherever this page says `python3 -m zri`. It uses the Python of the system, also while a virtual environment is active.
+- `zri --version` shows the version, to build the firmware from the same one.
+- In bash and zsh, the Tab key completes commands, options, and file names. Open a new terminal after the installation. bash needs the package `bash-completion`, which Ubuntu has from the start.
+- To update, install the file of the newer release. To remove it, run `sudo apt remove zri`. The [history](#history) stays until you delete its file.
 
 ## Dashboard
 

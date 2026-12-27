@@ -54,7 +54,7 @@ HostとTargetの間で、同じ層どうしがやり取りする内容は次の�
 %%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
   subgraph out["層の外: 分析、保存、操作"]
-    cli["CLI<br>__main__.py"]
+    cli["CLI<br>__main__.py<br>シェルの補完<br>completion.py"]
     analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py"]
     store["保存と名前の検索<br>history.py(SQLite)、<br>result_file.py、elf.py"]
   end
@@ -219,7 +219,7 @@ web/       ダッシュボードの画面(TypeScript)。ビルドするとhost/z
 site/      文書のWebサイトの設定(Docusaurus)。文書そのものは元の場所にある
 tests/     自動テスト
 docs/      文書
-scripts/   開発用スクリプト
+scripts/   開発用スクリプト。配布用のzipと.debも作る
 ```
 
 TargetとHostの間のメッセージは、[F01](features/F01-connection.md)、[F02](features/F02-boot-time.md)、[F04](features/F04-thread-monitor.md)、[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md)で決めています。バックエンドのAPIは[F08](features/F08-backend.md)で決めています。保存するファイルの形式は[F03](features/F03-compare.md)、[F05](features/F05-scheduling.md)、[F10](features/F10-history.md)で決めています。

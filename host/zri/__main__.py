@@ -15,6 +15,7 @@ from .api import LONGEST_TRACE_MS
 from .backend import Backend, Settings, read_names
 from .boot import report
 from .compare import Limits, compare, limit, render, warnings
+from .completion import SHELLS, write as write_completion
 from .connection import DEFAULT_PORT, open_target, request_trace
 from .elf import ElfError, OtherBuild, check_build, function_names, variable_names
 from .history import History, HistoryError, default_file
@@ -194,7 +195,7 @@ def trace(args):
             f"Raise CONFIG_ZRI_TRACE_BUFFER_SIZE (now {hello.trace_buffer}) to record them."
         )
     print(f"Open {args.save / SAVED_FOR_PERFETTO} at https://ui.perfetto.dev, or find out why a thread runs late:")
-    print(f"  python3 -m zri intervals {args.save} THREAD")
+    print(f"  {program()} intervals {args.save} THREAD")
 
 
 def intervals(args):
@@ -216,6 +217,21 @@ def compare_results(args):
     comparison = compare(old, new, Limits(args.limit_percent, args.limit_ms))
     print(render(comparison))
     return WORSE if comparison.is_worse else 0
+
+
+def program():
+    """Return how the user starts this program."""
+    return "zri" if Path(sys.argv[0]).stem == "zri" else "python3 -m zri"
+
+
+def version():
+    """Return the version of the release that this Host is from. scripts/make_release.py writes the file."""
+    file = Path(__file__).with_name("VERSION")
+    return file.read_text(encoding="utf-8").strip() if file.is_file() else "(not a release)"
+
+
+def completion(args):
+    print(write_completion(args.shell, make_parser()), end="")
 
 
 def tcp_port(text):
@@ -266,9 +282,9 @@ def seconds(text):
     return value
 
 
-def main():
+def make_parser():
     connection = argparse.ArgumentParser(add_help=False)
-    connection.add_argument("--port", type=tcp_port, default=DEFAULT_PORT, help="default: %(default)s")
+    connection.add_argument("--port", type=tcp_port, default=DEFAULT_PORT, help="TCP port of the Target (default: %(default)s)")
     connection.add_argument(
         "--timeout", type=seconds, default=10.0, metavar="S",
         help="give up when the Target is silent for S seconds (default: %(default)g)",
@@ -283,7 +299,8 @@ def main():
         help="source tree of the Zephyr version that the firmware was built with (default: ZEPHYR_BASE)",
     )  # fmt: skip
 
-    parser = argparse.ArgumentParser(prog="python3 -m zri", description=__doc__)
+    parser = argparse.ArgumentParser(prog=program(), description=__doc__)
+    parser.add_argument("--version", action="version", version=f"zri {version()}")
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
 
     watch_parser = commands.add_parser("watch", parents=[target], help="show the beats of the Target")
@@ -294,7 +311,7 @@ def main():
     boot_parser.add_argument("--elf", type=Path, metavar="FILE", help="show function names from this firmware file")
     boot_parser.add_argument("--by-time", action="store_true", help="show the slowest steps first")
     boot_parser.add_argument("--save", type=Path, metavar="FILE", help="save the result to this new file (needs --elf)")
-    boot_parser.set_defaults(run=boot)
+    boot_parser.set_defaults(run=boot, wrong_usage=boot_parser.error)
 
     threads_parser = commands.add_parser("threads", parents=[target], help="show the CPU and stack use of each thread")
     threads_parser.add_argument("--count", type=int, metavar="N", help="exit after N tables")
@@ -355,9 +372,16 @@ def main():
     compare_parser.add_argument("--limit-ms", type=limit, default="1", metavar="M", help=LIMIT_HELP)
     compare_parser.set_defaults(run=compare_results)
 
-    args = parser.parse_args()
+    completion_parser = commands.add_parser("completion", help="write what a shell needs to complete the command zri")
+    completion_parser.add_argument("shell", choices=SHELLS)
+    completion_parser.set_defaults(run=completion)
+    return parser
+
+
+def main():
+    args = make_parser().parse_args()
     if args.run is boot and args.save and not args.elf:
-        boot_parser.error("--save needs --elf, because addresses differ in each build")
+        args.wrong_usage("--save needs --elf, because addresses differ in each build")
     # Names come from the Target, and the encoding of a redirected output may not have all their characters.
     sys.stdout.reconfigure(errors="backslashreplace")
     if sys.platform == "win32":

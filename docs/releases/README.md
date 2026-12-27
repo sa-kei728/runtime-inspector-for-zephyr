@@ -20,19 +20,21 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
    git push origin v1.2.3
    ```
 
-5. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive that was tested, and the results. Check it on GitHub, and publish it there.
+5. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there.
 6. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
 
 ## Release by hand
 
-These commands do what GitHub Actions does. They need Linux with Zephyr as on the [board side](../board.md), Node.js 22 or later with the browser of [web/README.md](../../web/README.md), Python 3.12 or later, and [GitHub CLI](https://cli.github.com/). Run them in the repository, with the tag checked out and nothing changed:
+These commands do what GitHub Actions does. They need Linux with Zephyr as on the [board side](../board.md), Node.js 22 or later with the browser of [web/README.md](../../web/README.md), Python 3.12 or later, Docker to install the package in fresh systems, and [GitHub CLI](https://cli.github.com/). Run them in the repository, with the tag checked out and nothing changed:
 
 ```sh
 git switch --detach v1.2.3
 npm --prefix web ci
 ZRI_VERSION=v1.2.3 npm --prefix web run e2e:release
+python3 scripts/make_deb.py build/zri-v1.2.3.zip
+ZRI_DEB=build/zri_1.2.3_all.deb python3 -m unittest discover tests -p test_f17_package.py
 python3 scripts/release_notes.py v1.2.3 build/notes.md
-gh release create v1.2.3 build/zri-v1.2.3.zip build/e2e-v1.2.3.md --title v1.2.3 --notes-file build/notes.md --verify-tag --prerelease --draft
+gh release create v1.2.3 build/zri-v1.2.3.zip build/zri_1.2.3_all.deb build/e2e-v1.2.3.md --title v1.2.3 --notes-file build/notes.md --verify-tag --prerelease --draft
 ```
 
 ## Make the notes again
