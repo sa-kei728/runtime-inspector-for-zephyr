@@ -91,7 +91,7 @@ The longest ended at 128.785 ms. The thread was ready at 113.658 ms, and waited 
 
 1. 上の手順でデモを動かし、Boot画面で**Save this result**を選びます。
 2. QEMUを終えます。最初のコマンドの末尾に`-DCONFIG_SLOW_BOOT_CHECK_ALL=y`を付けてビルドし直し、動かします。画面は自動でつなぎ直します。
-3. Boot画面の**What got slower?**で、保存したファイルを選び、**Compare**を選びます。
+3. Boot画面の **What got slower?** で、保存したファイルを選び、**Compare**を選びます。
 
 | 見るところ | 様子 |
 |---|---|

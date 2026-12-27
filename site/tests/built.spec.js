@@ -72,6 +72,23 @@ for (const [language, { folder, menus, documents }] of Object.entries(LANGUAGES)
   });
 }
 
+// In Japanese, no space follows a word in bold. Then "**" after a sign such as "?" does not end it.
+test("F15-1: no document shows the marks for bold text", async ({ page }) => {
+  const marks = [];
+  for (const { folder, documents } of Object.values(LANGUAGES)) {
+    for (const file of documents) {
+      const html = await (await page.request.get(folder + pageOf(file))).text();
+      const text = await page.evaluate((source) => {
+        const article = new DOMParser().parseFromString(source, "text/html").querySelector("article");
+        article.querySelectorAll("code").forEach((code) => code.replaceWith("code"));
+        return article.textContent;
+      }, html);
+      marks.push(...(text.match(/.{0,20}\*\*.{0,20}/g) ?? []).map((found) => `${file}: ${found}`));
+    }
+  }
+  expect(marks).toEqual([]);
+});
+
 test("F15-5: the menu of languages leads to the same document in the other language", async ({ page }) => {
   const both = DOCUMENTS.filter(inJapanese);
   expect(both.length).toBe(DOCUMENTS.filter(isJapanese).length);
