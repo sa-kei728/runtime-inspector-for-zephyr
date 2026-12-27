@@ -35,21 +35,25 @@ jobs:
       checks: read # test.yml asks for it, but tests everything for a tag
     uses: ./.github/workflows/test.yml
 
+  e2e:
+    needs: notes
+    uses: ./.github/workflows/e2e.yml
+
   draft:
     name: Draft of the release
-    needs: test
+    needs: [test, e2e]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
-      # The archive that the browser tests have used, and the notes.
+      # The archive that the end-to-end tests have used, their results, and the notes.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           merge-multiple: true
       # A prerelease, until it has run on real hardware.
       - run: >-
-          gh release create "$GITHUB_REF_NAME" "zri-$GITHUB_REF_NAME.zip"
+          gh release create "$GITHUB_REF_NAME" "zri-$GITHUB_REF_NAME.zip" "e2e-$GITHUB_REF_NAME.md"
           --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md
           --verify-tag --prerelease --draft
         env:

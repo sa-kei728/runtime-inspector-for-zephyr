@@ -23,6 +23,11 @@ FEATURE = """
 | 対応する要求 | REQ-001 |
 | テスト | なし |
 """
+PLAN = """
+| 番号 | 確かめること | 要求 |
+|---|---|---|
+| E2E-01 | a | REQ-001, REQ-002 |
+"""
 STATUS = """
 | 機能 | 内容 | 状態 |
 |---|---|---|
@@ -39,6 +44,7 @@ class CheckDocsTest(unittest.TestCase):
         self.write("docs/features/F01-a.md", FEATURE)
         self.write("docs/STATUS.md", STATUS)
         self.write("docs/architecture.md", "`boot.py`、sent.c")
+        self.write("docs/e2e.md", PLAN)
 
     def write(self, name, text):
         path = self.root / name

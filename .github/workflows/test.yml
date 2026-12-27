@@ -84,12 +84,6 @@ jobs:
           ZRI_HOST_DIR="../build/zri-$VERSION" npm run e2e
         env:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: zri
-          path: build/zri-*.zip
-          if-no-files-found: error
-          retention-days: 7
 
   # Two halves at the same time, each about half of the time of the tests. A new test file belongs to the
   # second one by itself. When one half takes much longer than the other, move a file.
@@ -104,33 +98,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      ZEPHYR_VERSION: v4.5.1
       FIRST_HALF: test_f04_target test_f08_target test_f13_target test_f14_target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \
-            device-tree-compiler gcc-multilib gperf ninja-build
-
-      # Only what the boards of the tests need: native_sim, qemu_x86, and qemu_cortex_m3.
-      - name: Install Zephyr and its SDK
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          python3 -m venv ~/zephyrproject/.venv
-          source ~/zephyrproject/.venv/bin/activate
-          pip install west
-          west init -m https://github.com/zephyrproject-rtos/zephyr --mr "$ZEPHYR_VERSION" -o=--depth=1 ~/zephyrproject
-          cd ~/zephyrproject
-          west update --narrow -o=--depth=1 cmsis cmsis_6
-          pip install -r zephyr/scripts/requirements-base.txt
-          west sdk install --gnu-toolchains arm-zephyr-eabi x86_64-zephyr-elf \
-            --personal-access-token "$GITHUB_TOKEN"
+      - uses: ./.github/actions/zephyr
 
       - name: Run the tests
         working-directory: tests

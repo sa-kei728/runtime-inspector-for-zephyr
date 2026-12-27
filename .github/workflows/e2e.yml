@@ -1,0 +1,57 @@
+# Tests a release as its users see it: the archive, real firmware in QEMU, and a browser. docs/e2e.md has the items.
+# Start it by hand on main before you tag a version. A tag starts it again, through release.yml.
+name: e2e
+
+on:
+  workflow_dispatch:
+  workflow_call: # from release.yml
+  pull_request: # only when the tests themselves change, because they take long
+    paths: [web/release/**, web/playwright.release.config.ts, .github/workflows/e2e.yml, .github/actions/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: ./.github/actions/zephyr
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run e2e:release
+        env:
+          ZRI_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+      - if: always()
+        run: cat ../build/e2e-*.md >> "$GITHUB_STEP_SUMMARY"
+      # What release.yml publishes is the archive that was tested.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            build/zri-*.zip
+            build/e2e-*.md
+          if-no-files-found: error
+          retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-e2e
+          path: |
+            build/e2e-*.md
+            web/test-results/release
+          retention-days: 7
