@@ -1,5 +1,6 @@
 """F07 on the Host side, without Zephyr: the metrics command, message parsing, and the other commands."""
 
+import json
 import re
 import sys
 import tempfile
@@ -29,6 +30,14 @@ def look(*metrics, **changes):
 
 def metric(source, id, name=None, **values):
     return {**METRIC, "source": source, "id": id, "name": name, "values": values}
+
+
+def sensor(*messages):
+    """Return a look at one group of STATS. Each message is a list of pairs, as a dict cannot repeat a name."""
+    empty = line(metric("stats", 1, "sensor")).decode()
+    values = (", ".join(f"{json.dumps(name)}: {json.dumps(value)}" for name, value in pairs) for pairs in messages)
+    lines = [empty.replace('"values": {}', f'"values": {{{shown}}}') for shown in values]
+    return line(METRICS, records=len(lines)) + "".join(lines).encode()
 
 
 def heap(id=0x1000, free=300, allocated=100, max=200):
@@ -117,6 +126,31 @@ firmware 0.1.0 on qemu_cortex_m3
         parts = [metric("stats", 1, "many", **{f"s{i}": i for i in part}) for part in (range(16), range(16, 20))]
         [shown] = shown_metrics(self.metrics(look(*parts), look(*parts)))
         self.assertEqual(shown.stats, {f"many: s{i}": (i, 0) for i in range(20)})
+
+    def test_f07_9_values_of_the_same_name_are_all_shown(self):
+        out = self.metrics(
+            sensor([("reads", 1), ("errors", 5), ("reads", 20), ("reads", None)]),
+            sensor([("reads", 4), ("errors", 5), ("reads", 21), ("reads", 7)]),
+        )
+        rows = re.findall(r"^ *(\d+) +(\S+)  sensor: (.+)$", out, re.MULTILINE)
+        self.assertEqual(
+            rows, [("4", "+3", "reads (1)"), ("5", "+0", "errors"), ("21", "+1", "reads (2)"), ("7", "-", "reads (3)")]
+        )
+
+    def test_f07_9_values_of_the_same_name_in_several_messages(self):
+        long = "x" * 64  # the Target cuts off the rest, so that different names can become the same
+        before = sensor([("a", 1), (long, 2)], [(long, 30), ("b", 4)])
+        after = sensor([("a", 1), (long, 3)], [(long, 32), ("b", 4)])
+        [shown] = shown_metrics(self.metrics(before, after))
+        self.assertEqual(
+            shown.stats,
+            {"sensor: a": (1, 0), f"sensor: {long} (1)": (3, 1), f"sensor: {long} (2)": (32, 2), "sensor: b": (4, 0)},
+        )
+
+    def test_f07_9_number_that_is_already_part_of_a_name(self):
+        same = sensor([("a", 1), ("a (1)", 2), ("a", 3)])
+        [shown] = shown_metrics(self.metrics(same, same))
+        self.assertEqual(shown.stats, {"sensor: a (2)": (1, 0), "sensor: a (1)": (2, 0), "sensor: a (3)": (3, 0)})
 
     def test_new_and_ended_items(self):
         before = look(metric("stats", 1, "ended", a=1), metric("cpu", 0, total=5, busy=5))
@@ -242,12 +276,12 @@ class ParseTest(unittest.TestCase):
                 b'"values": {"free": 3816, "allocated": 200, "max": null}}\n',
                 "metric",
             ),
-            Metric(source="heap", id=1218700, name=None, values={"free": 3816, "allocated": 200, "max": None}),
+            Metric(source="heap", id=1218700, name=None, values=(("free", 3816), ("allocated", 200), ("max", None))),
         )
 
     def test_limits_of_the_values(self):
         for value in (None, 0, 2**64 - 1):
-            self.assertEqual(parse(line(METRIC, values={"a": value}), "metric").values, {"a": value})
+            self.assertEqual(parse(line(METRIC, values={"a": value}), "metric").values, (("a", value),))
 
     def test_malformed_metrics(self):
         for changes in (
