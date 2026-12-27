@@ -20,7 +20,7 @@ The site exists twice, in English and in Japanese, and both have the same addres
 
 ## Version
 
-Each page names the newest release, from the tags of Git, and says when `host/`, `target/`, or `web/src/` has changed since. So the build needs the tags: in a clone without them, run `git fetch --tags --unshallow`. After a release, the site shows the new version with the next change of `main`.
+Each page names the newest release, which is the newest tag of Git that has notes in `docs/releases/`, and says when `host/`, `target/`, or `web/src/` has changed since. So the build needs the tags: in a clone without them, run `git fetch --tags --unshallow`. After a release, the site shows the new version with the next change of `main`.
 
 ## Check it
 
