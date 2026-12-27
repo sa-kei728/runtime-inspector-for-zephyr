@@ -89,6 +89,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-28: `zri compare`で、`main()`と`ready`を数え始める処理が前後で違うときに警告するようにした([issue #104](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/104))。
 - 2026-12-28: 新しい記録が始まった直後に、履歴の一覧がその記録を継続中と返さないことがある不具合を直した([issue #107](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/107))。
 - 2026-12-28: E2Eテストのジョブが、部品の配布元が遅くても打ち切られないようにした([issue #96](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/96))。上限を40分に延ばし、使わない`gcc-multilib`を入れるのをやめた。
 - 2026-12-28: `v0.6.0`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。
