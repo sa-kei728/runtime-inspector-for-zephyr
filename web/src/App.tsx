@@ -30,7 +30,7 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
   return (
     <>
       <header>
-        <h1>Zephyr Runtime Inspector</h1>
+        <h1>Runtime Inspector for Zephyr</h1>
         <nav>
           {SCREENS.map((screen) => (
             <a key={screen.path} href={screen.path} aria-current={screen.Screen === Screen ? "page" : undefined}>

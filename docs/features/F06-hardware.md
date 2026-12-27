@@ -95,7 +95,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
    mkdir -p tmp && cp ~/zri-frdm/zephyr/zephyr.bin tmp/
    ```
 
-2. **つなぐ。** USB Type-CのJ17をPCにつなぐ。J17は、電源、書き込み、コンソールを兼ねる。LANは、ルーターのない閉じたネットワークにする。買うものは[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)に書いた。
+2. **つなぐ。** USB Type-CのJ17をPCにつなぐ。J17は、電源、書き込み、コンソールを兼ねる。LANは、ルーターのない閉じたネットワークにする。買うものは[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)に書いた。
 
    `PC - USB-LANアダプター - LANケーブル - ハブ - LANケーブル - ボード`
 
@@ -162,7 +162,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 
 ## 時間を比べる手順(F06-2)
 
-計測器には、Raspberry Pi Pico Hを使う。買うものは[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)に書いた。FRDM-MCXN947で起動時間の一覧を取得した後に行う。**PicoとPulseViewを使う手順は、まだ誰も実行していない。** [sigrok-picoの説明書](https://github.com/pico-coder/sigrok-pico/blob/main/USER_GUIDE.md)を元に書いた。
+計測器には、Raspberry Pi Pico Hを使う。買うものは[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)に書いた。FRDM-MCXN947で起動時間の一覧を取得した後に行う。**PicoとPulseViewを使う手順は、まだ誰も実行していない。** [sigrok-picoの説明書](https://github.com/pico-coder/sigrok-pico/blob/main/USER_GUIDE.md)を元に書いた。
 
 1. **Picoに書き込む。** PicoのBOOTSELボタンを押したままUSBをつなぎ、現れたドライブに[pico_rel3_baseline.uf2](https://github.com/pico-coder/sigrok-pico/tree/main/pico_sdk_sigrok/release)をコピーする。名前の似た`pico_baseline.uf2`は使わない。信号が4本以下のとき、8サンプル分の余分な時間が混ざることがある([不具合の報告](https://github.com/pico-coder/sigrok-pico/issues/75))。
 2. **PulseViewを入れる。** 安定版の0.4.2は対応していないので、[sigrokのダウンロードページ](https://sigrok.org/wiki/Downloads)から開発版(nightly)を入れる。

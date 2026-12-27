@@ -6,7 +6,7 @@
 
 ## 現在地
 
-`native_sim`で動くアプリにTCPでつなぎ、起動時の初期化処理ごとの時間、順番、戻り値を表示できます。結果をファイルに保存し、2つのFWを比べて遅くなった処理を見つけることもできます。QEMUでは、スレッドごとのCPU使用率、スタックの使用量、優先度も表示できます。スレッドと割り込みの動きを記録して、周期処理が遅れた原因を調べることもできます。Zephyrが標準で集めているメトリクス(メモリ、CPUの負荷、STATS、ネットワーク統計)も表示できます。これらはブラウザーのダッシュボードでも見られます(`zri serve`)。自分のアプリには、ファイルを変えずに組み込めます。起動時間の比較とトレースの記録も、ダッシュボードからできます。動作中のFWと別のビルドのELFファイルを渡すと、誤った名前を出さずに知らせます。接続先のTargetは画面から選べ、Targetがなくても履歴と比較を使えます。`zri serve`は、メトリクスとスレッドの状態をファイルに保存するので、過去の記録もダッシュボードで見返せます。ビルド済みの画面とHostをzipで配り、[v0.3.0](https://github.com/sa-kei728/zephyr-runtime-inspector/releases/tag/v0.3.0)までをプレリリースとして公開しました。実機(FRDM-MCXN947)は、設定を用意してビルドできることを確かめましたが、まだ動かしていません。
+`native_sim`で動くアプリにTCPでつなぎ、起動時の初期化処理ごとの時間、順番、戻り値を表示できます。結果をファイルに保存し、2つのFWを比べて遅くなった処理を見つけることもできます。QEMUでは、スレッドごとのCPU使用率、スタックの使用量、優先度も表示できます。スレッドと割り込みの動きを記録して、周期処理が遅れた原因を調べることもできます。Zephyrが標準で集めているメトリクス(メモリ、CPUの負荷、STATS、ネットワーク統計)も表示できます。これらはブラウザーのダッシュボードでも見られます(`zri serve`)。自分のアプリには、ファイルを変えずに組み込めます。起動時間の比較とトレースの記録も、ダッシュボードからできます。動作中のFWと別のビルドのELFファイルを渡すと、誤った名前を出さずに知らせます。接続先のTargetは画面から選べ、Targetがなくても履歴と比較を使えます。`zri serve`は、メトリクスとスレッドの状態をファイルに保存するので、過去の記録もダッシュボードで見返せます。ビルド済みの画面とHostをzipで配り、[v0.3.0](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/tag/v0.3.0)までをプレリリースとして公開しました。実機(FRDM-MCXN947)は、設定を用意してビルドできることを確かめましたが、まだ動かしていません。
 
 | 機能 | 内容 | 状態 |
 |---|---|---|
@@ -35,9 +35,9 @@
 ボードの到着を待つ間に、次の順で進める。仕様の案はできていて、実装はまだ。
 
 1. [F14](features/F14-demo-apps.md)(動きのあるデモ)。[F13](features/F13-easy-setup.md)の方法で組み込む。
-2. [F15](features/F15-site.md)(文書のWebサイト)。公開する前に、下の未解決事項にあるツールの名前を決める。
+2. [F15](features/F15-site.md)(文書のWebサイト)。
 
-[F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
+[F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
 1. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。動いたら、実機の写真をREADMEに加え、対応環境の表を直す。
 2. 起動時間の一覧を取得できたら、Raspberry Pi Pico Hを使って、F06の「時間を比べる手順」を進める。
@@ -48,7 +48,6 @@
 
 | 内容 | 決める時期 |
 |---|---|
-| ツールとリポジトリの名前。Linux Foundationの[商標の規約](https://www.linuxfoundation.org/legal/trademark-usage)は、商標を製品名の一部に使わず、「製品名 for 商標」の形にするよう求めている。今の名前「Zephyr Runtime Inspector」は、これに合わない | F15でサイトを公開する前 |
 | 計測機能の有無によるCPU使用率の差の測り方 | 実機で各機能が動いた後 |
 | `zri serve`を入れ替えた後も開いたままの、前の版の画面をどう扱うか([F09](features/F09-dashboard.md)) | APIの`format`を上げる前 |
 | `test_f05_target.py`のF05-2が、テストの同時実行中に一度だけ失敗した(2026-12-26)。QEMUで10 ms周期の平均が9.403 msになり、下限の9.5 msを下回った。原因は不明 | 再発したとき |
@@ -62,7 +61,7 @@
 1. リポジトリのフォルダーをVS Codeで開く。初めてのPCでは、先にcloneする。
 
    ```sh
-   git clone https://github.com/sa-kei728/zephyr-runtime-inspector.git
+   git clone https://github.com/sa-kei728/runtime-inspector-for-zephyr.git
    ```
 
 2. この文書の「次の一手」を読み、対象の機能仕様を開く。Claude Codeには「STATUS.mdを読んで続きを進めて」と頼めばよい。
@@ -90,6 +89,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: ツールの名前を「Runtime Inspector for Zephyr」に、リポジトリの名前を`runtime-inspector-for-zephyr`に変えた([D-050](decisions.md))。`zri`コマンドと`CONFIG_ZRI_`の設定名は変わらない。
 - 2026-12-27: F13を実装した。ビルドコマンドに2つの指定を足すだけで、アプリを変えずに組み込める。Zephyr付属のサンプル3つで、起動、スレッド、メトリクス、トレースを確かめた。実機では未確認。
 - 2026-12-27: F13(簡単な組み込み)、F14(動きのあるデモ)、F15(文書のWebサイト)の要求と仕様の案を作った。組み込みとサイトは試作で確かめた([D-048、D-049](decisions.md))。公開しているものの権利関係も調べ、名前の問題を未解決事項に加えた。
 - 2026-12-26: `v0.3.0`をプレリリースとして公開した。クイックスタートをこの版に書き換え、書いてあるとおりに動かして確かめた。
@@ -119,7 +119,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 - 2026-12-26: HostをWindowsで確かめ、`threads`の表示、Ctrl+C、文字コードの問題を直した([D-025](decisions.md))。
 - 2026-12-26: 文書の検査とすべてのテストを、GitHub Actionsで動かすようにした([D-024](decisions.md))。
 - 2026-12-26: 手引きのコマンドを`native_sim`とQEMUで実行して確かめた。ZViewをQEMUで使う手順が抜けていたので加えた。
-- 2026-12-26: Targetが黙ったらHostが終了するようにし([D-022](decisions.md))、認証は付けないと決めた([D-023](decisions.md))。F06の実機の候補を比べ、[issue #8](https://github.com/sa-kei728/zephyr-runtime-inspector/issues/8)に記録。
+- 2026-12-26: Targetが黙ったらHostが終了するようにし([D-022](decisions.md))、認証は付けないと決めた([D-023](decisions.md))。F06の実機の候補を比べ、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8)に記録。
 - 2026-12-26: F05を実装。`proto`を5に上げた。記録中にスタックがあふれる問題を見つけ、既定値を上げて直した([D-021](decisions.md))。
 - 2026-12-26: F04を実装。`proto`を4に上げ、Zephyr自身のTCPスタックで接続を繰り返せるように、Hostの切断方法を変えた([D-018](decisions.md))。
 - 2026-12-25: 利用可能にならなくなったFWを、`compare`で劣化とするように変更([D-015](decisions.md))。

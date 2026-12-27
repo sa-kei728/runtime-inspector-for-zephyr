@@ -1,8 +1,8 @@
-# Zephyr Runtime Inspector
+# Runtime Inspector for Zephyr
 
 [English](README.md)
 
-> Zephyr RTOS向けに、起動時間の内訳表示、FWバージョン間の性能比較、ネットワーク経由の実行時監視を行うツールです。既存のトレース・プロファイリングツールを使い始めるための手引きも載せています。非公式・開発中です。
+> Zephyr® RTOS向けに、起動時間の内訳表示、FWバージョン間の性能比較、ネットワーク経由の実行時監視を行うツールです。既存のトレース・プロファイリングツールを使い始めるための手引きも載せています。非公式・開発中です。
 
 **現在の状況:** 開発の初期段階です。以下の機能はすべて、Zephyrのシミュレーター(`native_sim`とQEMU)で動きます。実機ではまだ動かしていません。
 
@@ -17,7 +17,7 @@
 **端末1: Board側。** デモアプリをビルドし、QEMUで動かします。
 
 ```sh
-git clone --branch v0.3.0 https://github.com/sa-kei728/zephyr-runtime-inspector.git ~/zri-quickstart
+git clone --branch v0.3.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
 west build -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/app
 west build -d ~/zri-qemu -t run
@@ -27,7 +27,7 @@ west build -d ~/zri-qemu -t run
 
 ```sh
 cd ~/zri-quickstart
-curl -LO https://github.com/sa-kei728/zephyr-runtime-inspector/releases/download/v0.3.0/zri-v0.3.0.zip
+curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.3.0/zri-v0.3.0.zip
 python3 -m zipfile -e zri-v0.3.0.zip .
 cd zri-v0.3.0
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
@@ -74,7 +74,7 @@ flowchart TB
 |---|---|---|
 | 何のことか | ボードやシミュレーターで動くFW | FWの様子を見るPC |
 | 必要なもの | LinuxまたはWSL2、Zephyr v4.5.1とSDK | Python 3.12以降、ブラウザー |
-| やること | 1. Agentを加えて、自分のアプリをビルドする(`west build`に指定を2つ足す)<br>2. FWにIPアドレスを設定する<br>3. 動かす | 1. [リリース](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)を展開する<br>2. `python3 -m zri serve アドレス`を実行する<br>3. 画面を開く |
+| やること | 1. Agentを加えて、自分のアプリをビルドする(`west build`に指定を2つ足す)<br>2. FWにIPアドレスを設定する<br>3. 動かす | 1. [リリース](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)を展開する<br>2. `python3 -m zri serve アドレス`を実行する<br>3. 画面を開く |
 | 詳しい手順 | **[Board側](docs/ja/board.md)** | **[Host側](docs/ja/host.md)** |
 
 接続に認証と暗号化はありません。Agentは、開発用のビルドでだけ有効にし、信頼できるネットワークで使ってください。

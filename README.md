@@ -1,8 +1,8 @@
-# Zephyr Runtime Inspector
+# Runtime Inspector for Zephyr
 
 [日本語](README.ja.md)
 
-> Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
+> Boot-time breakdown, firmware-to-firmware performance comparison, and network-based runtime monitoring for Zephyr® RTOS, plus a beginner-friendly guide to existing Zephyr tracing and profiling tools. Unofficial, work in progress.
 
 **Status:** early development. Everything below works on Zephyr's simulators, `native_sim` and QEMU. It has not run on real hardware yet.
 
@@ -17,7 +17,7 @@ See the demo in your browser, without any hardware. You need Linux or WSL2 with 
 **Terminal 1: the board side.** Build the demo app, and run it in QEMU:
 
 ```sh
-git clone --branch v0.3.0 https://github.com/sa-kei728/zephyr-runtime-inspector.git ~/zri-quickstart
+git clone --branch v0.3.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
 west build -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/app
 west build -d ~/zri-qemu -t run
@@ -27,7 +27,7 @@ west build -d ~/zri-qemu -t run
 
 ```sh
 cd ~/zri-quickstart
-curl -LO https://github.com/sa-kei728/zephyr-runtime-inspector/releases/download/v0.3.0/zri-v0.3.0.zip
+curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.3.0/zri-v0.3.0.zip
 python3 -m zipfile -e zri-v0.3.0.zip .
 cd zri-v0.3.0
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
@@ -74,7 +74,7 @@ flowchart TB
 |---|---|---|
 | What it is | The firmware, on a board or in a simulator | The computer that you look at it with |
 | What you need | Linux or WSL2, Zephyr v4.5.1 and its SDK | Python 3.12 or later, and a browser |
-| What you do | 1. Build your application with the agent in it: two more options of `west build`<br>2. Give the firmware an IP address<br>3. Run it | 1. Unpack a [release](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)<br>2. Run `python3 -m zri serve ADDRESS`<br>3. Open the page |
+| What you do | 1. Build your application with the agent in it: two more options of `west build`<br>2. Give the firmware an IP address<br>3. Run it | 1. Unpack a [release](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)<br>2. Run `python3 -m zri serve ADDRESS`<br>3. Open the page |
 | Details | **[Board side](docs/board.md)** | **[Host side](docs/host.md)** |
 
 The connection has no authentication and no encryption. Enable the agent only in development builds, on a network you trust.

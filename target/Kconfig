@@ -1,8 +1,8 @@
 menuconfig ZRI_AGENT
-	bool "Zephyr Runtime Inspector agent"
+	bool "Runtime Inspector for Zephyr agent"
 	depends on NET_SOCKETS && NET_IPV4 && NET_TCP
 	help
-	  Report this firmware to the Zephyr Runtime Inspector Host over TCP.
+	  Report this firmware to the Runtime Inspector for Zephyr Host over TCP.
 	  There is no authentication and no encryption: everybody who can
 	  reach the port can read the reports and start recordings. Enable
 	  this only in development builds, on a network that you trust.
@@ -68,7 +68,7 @@ configdefault SYS_HEAP_ARRAY_SIZE
 endif # ZRI_AGENT
 
 menuconfig ZRI_BOOT
-	bool "Zephyr Runtime Inspector boot recorder"
+	bool "Runtime Inspector for Zephyr boot recorder"
 	depends on TRACING_USER || TRACING_CTF
 	depends on !BOOTARGS # main() has parameters there
 	help
@@ -90,7 +90,7 @@ config ZRI_BOOT_RECORDS
 endif # ZRI_BOOT
 
 menuconfig ZRI_THREADS
-	bool "Zephyr Runtime Inspector thread monitor"
+	bool "Runtime Inspector for Zephyr thread monitor"
 	depends on !ARCH_POSIX # threads do not run on their Zephyr stacks there
 	select INIT_STACKS
 	select THREAD_MONITOR
@@ -120,7 +120,7 @@ config ZRI_THREADS_MAX
 endif # ZRI_THREADS
 
 menuconfig ZRI_METRICS
-	bool "Zephyr Runtime Inspector standard metrics"
+	bool "Runtime Inspector for Zephyr standard metrics"
 	help
 	  Report the metrics that Zephyr itself collects. The agent sends them
 	  to the Host while it is connected. This does not turn on Zephyr's
@@ -184,7 +184,7 @@ choice TRACING_BACKEND_CHOICE
 	default TRACING_BACKEND_RAM
 
 config ZRI_TRACE
-	bool "Zephyr Runtime Inspector trace recorder"
+	bool "Runtime Inspector for Zephyr trace recorder"
 	depends on TRACING_CTF && TRACING_CTF_TIMESTAMP && TRACING_SYNC
 	depends on !SMP
 	select TRACING_HANDLE_HOST_CMD # starts with tracing disabled

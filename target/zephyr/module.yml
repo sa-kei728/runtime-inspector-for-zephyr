@@ -1,4 +1,4 @@
-name: zephyr-runtime-inspector
+name: runtime-inspector-for-zephyr
 build:
   cmake: .
   kconfig: Kconfig
