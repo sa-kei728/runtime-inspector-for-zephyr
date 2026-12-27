@@ -23,7 +23,7 @@ On Windows, start the commands with `py -m zri` or `python -m zri`, depending on
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
-Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second.
+Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. If you replace zri with another version while a page is open, the page may ask you to reload it.
 
 You can also start `serve` without an address, and enter it on the page. The history and the comparison of saved boots work without a target. To look at another target, select **Change target** at the top of any screen:
 

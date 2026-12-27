@@ -1,5 +1,14 @@
 // What zri serve answers. docs/features/F08-backend.md describes it.
 
+const FORMAT = 1; // of these answers. The same number is in host/zri/server.py.
+
+export const OTHER_VERSION = "zri serve is now another version. Reload this page.";
+
+/** The answers are of another version than this page. It may misread them. */
+export class OtherVersion extends Error {
+  override message = OTHER_VERSION;
+}
+
 export interface Gap {
   start: string;
   end: string | null; // null: not over yet
@@ -184,6 +193,7 @@ export const TRACE_FILE = "/api/trace/file";
 async function request<Data>(name: string, options: RequestInit): Promise<Answer<Data>> {
   const response = await fetch(`/api/${name}`, options);
   const answer = await response.json();
+  if (answer.format !== FORMAT) throw new OtherVersion();
   return response.ok ? { data: answer, missing: null } : { data: null, missing: answer.error };
 }
 
@@ -198,12 +208,12 @@ export async function post<Data>(name: string, body: object): Promise<Answer<Dat
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-  } catch {
-    return { data: null, missing: "zri serve does not answer" };
+  } catch (error) {
+    return { data: null, missing: error instanceof OtherVersion ? error.message : "zri serve does not answer" };
   }
 }
 
-/** Ask for everything that the page follows. Throws when zri serve does not answer. */
+/** Ask for everything that the page follows. Throws when zri serve does not answer, or is another version. */
 export async function ask(signal: AbortSignal): Promise<Answers> {
   // First the target, so that its name never stands over values of the one before.
   const target = await get<Target>("target", signal);

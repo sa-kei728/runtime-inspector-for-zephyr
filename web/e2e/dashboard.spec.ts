@@ -123,6 +123,25 @@ test("F10-6: an old run can be looked at", async ({ page, backend }) => {
   await expect(run.locator("figcaption").nth(1)).toContainText("+2");
 });
 
+test("F09-9: a page from before asks to be loaded again when zri serve is another version", async ({ page, backend }) => {
+  await page.goto(`${backend.url}#/metrics`);
+  await expect(row(page, "demo_heap")).toBeVisible();
+
+  await page.route("**/api/**", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), format: 2 } });
+  });
+  await expect(page.getByRole("alert")).toContainText("zri serve is now another version. Reload this page.");
+  await expect(page.getByText("demo_heap")).toHaveCount(0);
+
+  // The page that comes now is of the same version again.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.evaluate(() => Object.assign(window, { isOld: true }));
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect(row(page, "demo_heap")).toBeVisible();
+  expect(await page.evaluate(() => "isOld" in window)).toBe(false);
+});
+
 test("F11-3, F11-4: what to check when the target or the ELF file is not right", async ({ page, backend }) => {
   await page.goto(`${backend.url}#/boot`);
   await expect(row(page, "spi_init (spi@40008000)")).toBeVisible();

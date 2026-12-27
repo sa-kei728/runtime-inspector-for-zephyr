@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Page } from "./App.tsx";
+import { App, Page } from "./App.tsx";
 import type { Target } from "./api.ts";
 import { hearNothing, receive, START, type Dashboard } from "./dashboard.ts";
 import { isSimulator } from "./simulator.ts";
@@ -19,10 +19,10 @@ function answer(status: number, body: object): object[] {
   const posted: object[] = [];
   vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
     if (url !== "/api/target") {
-      return Response.json({ runs: ["192.0.2.1:4243", "192.0.2.9:4243", "192.0.2.1:4243"].map((address) => ({ address })) });
+      return Response.json({ format: 1, runs: ["192.0.2.1:4243", "192.0.2.9:4243", "192.0.2.1:4243"].map((address) => ({ address })) });
     }
     posted.push(JSON.parse(String(options.body)));
-    return Response.json(body, { status });
+    return Response.json({ format: 1, ...body }, { status });
   });
   return posted;
 }
@@ -66,6 +66,36 @@ test("old values do not look like those of now", () => {
   cleanup();
 
   expect(show(dashboard()).container.querySelector(".stale")).toBeNull();
+});
+
+test("F09-9: answers of another version are not shown, and the page asks to be loaded again", async () => {
+  let format = 1;
+  const { target, threads, metrics } = answers(0, 10);
+  const bodies: Record<string, object | null> = { target, threads: threads.data, metrics: metrics.data };
+  vi.stubGlobal("fetch", async (url: string) => Response.json({ format, ...bodies[url.replace("/api/", "")] }));
+  render(<App />);
+  await screen.findByText("Connected");
+  screen.getByText("Fullest memory");
+
+  format = 2;
+  const alert = await screen.findByRole("alert", {}, { timeout: 3000 });
+  expect(alert.textContent).toContain("zri serve is now another version. Reload this page.");
+  within(alert).getByRole("button", { name: "Reload" });
+  screen.getByText("Another version");
+  expect(screen.queryByText("Fullest memory")).toBeNull();
+  expect(document.body.textContent).not.toContain(TARGET.address);
+
+  format = 1; // the version before is back
+  await screen.findByText("Connected", {}, { timeout: 3000 });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("F09-9: a request is not taken for done when another version answers", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ format: 2 }));
+  show(dashboard());
+  fireEvent.click(screen.getByRole("button", { name: "Change target" }));
+  enter("192.0.2.1");
+  await screen.findByText("Not changed: zri serve is now another version. Reload this page.");
 });
 
 test("without a target, the page asks for one and shows no fault", async () => {
