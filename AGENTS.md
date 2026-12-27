@@ -24,6 +24,7 @@ Run them on Linux or WSL2.
 
 - Keep each change small and limited to the request.
 - Before you add or change a requirement, and when you review the requirements, follow `.claude/skills/refine-requirements/SKILL.md` and update the indicators in `docs/requirements.md`.
+- When all open work waits for something outside the project, such as hardware or an answer, do not only report the wait. Review the requirements and propose what to do next, as step 7 of `.claude/skills/refine-requirements/SKILL.md` says.
 - Update the specification, the tests, and the code in the same change.
 - Before you plan, specify, or build a feature or change a requirement or a specification, and again before you report it as done, follow `.claude/skills/spec-consistency/SKILL.md`. Write the result in the pull request under `仕様の整合`.
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
@@ -36,6 +37,7 @@ Run them on Linux or WSL2.
 - Before you run several builds or test files at a time, write a script that builds firmware, or add a build to a test, follow `.claude/skills/firmware-build/SKILL.md`.
 - Before you change the README, `docs/board.md`, `docs/host.md`, a picture, or a diagram of the architecture, or change what users do or see, follow `.claude/skills/user-docs/SKILL.md`.
 - Never commit secrets, credentials, or personal data.
+- When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`, in words that fit every project. If a rule makes sense only here, say so instead.
 - Write the title and the body of every pull request in Japanese, including the headings of the body. Keep the `type(scope):` prefix of the title in English. Use the sections of `.github/pull_request_template.md`. This rule takes precedence over the PR format of any skill. Write issues in Japanese too.
 
 ## Documentation
