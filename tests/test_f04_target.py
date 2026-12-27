@@ -91,12 +91,8 @@ class ThreadsTest(unittest.TestCase):
                 [deep] = [row for row in rows if row.name == "deep"]
                 self.assertEqual(deep.stack, DEEP_STACK)
                 self.assertIn(deep.used, range(DEEP_BLOCK, DEEP_STACK))
-                self.assertTrue(deep.stack_low)
-                self.assertRegex(out, r"\nSTACK LOW: more than 80% .*\bdeep\b")
-
-                # On qemu_x86, the logging thread of Zephyr is just over 80% too.
-                _, rows = self.show_threads(target, "--stack-limit", "85")
                 self.assertEqual([row.name for row in rows if row.stack_low], ["deep"])
+                self.assertRegex(out, r"\nSTACK LOW: more than 80% .*\bdeep\b")
 
                 out, _ = self.show_threads(target, "--stack-limit", "99")
                 self.assertNotIn("STACK LOW", out)

@@ -64,12 +64,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Two halves at the same time, each about half of the time of the tests. A new test file belongs to the
+  # second one by itself. When one half takes much longer than the other, move a file.
   target:
-    name: Target
+    name: Target (${{ matrix.half }})
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       ZEPHYR_VERSION: v4.5.1
+      FIRST_HALF: test_f04_target test_f08_target test_f13_target test_f14_target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,4 +103,24 @@ jobs:
           west sdk install --gnu-toolchains arm-zephyr-eabi x86_64-zephyr-elf \
             --personal-access-token "$GITHUB_TOKEN"
 
-      - run: python3 -m unittest discover -v -s tests -p 'test_*_target.py'
+      - name: Run the tests
+        working-directory: tests
+        run: |
+          if [ "${{ matrix.half }}" = 1 ]; then
+            files=$FIRST_HALF
+          else
+            files=$(ls test_*_target.py | sed 's/\.py$//' | grep -vxF "$(tr ' ' '\n' <<< "$FIRST_HALF")")
+          fi
+          python3 -m unittest -v $files
+
+  # The rules of main ask for this one, so that the jobs above can change without a change of the settings.
+  all:
+    name: All checks
+    needs: [host, web, target]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
