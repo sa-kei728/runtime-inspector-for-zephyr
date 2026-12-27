@@ -35,7 +35,7 @@
 
 ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。[F16](features/F16-e2e.md)(リリース前のE2Eテスト)も、自動の10項目が開発PCとGitHub Actionsで動く。
 
-次は、`v0.4.0`のタグを付け、できた下書きにE2Eテストの結果とzipが付くこと(F16-5、F16-6)を確かめて公開する。リリースノートは[書いてある](releases/v0.4.0.md)。公開したら、クイックスタートを`v0.4.0`と`pipeline`に書き換える。
+[`v0.4.0`](releases/v0.4.0.md)として公開した。クイックスタートは、この版の`pipeline`を使う。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -82,6 +82,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: `v0.4.0`をプレリリースとして公開した。下書きには、E2Eテストの結果の一覧と、テストしたzipが付いた。クイックスタートをこの版と`pipeline`に書き換え、新しいフォルダーで書いてあるとおりに動かして確かめた。
 - 2026-12-27: リリース前のE2Eテストを`main`で動かすと、E2E-02とE2E-06が失敗した。どちらもテストの間違いで、直した([issue #66](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/66)、[#67](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/67)、[D-057](decisions.md))。
 - 2026-12-27: `v0.4.0`のリリースノートを書いた。手動のE2E項目では、Windows 11からの接続、Perfettoでの記録の表示、写真と画面の一致を確かめた。v0.3.0で作ったFW(QEMU)にも、新しいHostからつながった。
 - 2026-12-27: 日本語の文書の2か所で、太字の記号`**`がそのまま表示されていたのを直した([issue #63](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/63))。サイトのテストで見つかるようにした。

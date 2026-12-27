@@ -14,12 +14,12 @@
 
 実機なしで、デモの様子をブラウザーで見られます。LinuxまたはWSL2と、Python 3.12以降、`~/zephyrproject`に入れた[Zephyr v4.5.1とSDK](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)が必要です。
 
-**端末1: Board側。** デモアプリをビルドし、QEMUで動かします。
+**端末1: Board側。** デモの[`pipeline`](docs/ja/demos.md#pipeline-増えたり減ったりする負荷)にAgentを組み込んでビルドし、QEMUで動かします。
 
 ```sh
-git clone --branch v0.3.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
+git clone --branch v0.4.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
-west build -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/app
+west build -p -S zri -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/samples/pipeline -- -DEXTRA_ZEPHYR_MODULES=$HOME/zri-quickstart/target
 west build -d ~/zri-qemu -t run
 ```
 
@@ -27,13 +27,13 @@ west build -d ~/zri-qemu -t run
 
 ```sh
 cd ~/zri-quickstart
-curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.3.0/zri-v0.3.0.zip
-python3 -m zipfile -e zri-v0.3.0.zip .
-cd zri-v0.3.0
+curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.4.0/zri-v0.4.0.zip
+python3 -m zipfile -e zri-v0.4.0.zip .
+cd zri-v0.4.0
 python3 -m zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
-<http://127.0.0.1:8243/>を開きます。WSL2の場合は、Windowsのブラウザーでも開けます。
+<http://127.0.0.1:8243/>を開きます。WSL2の場合は、Windowsのブラウザーでも開けます。CPUの負荷が15秒ごとに変わり、2段階で上がってから元に戻ります。
 
 終えるときは、端末2でCtrl+C、端末1でCtrl+Aに続けてXを押します。
 
