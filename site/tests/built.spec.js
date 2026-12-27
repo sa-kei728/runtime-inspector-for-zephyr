@@ -3,10 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import version from "../version.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const REPOSITORY = "https://github.com/sa-kei728/runtime-inspector-for-zephyr";
-const FILES = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" })
+const git = (...options) => execFileSync("git", options, { cwd: ROOT, encoding: "utf8" }).trim();
+const FILES = git("ls-files", "--cached", "--others", "--exclude-standard")
   .split("\n")
   .filter((file) => file && fs.existsSync(path.join(ROOT, file)));
 const DOCUMENTS = FILES.filter((file) => /^(README.*|docs\/.*|web\/README|site\/README)\.md$/.test(file));
@@ -119,6 +121,50 @@ for (const [language, { folder, menus, words, name }] of Object.entries(LANGUAGE
   });
 }
 
+for (const [language, { folder }] of Object.entries(LANGUAGES)) {
+  test(`F15-7: every page tells which version it describes in ${language}`, async ({ page }) => {
+    const { release, hasChanged } = version(ROOT);
+    const changes = { en: ["unreleased", "not released yet"], ja: ["未公開の変更", "まだ公開していない変更"] }[language];
+    const label = hasChanged ? `${release} + ${changes[0]}` : release;
+    for (const address of ["", "docs/host", "docs/requirements", "docs/releases/v0.1.0"]) {
+      await page.goto(folder + address);
+      await expect(mainMenu(page).getByRole("link", { name: label, exact: true })).toBeVisible();
+      const about = await page.getByRole("contentinfo").innerText();
+      expect(about).toContain(release);
+      expect(about.includes(changes[1])).toBe(hasChanged);
+    }
+    await mainMenu(page).getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${folder}docs/releases/${release}/?$`));
+  });
+}
+
+test("F15-7: only a change of the software since the release is unreleased", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "zri-version-"));
+  const run = (...options) =>
+    execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...options], { cwd: root, stdio: "pipe" });
+  const change = (file) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.appendFileSync(path.join(root, file), "x");
+    run("add", ".");
+    run("commit", "-m", file);
+  };
+  try {
+    run("init");
+    change("host/a.py");
+    expect(() => version(root)).toThrow("git fetch --tags");
+    run("tag", "v1.0.0");
+    expect(version(root)).toEqual({ release: "v1.0.0", hasChanged: false });
+    change("docs/host.md");
+    expect(version(root)).toEqual({ release: "v1.0.0", hasChanged: false });
+    change("web/src/App.tsx");
+    expect(version(root)).toEqual({ release: "v1.0.0", hasChanged: true });
+    run("tag", "v1.1.0");
+    expect(version(root)).toEqual({ release: "v1.1.0", hasChanged: false });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("F15-6: a document in one language names it, whatever language is around it", async ({ page }) => {
   for (const [address, language] of [["docs/requirements", "ja"], ["ja/docs/releases/v0.3.0", "en"], ["ja/web/", "en"]]) {
     await page.goto(address);
@@ -183,7 +229,10 @@ for (const [what, link, message] of [
       for (const file of FILES) fs.cpSync(path.join(ROOT, file), path.join(copy, file));
       fs.symlinkSync(path.join(ROOT, "site/node_modules"), path.join(copy, "site/node_modules"), "junction");
       fs.appendFileSync(path.join(copy, "docs/board.md"), `\n[broken](${link})\n`);
-      const build = spawn(process.execPath, ["node_modules/@docusaurus/core/bin/docusaurus.mjs", "build"], { cwd: path.join(copy, "site") });
+      const build = spawn(process.execPath, ["node_modules/@docusaurus/core/bin/docusaurus.mjs", "build"], {
+        cwd: path.join(copy, "site"),
+        env: { ...process.env, GIT_DIR: git("rev-parse", "--absolute-git-dir") }, // for the version
+      });
       let output = "";
       for (const stream of [build.stdout, build.stderr]) stream.on("data", (data) => (output += data));
       const code = await new Promise((resolve) => build.on("close", resolve));

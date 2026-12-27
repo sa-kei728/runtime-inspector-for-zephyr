@@ -82,6 +82,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: 文書のサイトのどのページにも、最新のリリースの版と、未公開の変更を含むかを表示するようにした(F15-7、[D-063](decisions.md)、[issue #77](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/77))。
 - 2026-12-27: 前の版のHostが保存した結果と履歴を、新しい版でも読むと決めた(REQ-056、REQ-057、[D-062](decisions.md)、[issue #51](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/51))。v0.1.0とv0.2.0が保存したファイルを、テストに加えた。
 - 2026-12-27: `zri serve`を別の版に入れ替えたとき、開いたままの画面が値を消して再読み込みを促すようにした(F09-9、[D-061](decisions.md)、[issue #50](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/50))。
 - 2026-12-27: 計測機能によるCPU使用率の差を、Zephyr標準の`CONFIG_CPU_LOAD`で測ると決め、手順をF06に書いた([D-060](decisions.md)、[issue #48](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/48))。「なし」のFWの指定に、スレッドの計測が残っていたのも直した。実機では未確認。
