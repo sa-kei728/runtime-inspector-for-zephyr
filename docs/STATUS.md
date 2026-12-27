@@ -91,6 +91,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 - 2026-12-28: `v0.7.0`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。
 - 2026-12-28: `v0.7.0`の[リリースノート](releases/v0.7.0.md)を書いた。`main`でE2Eテストの自動の11項目が通り、手動の4項目も確かめた。`v0.3.0`のタグからビルドしたFWとつながることも、QEMUで確かめた。
+- 2026-12-28: `agent:ready`の付いたissueをAgent Dispatcherに任せることを、[ルール](rules.md#agent-dispatcherのissue)に加えた([D-075](decisions.md))。
 - 2026-12-28: 利用者が不在の時間帯の進め方を、[ルール](rules.md#4-プルリクエストとmain)に加えた([D-074](decisions.md))。
 - 2026-12-28: Targetのテストのジョブの上限を、部品の配布元が遅くても打ち切られないように40分に延ばした([D-073](decisions.md)、[issue #108](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/108))。
 - 2026-12-28: `zri metrics`でも、端末の高さに収まらないときは、行の多い表から短くして書き換えるようにした([F07](features/F07-standard-metrics.md)のF07-10とF07-11、[D-072](decisions.md)、[issue #112](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/112))。
