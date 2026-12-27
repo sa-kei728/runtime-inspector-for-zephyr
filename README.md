@@ -17,7 +17,7 @@ See the demo in your browser, without any hardware. You need Ubuntu 24.04, Ubunt
 **Terminal 1: the board side.** Build the demo [`pipeline`](docs/demos.md#pipeline-a-load-that-comes-and-goes) with the agent in it, and run it in QEMU:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
+git clone --branch v0.6.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
 west build -p -S zri -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/samples/pipeline -- -DEXTRA_ZEPHYR_MODULES=$HOME/zri-quickstart/target
 west build -d ~/zri-qemu -t run
@@ -27,8 +27,8 @@ west build -d ~/zri-qemu -t run
 
 ```sh
 cd ~/zri-quickstart
-curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.5.0/zri_0.5.0_all.deb
-sudo apt install ./zri_0.5.0_all.deb
+curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.6.0/zri_0.6.0_all.deb
+sudo apt install ./zri_0.6.0_all.deb
 zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
