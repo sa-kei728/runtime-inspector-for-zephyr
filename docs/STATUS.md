@@ -33,7 +33,9 @@
 
 要求と仕様の見直しが終わった。矛盾の修正、要求への理由と非機能要求と対応環境の追加、足りない受け入れ条件とテストの追加、[F11](features/F11-target-choice.md)(接続先の選択と、取り違えの防止)、[F12](features/F12-large-firmware.md)(値の多いFWへの対応)まで済み、`v0.3.0`として公開した。
 
-ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。次は、[F16](features/F16-e2e.md)(リリース前のE2Eテスト)を作る。自動の10項目は、開発PCとGitHub Actionsで動く。残りは、次のリリースの下書きに結果が付くこと(F16-5、F16-6)の確認。
+ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。[F16](features/F16-e2e.md)(リリース前のE2Eテスト)も、自動の10項目が開発PCとGitHub Actionsで動く。
+
+次は、`v0.4.0`のタグを付け、できた下書きにE2Eテストの結果とzipが付くこと(F16-5、F16-6)を確かめて公開する。リリースノートは[書いてある](releases/v0.4.0.md)。公開したら、クイックスタートを`v0.4.0`と`pipeline`に書き換える。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -80,6 +82,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: `v0.4.0`のリリースノートを書いた。手動のE2E項目では、Windows 11からの接続、Perfettoでの記録の表示、写真と画面の一致を確かめた。v0.3.0で作ったFW(QEMU)にも、新しいHostからつながった。
 - 2026-12-27: 日本語の文書の2か所で、太字の記号`**`がそのまま表示されていたのを直した([issue #63](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/63))。サイトのテストで見つかるようにした。
 - 2026-12-27: 文書のサイトを英語と日本語に分け、どのページからも切り替えられるようにした([D-056](decisions.md)、[issue #57](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/57))。日本語のページのアドレスが変わった。
 - 2026-12-27: リリース前のE2Eテストを、1つのコマンドとGitHub Actionsで実行できるようにした([D-055](decisions.md))。最初の実行で、切断の直前のグラフが途切れる不具合が見つかり、直した([issue #58](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/58))。
