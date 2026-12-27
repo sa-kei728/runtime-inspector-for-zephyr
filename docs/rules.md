@@ -183,10 +183,10 @@
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。AIは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `ef43139ea9`
+取り込みが済んでいるテンプレートのコミット: `529f028d12`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/ef43139ea9...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/529f028d12...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの`main`にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。
