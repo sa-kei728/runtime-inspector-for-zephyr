@@ -10,7 +10,7 @@ Runtime Inspector for Zephyr measures boot time, compares firmware versions, and
 
 - Start: read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`. Look for an open issue `定期点検` (monthly inspection), and tell the user when there is one.
 - Start, and before each new task: look for new rules in the template, and take them in as `docs/rules.md` says under `テンプレートのルールを取り込む`. Tell the user what you took in and what you left out.
-- End: update `docs/STATUS.md` (current state, next step, work log) and run the checks below.
+- End: correct the current state and the next step in `docs/STATUS.md` when they changed, and run the checks below. Do not add a line to its work log for work that has an issue.
 
 ## Commands
 
@@ -32,7 +32,7 @@ Run them on Linux or WSL2.
 - Record each bug, feature, and piece of work that you leave for later as a GitHub issue with the type `Bug`, `Feature`, or `Task`, as `.claude/skills/track-work/SKILL.md` says.
 - Leave an issue with the label `agent:ready`, and the pull request from its branch `agent/issue-<number>`, to the Agent Dispatcher. It starts an agent of its own for them, so your work would be done twice. Look at the labels before you start on an issue. You may comment, review, and merge as the other rules say, but do not commit to that branch or open a second pull request. Take such an issue over only when the user asks for it, and remove the label first. This rule is not for the agent that the Dispatcher started for the issue.
 - Never reuse or renumber a `REQ-` ID.
-- Record a decision and its reason in `docs/decisions.md`. Do not delete old decisions.
+- Record a decision and its reason in a file of its own, `docs/decisions/D-<number>.md`, with the number of its issue and not the next free number. `docs/rules.md` says more under `変更の記録`. Do not add new decisions to `docs/decisions.md`, and do not delete old ones.
 - Never present timings from `native_sim` or QEMU as the performance of real hardware.
 - Run the relevant checks before reporting that work is done. If something was not checked, say so.
 - Before you recommend or list hardware, or write wiring steps, follow `.claude/skills/hardware-parts/SKILL.md`. Never call a parts list complete before every step there is done.
