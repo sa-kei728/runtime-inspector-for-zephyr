@@ -27,6 +27,7 @@ export default {
     "docs/requirements",
     "docs/architecture",
     folder("機能仕様", "docs/features"),
+    "docs/e2e",
     "docs/decisions",
     "docs/STATUS",
   ],
