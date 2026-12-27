@@ -8,16 +8,23 @@ inputs:
   token:
     description: Lets west ask GitHub for the SDK more often than without a login
     default: ${{ github.token }}
+  native_sim:
+    description: >-
+      Whether to build for native_sim. Only it needs gcc-multilib, which replaces every GCC of the runner: 177 MB, and
+      15 minutes when the server is slow
+    default: "true"
 
 runs:
   using: composite
   steps:
     - name: Install build tools
       shell: bash
+      env:
+        MULTILIB: ${{ inputs.native_sim == 'true' && 'gcc-multilib' || '' }}
       run: |
         sudo apt-get update
         sudo apt-get install --no-install-recommends -y \
-          device-tree-compiler gcc-multilib gperf ninja-build
+          device-tree-compiler gperf ninja-build $MULTILIB
 
     - name: Install Zephyr and its SDK
       shell: bash
