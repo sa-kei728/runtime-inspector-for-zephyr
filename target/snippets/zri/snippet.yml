@@ -1,0 +1,12 @@
+# west build -S zri ... -- -DEXTRA_ZEPHYR_MODULES=<this repository>/target
+name: zri
+append:
+  EXTRA_CONF_FILE: zri.conf
+boards:
+  # The network of the simulators. Other boards use the settings of the application.
+  /native_sim(/.*)?/:
+    append:
+      EXTRA_CONF_FILE: ../../app/boards/native_sim.conf
+  /qemu_x86(/.*)?/:
+    append:
+      EXTRA_CONF_FILE: qemu_x86.conf

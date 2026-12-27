@@ -74,10 +74,11 @@ def place_for_a_build(places=BUILDS_AT_A_TIME, folder=tempfile.gettempdir()):
         yield
 
 
-def build(board, app, directory, *options):
+def build(board, app, directory, *options, snippets=()):
     """Build an app and return the file to run."""
+    chosen = [argument for snippet in snippets for argument in ("-S", snippet)]
     with place_for_a_build():
-        west("build", "-b", board, "-d", directory, f"-o=-j{JOBS_OF_A_BUILD}", app, "--", *options)
+        west("build", *chosen, "-b", board, "-d", directory, f"-o=-j{JOBS_OF_A_BUILD}", app, "--", *options)
     return directory / "zephyr" / ("zephyr.exe" if board == "native_sim" else "zephyr.elf")
 
 

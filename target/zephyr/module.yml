@@ -2,3 +2,5 @@ name: zephyr-runtime-inspector
 build:
   cmake: .
   kconfig: Kconfig
+  settings:
+    snippet_root: .

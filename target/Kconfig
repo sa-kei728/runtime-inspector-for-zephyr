@@ -6,9 +6,9 @@ menuconfig ZRI_AGENT
 	  There is no authentication and no encryption: everybody who can
 	  reach the port can read the reports and start recordings. Enable
 	  this only in development builds, on a network that you trust.
-	  The application needs a VERSION file, which gives the firmware
-	  version. When disabled, nothing of the agent is compiled. The linker
-	  must know --build-id, as GNU ld and LLD do.
+	  The VERSION file of the application gives the firmware version. When
+	  disabled, nothing of the agent is compiled. The linker must know
+	  --build-id, as GNU ld and LLD do.
 
 if ZRI_AGENT
 
@@ -41,6 +41,29 @@ config ZRI_AGENT_PRIORITY
 	int "Priority of the agent thread"
 	depends on ZRI_AGENT_PRIORITY_OVERRIDE
 	default 0
+
+config ZRI_ALL
+	bool "Report everything that this board can"
+	imply ZRI_BOOT
+	imply ZRI_THREADS
+	imply ZRI_METRICS
+	imply SYS_HEAP_RUNTIME_STATS
+	imply OBJ_CORE
+	imply MEM_SLAB_TRACE_MAX_UTILIZATION
+	imply THREAD_RUNTIME_STATS
+	imply STATS
+	imply STATS_NAMES
+	imply NET_STATISTICS
+	imply NET_STATISTICS_USER_API
+	help
+	  Turn on every report except the trace, together with the options of
+	  Zephyr that they need. What the board cannot do stays off, and so
+	  does what the application turns off. ZRI_BOOT also needs TRACING with
+	  TRACING_CTF or TRACING_USER. The snippet "zri" sets those, and
+	  ZRI_TRACE.
+
+configdefault SYS_HEAP_ARRAY_SIZE
+	default 8 if ZRI_ALL
 
 endif # ZRI_AGENT
 
