@@ -87,6 +87,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: `main`の保護で、管理者だけを例外にした。`main`の削除は、管理者にも禁じたままにした。AIは、明示的に頼まれたときだけ例外を使う([D-071](decisions.md))。
 - 2026-12-27: テンプレートに加わったルールを、作業の前に確かめて取り込むようにした([D-070](decisions.md)、[issue #97](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/97))。了承されたプルリクエストをAIがマージするルールも取り込んだ。
 - 2026-12-27: ダッシュボードでも使用量の結果を比べられるようにし([D-069](decisions.md))、E2Eテストに項目E2E-20を加えた。[F18](features/F18-compare-usage.md)を完了にした。
 - 2026-12-27: `zri usage`を加え、`zri compare`で使用量の結果も比べられるようにした([F18](features/F18-compare-usage.md)のF18-1からF18-8)。デモの`leak`の間違いを、スタックとヒープの増加として見つけられる。
