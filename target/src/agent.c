@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <zephyr/app_version.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/printk.h>
@@ -17,6 +16,13 @@
 #include "transport.h"
 
 LOG_MODULE_REGISTER(zri_agent);
+
+/* Zephyr makes this file only for applications that have a VERSION file. */
+#if __has_include(<zephyr/app_version.h>)
+#include <zephyr/app_version.h>
+#else
+#define APP_VERSION_STRING "unversioned"
+#endif
 
 #ifdef CONFIG_ZRI_TRACE
 #define TRACE_BUFFER STRINGIFY(CONFIG_ZRI_TRACE_BUFFER_SIZE)

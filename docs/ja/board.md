@@ -37,17 +37,51 @@ west build -b native_sim -d ~/zri-demo <リポジトリ>/target/app
 
 ## 自分のアプリに加える
 
+Agentは、独立したアプリではありません。自分のアプリと一緒にビルドする部品で、FWの中で1つのスレッドとして動きます。そのため、FWのソースと、書き込み直しが必要です。ビルドし直せないFWが入ったボードは、調べられません。
+
+### アプリを変えずに試す
+
+いつものビルドコマンドに、2つの指定を加えます。
+
+```sh
+west build -S zri -b <ボード> <アプリ> -- -DEXTRA_ZEPHYR_MODULES=<リポジトリ>/target
+```
+
+そのボードで使える報告が、すべて有効になります。`-S zri`は[スニペット](https://docs.zephyrproject.org/4.5.0/build/snippets/index.html)の指定で、ビルドに設定を加えるZephyrの仕組みです。新しいフォルダーか`-p`で、2つの指定を付けずにビルドすれば、Agentは何も残りません。
+
+たとえば、Zephyr付属のサンプルをQEMUで調べるには、次のようにします。
+
+```sh
+west build -S zri -b qemu_x86 -d ~/zri-try zephyr/samples/philosophers -- -DEXTRA_ZEPHYR_MODULES=<リポジトリ>/target
+west build -d ~/zri-try -t run
+```
+
+- **ボードには、ネットワークとメモリが必要です。** `qemu_x86`と`native_sim`では、ネットワークの設定もスニペットが加えます。ほかのボードでは、アプリがIPv4で通信できるようになっているか、[ネットワークの設定](#ネットワークにつなぐ)を書いたファイルを`-DEXTRA_CONF_FILE=<ファイル>`で加える必要があります。Zephyrのネットワークには、乱数の供給元も要ります。メモリの量は[FWに加わる負荷](#fwに加わる負荷)を見てください。
+- **要らないものを外すには、** `prj.conf`で`CONFIG_ZRI_THREADS=n`のように`n`にします。トレースは、ビルドコマンドに`-DCONFIG_ZRI_TRACE=n`を加えて外します。
+- スニペットは、Zephyrのトレースの形式にCTFを選びます。アプリがSystemViewなどの別の形式を使っていると、このビルドではそちらが無効になります。
+
+### さらに詳しく知らせる
+
+どちらも必須ではなく、アプリの変更が必要です。
+
+- **版。** アプリに[`VERSION`ファイル](https://docs.zephyrproject.org/4.5.0/build/version/index.html)を置きます。[デモのもの](../../target/app/VERSION)が参考になります。ないと、FWは`unversioned`と表示され、比較や履歴で2つのビルドを見分けられません。
+- **アプリが利用可能になった時点。** その時点で、スレッドから次を呼びます。`CONFIG_ZRI_BOOT`が無効なら、何もしません。モジュールを加えないとファイルが見つからないので、いつもモジュールを加えてビルドするアプリでだけ呼んでください。
+
+  ```c
+  #include <zri/boot.h>
+
+  zri_app_ready();
+  ```
+
+### アプリに組み込んだままにする
+
 1. アプリの`CMakeLists.txt`で、`find_package(Zephyr)`より前にモジュールを指定します。
 
    ```cmake
    list(APPEND EXTRA_ZEPHYR_MODULES <リポジトリ>/target)
    ```
 
-   ファイルを変えずに、`west build`に`-- -DEXTRA_ZEPHYR_MODULES=<リポジトリ>/target`を付けてもかまいません。
-
-2. アプリに[`VERSION`ファイル](https://docs.zephyrproject.org/4.5.0/build/version/index.html)を置きます。[デモのもの](../../target/app/VERSION)が参考になります。Agentは、この版を報告します。ファイルがないと、`zephyr/app_version.h`が見つからずにビルドが止まります。
-
-3. `prj.conf`で、ネットワークとAgentを有効にします。
+2. `prj.conf`で、ネットワークとAgentを有効にします。
 
    ```
    CONFIG_NETWORKING=y
@@ -57,19 +91,11 @@ west build -b native_sim -d ~/zri-demo <リポジトリ>/target/app
    CONFIG_ZRI_AGENT=y
    ```
 
-4. [見たいもの](#報告する内容を選ぶ)と、ボードの[ネットワークの設定](#ネットワークにつなぐ)を加えます。
-
-5. アプリが利用可能になった時点を知りたい場合は、その時点でスレッドから次を呼びます。`CONFIG_ZRI_BOOT`が無効なら、何もしません。
-
-   ```c
-   #include <zri/boot.h>
-
-   zri_app_ready();
-   ```
+3. [見たいもの](#報告する内容を選ぶ)と、ボードの[ネットワークの設定](#ネットワークにつなぐ)を加えます。
 
 ## 報告する内容を選ぶ
 
-どれも単独で使えます。選ばなかったものは、コンパイルされません。
+スニペットには、これがすべて入っています。一部だけを使うときに、自分で設定してください。どれも単独で使えます。選ばなかったものは、コンパイルされません。
 
 | 内容 | 設定 |
 |---|---|

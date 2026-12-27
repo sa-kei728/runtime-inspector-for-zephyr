@@ -170,7 +170,7 @@ flowchart TB
 
 ## 設計の方針
 
-- **Zephyr本体は変更しない。** Zephyrモジュールとして組み込み、できるだけ公開されたフックとAPIを使います。公開されたものだけでは足りない次のところは、Zephyrの内部に頼っています。対象のZephyrの版を上げるときは、動作を確かめ直します。
+- **Zephyr本体は変更しない。** Zephyrモジュールとして組み込み([F13](features/F13-easy-setup.md))、できるだけ公開されたフックとAPIを使います。公開されたものだけでは足りない次のところは、Zephyrの内部に頼っています。対象のZephyrの版を上げるときは、動作を確かめ直します。
   - 起動の記録は、リンカーの`--wrap`で`main()`と初期化処理のフックを捉える([D-010](decisions.md))
   - ビルドIDは、Zephyrがリンカーに渡す`--build-id=none`を、後から指定し直して付ける([D-043](decisions.md))
   - トレースの記録は、Zephyrの内部のヘッダー(`ctf_top.h`、`tracing_backend.h`、`tracing_core.h`)を使う([F05](features/F05-scheduling.md))
@@ -201,8 +201,8 @@ flowchart TB
 
 | 環境 | 用途 | 使えないもの |
 |---|---|---|
-| native_sim | F01、F02、F03、F05、F07、F08、F10、F11と、F06の起動の信号の自動テスト | スレッドの状態(`depends on !ARCH_POSIX`のため)、CPUの負荷(時間が進まないため) |
-| QEMU(`qemu_x86`) | F02、F04、F05、F07、F08と、F06のIPアドレスの自動テスト。F09とF10の画面の目での確認 | なし |
+| native_sim | F01、F02、F03、F05、F07、F08、F10、F11、F13と、F06の起動の信号の自動テスト | スレッドの状態(`depends on !ARCH_POSIX`のため)、CPUの負荷(時間が進まないため) |
+| QEMU(`qemu_x86`) | F02、F04、F05、F07、F08、F13と、F06のIPアドレスの自動テスト。F09とF10の画面の目での確認 | なし |
 | QEMU(`qemu_cortex_m3`) | F02とF04の自動テスト | メトリクスとトレースは未確認 |
 | 実機(FRDM-MCXN947) | F06。性能の計測と、各機能の確認 | `POST_KERNEL`より前の処理の時間は計測不可。ソースから読み取ったもので、実機では未確認 |
 
@@ -213,7 +213,7 @@ flowchart TB
 ## フォルダー構成
 
 ```text
-target/    ZephyrモジュールとAgent(C)
+target/    ZephyrモジュールとAgent(C)。snippets/は組み込み用の設定、app/はデモ
 host/      CLI、分析、バックエンド(Python)
 web/       ダッシュボードの画面(TypeScript)。ビルドするとhost/zri/web/にできる
 tests/     自動テスト

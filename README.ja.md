@@ -74,7 +74,7 @@ flowchart TB
 |---|---|---|
 | 何のことか | ボードやシミュレーターで動くFW | FWの様子を見るPC |
 | 必要なもの | LinuxまたはWSL2、Zephyr v4.5.1とSDK | Python 3.12以降、ブラウザー |
-| やること | 1. アプリにモジュールを加える<br>2. 報告する内容を有効にする<br>3. FWにIPアドレスを設定する<br>4. ビルドして動かす | 1. [リリース](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)を展開する<br>2. `python3 -m zri serve アドレス`を実行する<br>3. 画面を開く |
+| やること | 1. Agentを加えて、自分のアプリをビルドする(`west build`に指定を2つ足す)<br>2. FWにIPアドレスを設定する<br>3. 動かす | 1. [リリース](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)を展開する<br>2. `python3 -m zri serve アドレス`を実行する<br>3. 画面を開く |
 | 詳しい手順 | **[Board側](docs/ja/board.md)** | **[Host側](docs/ja/host.md)** |
 
 接続に認証と暗号化はありません。Agentは、開発用のビルドでだけ有効にし、信頼できるネットワークで使ってください。

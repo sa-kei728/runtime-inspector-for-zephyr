@@ -35,19 +35,53 @@ west build -b native_sim -d ~/zri-demo <repository>/target/app
 - Its network counters stay at 0, because it uses the sockets of Linux.
 - Despite its name, `zephyr.exe` is a Linux executable (ELF). The `zephyr.elf` next to it is an intermediate file and cannot be run.
 
-## Add the module to your application
+## Add it to your application
 
-1. Name the module in the `CMakeLists.txt` of your application, before `find_package(Zephyr)`:
+The agent is not an application of its own. It is a part that you build into yours, where it runs as one more thread. So you need the source of your firmware, and you flash it again. A board whose firmware you cannot build again cannot be looked at.
+
+### Try it, without changing your application
+
+Add two options to the build command that you use already:
+
+```sh
+west build -S zri -b <board> <application> -- -DEXTRA_ZEPHYR_MODULES=<repository>/target
+```
+
+This turns on every report that the board can give. `-S zri` names a [snippet](https://docs.zephyrproject.org/4.5.0/build/snippets/index.html), which is Zephyr's way to add settings to a build. Build without the two options, in a new folder or with `-p`, and nothing of the agent is left.
+
+For example, this looks at a sample of Zephyr, in QEMU:
+
+```sh
+west build -S zri -b qemu_x86 -d ~/zri-try zephyr/samples/philosophers -- -DEXTRA_ZEPHYR_MODULES=<repository>/target
+west build -d ~/zri-try -t run
+```
+
+- **The board needs a network and memory.** On `qemu_x86` and `native_sim`, the snippet sets up the network. On another board, your application must have a working IPv4 connection, or you add [its settings](#connect-it-to-the-network), in a file that you name with `-DEXTRA_CONF_FILE=<file>`. The network of Zephyr also needs a source of random numbers. See [what it costs](#what-it-costs) for the memory.
+- **To leave something out,** set it to `n` in your `prj.conf`, such as `CONFIG_ZRI_THREADS=n`. For the trace, add `-DCONFIG_ZRI_TRACE=n` to the build command.
+- The snippet chooses the CTF format for Zephyr's tracing. If your application uses another one, such as SystemView, that one is off in this build.
+
+### Tell it more
+
+Both are optional, and both change your application:
+
+- **A version.** Give your application a [`VERSION` file](https://docs.zephyrproject.org/4.5.0/build/version/index.html), such as [that of the demo](../target/app/VERSION). Without it, the firmware is shown as `unversioned`, and you cannot tell two builds apart in a comparison or in the history.
+- **When your application can be used.** Call this from a thread at that moment. Without `CONFIG_ZRI_BOOT`, it does nothing. Without the module, the file does not exist, so call it only in builds that always have the module:
+
+  ```c
+  #include <zri/boot.h>
+
+  zri_app_ready();
+  ```
+
+### Keep it in your application
+
+1. Name the module in your `CMakeLists.txt`, before `find_package(Zephyr)`:
 
    ```cmake
    list(APPEND EXTRA_ZEPHYR_MODULES <repository>/target)
    ```
 
-   Or leave the file as it is, and add `-- -DEXTRA_ZEPHYR_MODULES=<repository>/target` to `west build`.
-
-2. Give your application a [`VERSION` file](https://docs.zephyrproject.org/4.5.0/build/version/index.html), such as [that of the demo](../target/app/VERSION). The agent reports this version. Without the file, the build stops because `zephyr/app_version.h` is missing.
-
-3. Turn on the network and the agent in `prj.conf`:
+2. Turn on the network and the agent in `prj.conf`:
 
    ```
    CONFIG_NETWORKING=y
@@ -57,19 +91,11 @@ west build -b native_sim -d ~/zri-demo <repository>/target/app
    CONFIG_ZRI_AGENT=y
    ```
 
-4. Add [what you want to see](#choose-what-to-report), and [the network settings](#connect-it-to-the-network) of your board.
-
-5. To see when your application can be used, call this from a thread at that moment. Without `CONFIG_ZRI_BOOT`, it does nothing:
-
-   ```c
-   #include <zri/boot.h>
-
-   zri_app_ready();
-   ```
+3. Add [what you want to see](#choose-what-to-report), and [the network settings](#connect-it-to-the-network) of your board.
 
 ## Choose what to report
 
-Each part works without the others. What you leave out is not compiled.
+The snippet has all of this. Set it yourself when you want only a part. Each part works without the others. What you leave out is not compiled.
 
 | What | Settings |
 |---|---|

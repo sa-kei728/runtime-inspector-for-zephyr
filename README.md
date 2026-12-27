@@ -74,7 +74,7 @@ flowchart TB
 |---|---|---|
 | What it is | The firmware, on a board or in a simulator | The computer that you look at it with |
 | What you need | Linux or WSL2, Zephyr v4.5.1 and its SDK | Python 3.12 or later, and a browser |
-| What you do | 1. Add the module to your application<br>2. Turn on what to report<br>3. Give the firmware an IP address<br>4. Build it, and run it | 1. Unpack a [release](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)<br>2. Run `python3 -m zri serve ADDRESS`<br>3. Open the page |
+| What you do | 1. Build your application with the agent in it: two more options of `west build`<br>2. Give the firmware an IP address<br>3. Run it | 1. Unpack a [release](https://github.com/sa-kei728/zephyr-runtime-inspector/releases)<br>2. Run `python3 -m zri serve ADDRESS`<br>3. Open the page |
 | Details | **[Board side](docs/board.md)** | **[Host side](docs/host.md)** |
 
 The connection has no authentication and no encryption. Enable the agent only in development builds, on a network you trust.

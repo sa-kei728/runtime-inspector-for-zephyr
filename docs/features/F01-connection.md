@@ -26,7 +26,7 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
   {"type": "beat", "seq": 1, "uptime_ms": 1000}
   ```
 
-- `fw`には、アプリの`VERSION`ファイルの値を使う。`zephyr`は、ビルドに使ったZephyrの版(F03で追加し、`proto`を3に上げた)。`trace_buffer`は[F05](F05-scheduling.md)で加えた。`build`は、リンカーが付けるビルドID(20バイトを16進数にしたもの)で、[F11](F11-target-choice.md)で加えた。`proto`の現在の値は7で、同じくF11で決めた。
+- `fw`には、アプリの`VERSION`ファイルの値を使う。ファイルがなければ`unversioned`とする([F13](F13-easy-setup.md))。`zephyr`は、ビルドに使ったZephyrの版(F03で追加し、`proto`を3に上げた)。`trace_buffer`は[F05](F05-scheduling.md)で加えた。`build`は、リンカーが付けるビルドID(20バイトを16進数にしたもの)で、[F11](F11-target-choice.md)で加えた。`proto`の現在の値は7で、同じくF11で決めた。
 - Hostは`python3 -m zri watch アドレス`で起動する(F02でコマンドを分け、`proto`を2に上げた)。`proto`が未対応の値なら、その旨を表示して終了する。形式の正しくないメッセージもエラーにする。
 - Hostは、10秒たっても接続できないとき、または接続した後に10秒間何も届かないとき、理由と、次に確かめること([F11](F11-target-choice.md#接続できない理由の案内))を表示して1で終了する。長さは`--timeout`で変えられる([D-022](../decisions.md))。`beat`の間隔が10秒以上のFWでは、間隔より長くする必要がある。
 - Targetがほかの接続を処理している間、待たされているHostには何も届かない。そのため、このHostも同じ時間で終了する。
