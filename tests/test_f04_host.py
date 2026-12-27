@@ -1,12 +1,11 @@
 """F04 on the Host side, without Zephyr: the threads command, message parsing, and the other commands."""
 
 import os
-import re
 import sys
 import unittest
 from unittest import mock
 
-from host_cli import HOST_DIR, FakeTargetTest, ThreadRow, finish, shown_threads, start_zri
+from host_cli import HOST_DIR, FakeTargetTest, ThreadRow, finish, last_screen, shown_threads, start_zri
 from test_f02_host import BEAT, HELLO, boot_messages, line
 
 sys.path.insert(0, str(HOST_DIR))
@@ -25,29 +24,6 @@ def sample(cycles, *threads, lost=0):
 
 def thread(name, cycles, **changes):
     return {**THREAD, "id": 0x20000430, "name": name, "cycles": cycles, "stack": 1000, "used": 250, **changes}
-
-
-def last_screen(output, columns, height=None):
-    """Return the lines that a terminal shows after the output.
-
-    With a height, include the lines that have scrolled away. The cursor cannot go back to those.
-    """
-    lines, row, top = [], 0, 0
-    for part in re.split(r"(\x1b\[\d+F|\x1b\[J|\r\n)", output):
-        if part == "\r\n":
-            lines += [""] * (row + 1 - len(lines))
-            row += 1
-        elif part == "\x1b[J":
-            del lines[row:]
-        elif part.startswith("\x1b["):
-            row = max(top, row - int(part[2:-1]))
-        elif part:
-            wrapped = [part[i : i + columns] for i in range(0, len(part), columns)]
-            lines[row : row + len(wrapped)] = wrapped
-            row += len(wrapped) - 1
-        if height:
-            top = max(top, row - height + 1)
-    return lines
 
 
 class ThreadsCommandTest(FakeTargetTest):
@@ -197,34 +173,6 @@ Not recorded: 3 more. Raise CONFIG_ZRI_THREADS_MAX to record them.
         self.assertEqual((code, err), (0, ""))
         self.assertIn(r"caf\xe9", out)
 
-    def on_terminal(self, size, count, *samples):
-        """Run the threads command on a terminal of this many lines and columns, and return what it wrote."""
-        import pty
-        import termios
-
-        terminal, stdout = pty.openpty()
-        self.addCleanup(os.close, terminal)
-        termios.tcsetwinsize(stdout, size)
-        with mock.patch.dict(os.environ):
-            for name in ("LINES", "COLUMNS"):  # they would hide the size of the terminal
-                os.environ.pop(name, None)
-            host = start_zri(
-                "threads", "127.0.0.1", "--port", str(self.port), "--count", str(count), stdout=stdout
-            )
-        os.close(stdout)
-        self.addCleanup(host.kill)
-        client, _ = self.server.accept()
-        self.addCleanup(client.close)
-        client.sendall(HELLO + BEAT.join(samples))
-        output = b""
-        while True:
-            try:
-                output += os.read(terminal, 4096)
-            except OSError:  # the Host has closed its end
-                break
-        self.assertEqual(finish(host), (0, None, ""))
-        return output.decode()
-
     @unittest.skipIf(sys.platform == "win32", "Windows has no pseudoterminals like this")
     def test_terminal_shows_only_the_last_table(self):
         columns = 60  # the lines that name threads are longer
@@ -232,7 +180,7 @@ Not recorded: 3 more. Raise CONFIG_ZRI_THREADS_MAX to record them.
         full = [thread(long_name, 0, used=1000), thread("other", 0, id=1), thread("third", 0, id=2)]
         samples = [sample(1, *full), sample(2, *full, lost=1), sample(3, thread("last", 1))]
 
-        output = self.on_terminal((24, columns), 2, *samples)
+        output = self.on_terminal((24, columns), HELLO + BEAT.join(samples), "threads", "--count", "2")
         self.assertIn(long_name, output)
         self.assertEqual(
             last_screen(output, columns),
@@ -262,11 +210,9 @@ def names(output):
 
 @unittest.skipIf(sys.platform == "win32", "Windows has no pseudoterminals like this")
 class LowTerminalTest(FakeTargetTest):
-    on_terminal = ThreadsCommandTest.on_terminal
-
     def history(self, size, count, *samples):
         """Return all lines that the terminal has shown and not replaced, and the output."""
-        output = self.on_terminal(size, count, *samples)
+        output = self.on_terminal(size, HELLO + BEAT.join(samples), "threads", "--count", str(count))
         return last_screen(output, size[1], size[0]), output.replace("\r\n", "\n")
 
     def test_f04_8_busiest_threads_and_number_of_those_left_out(self):

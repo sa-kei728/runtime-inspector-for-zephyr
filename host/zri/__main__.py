@@ -142,14 +142,9 @@ def show_looks(args, kind, error, table_for):
 
 
 def threads(args):
-    replaces = understands_escapes(sys.stdout)
+    fits = fits_on_terminal()
 
     def table(before, after):
-        fits = None
-        if replaces:  # a table that scrolls cannot be replaced, and its top is what matters most
-            columns, lines = shutil.get_terminal_size()
-            # One line stays free for the cursor, which is below the table.
-            fits = lambda text: screen_height(text, columns) < lines
         return thread_table(compare_samples(before, after), after[0].lost, args.stack_limit, fits)
 
     error = "the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y."
@@ -158,10 +153,11 @@ def threads(args):
 
 def metrics(args):
     elf = NamesFrom(args.elf, variable_names)
+    fits = fits_on_terminal()
 
     def table_for(hello):
         names = elf.of(hello)
-        return lambda before, after: render_metrics(compare_looks(before, after, names))
+        return lambda before, after: render_metrics(compare_looks(before, after, names), fits)
 
     error = "the firmware does not report metrics. Build it with CONFIG_ZRI_METRICS=y."
     show_looks(args, Metrics, error, table_for)
@@ -178,6 +174,18 @@ def understands_escapes(output):
     ctypes.windll.kernel32.GetConsoleMode(console, ctypes.byref(mode))
     enable_virtual_terminal_processing = 4
     return bool(ctypes.windll.kernel32.SetConsoleMode(console, mode.value | enable_virtual_terminal_processing))
+
+
+def fits_on_terminal():
+    """Return a function that tells whether a text can be replaced once it is shown. None: nothing is replaced."""
+    if not understands_escapes(sys.stdout):
+        return None
+
+    def fits(text):
+        columns, lines = shutil.get_terminal_size()
+        return screen_height(text, columns) < lines  # the cursor is on the line below the text
+
+    return fits
 
 
 def screen_height(text, columns):

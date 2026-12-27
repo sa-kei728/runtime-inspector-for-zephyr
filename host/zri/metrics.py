@@ -1,7 +1,8 @@
 """Compares two looks at the metrics that Zephyr itself collects, and shows them to the user."""
 
 import collections
-from collections.abc import Mapping
+from bisect import bisect_left
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 from itertools import count
@@ -118,21 +119,39 @@ def _change(old, new):
     return None if old is None or new is None else new - old
 
 
-def render(report: Report) -> str:
-    tables = {
+def render(report: Report, fits: Callable[[str], bool] | None = None) -> str:
+    """Return a table for each source, and the notes.
+
+    With fits, cut the longest tables to the same number of rows, the highest that it accepts. One row always stays.
+    """
+    makers = {
         "cpu": _cpu_table,
         "heap": lambda items: _memory_table("HEAP BYTES USED", items),
         "slab": lambda items: _memory_table("SLAB BYTES USED", items),
         "stats": lambda items: _counter_table("STATS", items, hides_zero=False),
         "net": lambda items: _counter_table("NETWORK", items, hides_zero=True),
     }
-    parts = [tables[source](items) for source, items in report.items.items()]
+    tables = {source: makers[source](items) for source, items in report.items.items()}
     notes = [f"Not collected: {source}. It needs {need}." for source, need in NEEDS.items()
              if source not in report.items]  # fmt: skip
     if report.lost_slabs:
         notes.append(f"Not recorded: {report.lost_slabs} more slabs. Raise CONFIG_ZRI_METRICS_SLABS_MAX to record them.")
     if report.heaps_full:
         notes.append("There may be more heaps. Raise CONFIG_SYS_HEAP_ARRAY_SIZE until this note is gone.")
+
+    longest = max((len(rows) for _, rows in tables.values()), default=0)
+    text = _text(tables, notes, longest)
+    if fits is None or longest <= 1 or fits(text):
+        return text
+    limit = bisect_left(range(1, longest), True, key=lambda limit: not fits(_text(tables, notes, limit)))
+    return _text(tables, notes, max(limit, 1))
+
+
+def _text(tables, notes, limit):
+    parts = ["\n".join([header, *rows[:limit]]) for header, rows in tables.values()]
+    cut = [f"{len(rows) - limit} more of {source}" for source, (_, rows) in tables.items() if len(rows) > limit]
+    if cut:
+        notes = [f"Not shown: {', '.join(cut)}. Make the terminal taller to see them.", *notes]
     if notes:
         parts.append("\n".join(notes))
     return "\n\n".join(parts)
@@ -165,7 +184,7 @@ def _counter_table(title, groups, hides_zero):
 
 
 def _table(header, rows):
-    return "\n".join([header, *(rows or [f"{'none':>20}"])])
+    return header, rows or [f"{'none':>20}"]
 
 
 def _show(value):
