@@ -308,7 +308,7 @@ def serve(args):
     history = None if args.no_history else History(args.history, args.history_limit * 10**6)
     # Without the data of the Target after a bug, do not go on with what gets old.
     backend = Backend(Settings(args.timeout, args.elf, zephyr, history), lambda: server.shutdown())
-    with Server(args.http_port, backend, read_pages(PAGES)) as server:
+    with contextlib.closing(backend), Server(args.http_port, backend, read_pages(PAGES)) as server:
         print(f"serving http://{server.server_name}:{server.server_port}/ until Ctrl+C", flush=True)
         if history:
             print(f"keeping the history in {history.file}, up to {args.history_limit} MB", flush=True)

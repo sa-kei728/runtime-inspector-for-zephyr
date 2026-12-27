@@ -93,6 +93,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-28: `zri serve`をCtrl+Cで終えるとき、切断の表示と重なるとPythonの致命的なエラーで終わることがある不具合を直した([issue #121](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/121))。
 - 2026-12-28: 履歴の画面でも、減り続けたメモリと、減り始めた時刻が分かるようにした([F19](features/F19-memory-warning.md)のF19-8、[D-078](decisions.md))。保存済みの値から判定するので、前の版の記録でも分かる。
 - 2026-12-28: 空きが減り続けるヒープとメモリスラブを、ダッシュボードで警告するようにした([F19](features/F19-memory-warning.md)のF19-1からF19-7、[D-077](decisions.md)、[issue #125](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/125))。QEMUのデモ`leak`で、使い切る約80秒前に警告が出る。実機では未確認。
 - 2026-12-28: `scripts/check_docs.py`で、壊れた表も見つけるようにした([D-076](decisions.md)、[issue #124](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/124))。テンプレートの新しいルールは、外部に接続できず確かめていない。
