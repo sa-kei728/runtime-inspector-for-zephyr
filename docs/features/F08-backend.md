@@ -41,7 +41,7 @@
 
 接続先を変えると、どの状態からも、新しい接続先の`disconnected`になり、すぐにつなぎ始める。`no_target`に戻ることはない。
 
-- 切れている間も、最後に受け取ったデータを、それを受け取った時刻(`updated`)と一緒に返す。`/api/target`の`updated`は、何かを最後に受け取った時刻。つなぎ直すと、前の接続のデータはすべて捨てる。差やCPU使用率を、2つの接続にまたがって計算しない。
+- 切れている間も、最後に受け取ったデータを、それを受け取った時刻(`updated`)と一緒に返す。`/api/target`の`updated`は、何かを最後に受け取った時刻。つなぎ直すと、前の接続のデータはすべて捨てる。差やCPU使用率を、2つの接続にまたがって計算しない。メモリが減り続けているかの判定([F19](F19-memory-warning.md))だけは、Targetが再起動していなければ続ける。
 - 途切れた期間(`gaps`)は、最後にデータを受け取った時刻から、つなぎ直した時刻まで。新しいものから100件を残す。
 - つなぎ直した後の最初の`beat`で、Targetが再起動したかを判断する。動き続けていれば、`uptime_ms`は途切れる前の値に経過時間を足した値に近い。再起動していれば、経過時間を超えない。その中間を境にする。判断できるまでは`null`にする。
 - `--elf`のファイルは、つなぎ直すたびに読み直す。FWを書き換えた後も、名前が合うようにするため。読めないとき、または動作中のFWと別のビルドのとき([F11](F11-target-choice.md))は、名前の代わりにアドレスを返し、理由を`elf_error`で返す。
@@ -54,7 +54,7 @@
 | `POST /api/target` | 接続先を`host`と`port`に変え、`GET /api/target`と同じ内容を返す([F11](F11-target-choice.md#接続先の選択)) |
 | `GET /api/boot` | 起動時間の内訳。`--elf`のファイルから名前を求められれば、`boot --save`と同じ内容を`result`に入れる |
 | `GET /api/threads` | スレッドの状態 |
-| `GET /api/metrics` | 標準のメトリクス。集めていない種類は`collected`が`false`で、必要な設定名を`needs`に入れる |
+| `GET /api/metrics` | 標準のメトリクス。集めていない種類は`collected`が`false`で、必要な設定名を`needs`に入れる。減り続けているヒープとメモリスラブは`falling`で分かる([F19](F19-memory-warning.md#api)) |
 | `POST /api/compare` | 起動時間の2つの保存結果(`old`、`new`)の比較。許容範囲は`limit_percent`と`limit_ms`で変えられる |
 | `POST /api/compare-usage` | 使用量の2つの保存結果の比較([F18](F18-compare-usage.md)、[D-069](../decisions.md))。許容範囲は`limit_percent`、`limit_bytes`、`limit_cpu`で変えられる |
 | `POST /api/trace` | `ms`の長さの記録を依頼し、その状態を返す |

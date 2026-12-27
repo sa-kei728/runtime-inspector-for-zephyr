@@ -28,6 +28,7 @@
 | [F16](features/F16-e2e.md) | リリース前のE2Eテスト | 完了 |
 | [F17](features/F17-package.md) | `zri`コマンドとパッケージ | 完了 |
 | [F18](features/F18-compare-usage.md) | 使用量の比較 | 完了 |
+| [F19](features/F19-memory-warning.md) | 減り続けるメモリの警告 | 作業中 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -43,10 +44,13 @@
 
 ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)まで済み、`v0.6.0`で公開した。許容値の既定は仮の値で、F06で実機の揺れを測って決め直す。
 
+続けて、[F19](features/F19-memory-warning.md)(減り続けるメモリの警告、[issue #125](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/125))を進めている。判定、API、画面の警告までできた。
+
 残りは、次のとおり。
 
-1. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。動いたら、実機の写真をREADMEに加え、対応環境の表を直す。
-2. 起動時間の一覧を取得できたら、Raspberry Pi Pico Hを使って、F06の「時間を比べる手順」を進める。
+1. F19の履歴(REQ-067、F19-8)を作る。過去の記録で、減り続けたメモリと、減り始めた時刻を表示する。
+2. ボードが届いたら、F06の「ボードが届いたときの手順」を進める。動いたら、実機の写真をREADMEに加え、対応環境の表を直す。
+3. 起動時間の一覧を取得できたら、Raspberry Pi Pico Hを使って、F06の「時間を比べる手順」を進める。
 
 別のPCで再開するときは、先にF01の手順1と2で環境を作る。
 
@@ -89,6 +93,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-28: 空きが減り続けるヒープとメモリスラブを、ダッシュボードで警告するようにした([F19](features/F19-memory-warning.md)のF19-1からF19-7、[D-076](decisions.md)、[issue #125](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/125))。QEMUのデモ`leak`で、使い切る約80秒前に警告が出る。実機では未確認。
 - 2026-12-28: `v0.7.0`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。
 - 2026-12-28: `v0.7.0`の[リリースノート](releases/v0.7.0.md)を書いた。`main`でE2Eテストの自動の11項目が通り、手動の4項目も確かめた。`v0.3.0`のタグからビルドしたFWとつながることも、QEMUで確かめた。
 - 2026-12-28: `agent:ready`の付いたissueをAgent Dispatcherに任せることを、[ルール](rules.md#agent-dispatcherのissue)に加えた([D-075](decisions.md))。

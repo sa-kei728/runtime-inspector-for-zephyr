@@ -44,6 +44,7 @@ To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1. To rem
 | Firmware comparison | What got slower, or uses more CPU or memory, after this update? | Boot | `compare`, `usage` |
 | Thread monitoring | How much CPU and stack does each thread use, on a device without a debug probe? | Threads | `threads` |
 | Zephyr's own metrics | How do memory, CPU load, network statistics, and my own counters change? | Metrics | `metrics` |
+| Memory warning | Is a heap running out, because something does not give memory back? | Overview, Metrics | `serve` |
 | Scheduling analysis | Why does my periodic thread run late? | Trace | `trace`, `intervals` |
 | History | How did the metrics change before I looked? | History | `serve` |
 

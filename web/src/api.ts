@@ -52,6 +52,13 @@ export interface Memory {
   used: number | null;
   free: number | null;
   most_used: number | null;
+  falling: Falling | null;
+}
+
+/** The free memory keeps falling. */
+export interface Falling {
+  since: string;
+  left_ms: number | null; // null: it has stopped, but the memory is nearly used up and has not come back
 }
 
 export interface Counter {

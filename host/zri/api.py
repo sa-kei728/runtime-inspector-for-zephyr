@@ -110,7 +110,7 @@ def metrics(backend: Backend) -> dict:
             source: {
                 "collected": source in report.items,
                 "needs": None if source in report.items else need,
-                "items": [_metric(item) for item in report.items.get(source, [])],
+                "items": [_metric(source, item, reports.falls) for item in report.items.get(source, [])],
             }
             for source, need in NEEDS.items()
         },
@@ -381,18 +381,28 @@ def _step(measurement, step):
     }
 
 
-def _metric(item):
+def _metric(source, item, falls):
     if isinstance(item, Load):
         return {"cpu": item.cpu, "percent": _number(item.percent)}
     if isinstance(item, Group):
         counters = [{"name": c.name, "value": c.value, "change": c.change} for c in item.counters]
         return {"id": hex(item.id), "name": item.name, "values": counters}
+    fall = falls.get((source, item.id))
     return {
         "id": hex(item.id),
         "name": item.name,
         "used": item.used,
         "free": item.free,
         "most_used": item.most_used,
+        "falling": fall and _fall(fall, item.free),
+    }
+
+
+def _fall(fall, free):
+    left = fall.seconds_left(free)
+    return {
+        "since": datetime.fromtimestamp(fall.since, timezone.utc).isoformat(),
+        "left_ms": None if left is None else left * 1000,
     }
 
 
