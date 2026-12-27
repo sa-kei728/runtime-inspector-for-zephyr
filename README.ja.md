@@ -126,8 +126,9 @@ python3 -m unittest discover tests     # テスト
 - [開発ツール](docs/ja/tools.md)
 - [エージェントハーネス](docs/ja/harness.md)
 - [AGENTS.md](AGENTS.md): コーディングエージェントへの指示(英語)
+- [SECURITY.md](SECURITY.md): 脆弱性の報告方法
 
-開発の文書は、[現在の状況と次の作業](docs/STATUS.md)、[要求仕様](docs/requirements.md)、[全体仕様](docs/architecture.md)、[機能仕様](docs/features/)、[決定記録](docs/decisions.md)です。
+開発の文書は、[現在の状況と次の作業](docs/STATUS.md)、[要求仕様](docs/requirements.md)、[全体仕様](docs/architecture.md)、[機能仕様](docs/features/)、[決定記録](docs/decisions.md)、[開発と運用のルール](docs/rules.md)です。
 
 ## ライセンス
 
