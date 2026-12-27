@@ -217,12 +217,17 @@ class ParseTest(unittest.TestCase):
                 Init(level="SMP", fn=2**64 - 1, dev=None, span=Span(0, top), result=result),
             )
 
+    def test_f02_9_cycles_beyond_32_bits(self):
+        top = 2**64 - 1
+        self.assertEqual(parse(line(BOOT, main=2**32, ready=top), "boot"), Boot(12000000, 5, 0, 2**32, top))
+        self.assertEqual(parse(line(INITS[4], start=2**32, end=top), "init").span, Span(2**32, top))
+
     def test_malformed_boot(self):
         for changes in (
             {"type": "init"}, {"hz": 0}, {"hz": None}, {"hz": 2**32}, {"hz": 1.5},
             {"records": -1}, {"records": None}, {"records": True}, {"records": 2**32},
             {"lost": -1}, {"lost": "0"}, {"lost": 2**32},
-            {"main": -1}, {"main": 2**32}, {"main": "1"}, {"ready": -1}, {"ready": False},
+            {"main": -1}, {"main": 2**64}, {"main": "1"}, {"ready": -1}, {"ready": False},
         ):  # fmt: skip
             with self.subTest(changes), self.assertRaises(ProtocolError):
                 parse(line(BOOT, **changes), "boot")
@@ -231,7 +236,7 @@ class ParseTest(unittest.TestCase):
         for changes in (
             {"type": "boot"}, {"level": "LATE"}, {"level": None}, {"level": 1},
             {"fn": -1}, {"fn": 2**64}, {"fn": None}, {"dev": 1}, {"dev": "\u001b[2J"},
-            {"start": None}, {"end": None}, {"start": -1}, {"end": 2**32}, {"end": 1.0},
+            {"start": None}, {"end": None}, {"start": -1}, {"end": 2**64}, {"end": 1.0},
             {"result": None}, {"result": 2**31}, {"result": -(2**31) - 1},
         ):  # fmt: skip
             with self.subTest(changes), self.assertRaises(ProtocolError):

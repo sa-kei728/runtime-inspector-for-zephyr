@@ -48,8 +48,10 @@ class Measurement:
         return self._ms(self.steps[self.origin].span.start, cycles)
 
     def _ms(self, start, end):
-        # The counter has 32 bits and wraps around.
-        return Fraction((end - start) % 2**32 * 1000, self.hz)
+        ticks = end - start
+        if ticks < 0:  # from a firmware that sends the 32-bit counter, which wrapped around
+            ticks %= 2**32
+        return Fraction(ticks * 1000, self.hz)
 
 
 def from_messages(

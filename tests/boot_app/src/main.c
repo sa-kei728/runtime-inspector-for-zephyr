@@ -40,6 +40,18 @@ STEP(step_pre_kernel_2, PRE_KERNEL_2, 3, 0);
 STEP(step_post_kernel, POST_KERNEL, 4, -5);
 STEP(step_application, APPLICATION, 5, 0);
 
+#ifdef SLOW_STEP
+/* Longer than the 32-bit counter takes to wrap around at 1 MHz: 4295 s. */
+static int step_slow(void)
+{
+	/* One wait can be 4294 s at most. */
+	k_busy_wait(2500U * USEC_PER_SEC);
+	k_busy_wait(2500U * USEC_PER_SEC);
+	return 0;
+}
+SYS_INIT(step_slow, APPLICATION, 98);
+#endif
+
 static int init_device(const struct device *dev)
 {
 	return -ENODEV;

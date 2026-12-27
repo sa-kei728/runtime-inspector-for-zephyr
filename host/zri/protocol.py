@@ -61,7 +61,10 @@ class Boot:
 
 @dataclass(frozen=True)
 class Span:
-    """Values of the Target's 32-bit cycle counter."""
+    """Cycles of the Target's counter since the boot.
+
+    A firmware before D-076 sends the 32-bit counter itself, which starts again from 0 after 2^32.
+    """
 
     start: int
     end: int
@@ -203,8 +206,8 @@ def _boot(message):
         hz=number(message, "hz", HZ),
         records=number(message, "records", UINT32),
         lost=number(message, "lost", UINT32),
-        main=or_none(number, message, "main", UINT32),
-        ready=or_none(number, message, "ready", UINT32),
+        main=or_none(number, message, "main", UINT64),
+        ready=or_none(number, message, "ready", UINT64),
     )
 
 
@@ -301,8 +304,8 @@ def init_level(message):
 
 
 def span(message):
-    start = or_none(number, message, "start", UINT32)
-    end = or_none(number, message, "end", UINT32)
+    start = or_none(number, message, "start", UINT64)
+    end = or_none(number, message, "end", UINT64)
     if (start is None) != (end is None):
         raise ProtocolError(f"only one of start and end is null: {start}, {end}")
     return None if start is None else Span(start, end)

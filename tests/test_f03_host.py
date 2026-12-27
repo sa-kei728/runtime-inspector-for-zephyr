@@ -137,6 +137,16 @@ class FormatTest(ResultFileTest):
         )  # fmt: skip
         self.assertEqual(from_json(to_json(measurement).encode()), measurement)
 
+    def test_f02_9_times_longer_than_a_32_bit_counter(self):
+        long = 5000 * 10**6  # 5,000 s at 1 MHz
+        steps = (Step("APPLICATION", "step_slow", None, Span(1000, 1000 + long), 0),)
+        time = datetime(2026, 12, 28, tzinfo=timezone.utc)
+        measurement = Measurement(time, "0.1.0", "native_sim", "4.5.1", 10**6, 0, 2000 + long, 3000 + long, steps)
+        read = from_json(to_json(measurement).encode())
+        self.assertEqual(read, measurement)
+        times = (read.step_ms(read.steps[0]), read.reached_ms(read.main), read.reached_ms(read.ready))
+        self.assertEqual(times, (5_000_000, 5_000_001, 5_000_002))
+
     def test_reading_the_specified_format(self):
         measurement = from_json(json.dumps(SAVED).encode())
         self.assertEqual(measurement.time, datetime(2026, 12, 25, 10, tzinfo=timezone.utc))
@@ -180,7 +190,7 @@ class FormatTest(ResultFileTest):
             {"time": 0}, {"time": "today"}, {"time": "2026-12-25T10:00:00"}, {"time": "2026-12-25T10:00:00+09:00"},
             {"fw": 1}, {"board": None}, {"zephyr": "\u001b[2J"},
             {"hz": 0}, {"hz": 1e6}, {"hz": 2**32}, {"lost": -1}, {"lost": None},
-            {"main": 2**32}, {"ready": "1"},
+            {"main": 2**64}, {"ready": "1"},
             {"steps": None}, {"steps": {}}, {"steps": [1]}, {"steps": [None]},
         ):  # fmt: skip
             with self.subTest(changes):
@@ -189,7 +199,7 @@ class FormatTest(ResultFileTest):
     def test_wrong_values_in_a_step(self):
         for changes in (
             {"level": "LATE"}, {"function": None}, {"function": 8373}, {"device": 1},
-            {"start": None}, {"end": None}, {"start": -1}, {"end": 2**32}, {"result": None}, {"result": 2**31},
+            {"start": None}, {"end": None}, {"start": -1}, {"end": 2**64}, {"result": None}, {"result": 2**31},
         ):  # fmt: skip
             with self.subTest(changes):
                 step = {**SAVED["steps"][4], **changes}

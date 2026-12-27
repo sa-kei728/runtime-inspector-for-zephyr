@@ -1,8 +1,9 @@
-"""F02-1 to F02-8 with real firmware: boot_app on native_sim and in QEMU."""
+"""F02-1 to F02-9 with real firmware: boot_app on native_sim and in QEMU."""
 
 import json
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -69,8 +70,10 @@ class BootTest(FakeTargetTest):
                 start_build("qemu_cortex_m3", "cortex_m3", *USER),
                 start_build("qemu_x86", "x86", *USER),
                 start_build("native_sim", "off", "-DCONFIG_ZRI_BOOT=n", app=DEMO),
+                # Without the agent, the report is printed, and the simulation need not wait for a Host.
+                start_build("native_sim", "wrap", "-DCONFIG_ZRI_AGENT=n", "-DEXTRA_CFLAGS=-DSLOW_STEP", *USER),
             ]
-            cls.user, cls.ctf, cls.small, cls.cortex_m3, cls.x86, cls.off = (b.result() for b in builds)
+            cls.user, cls.ctf, cls.small, cls.cortex_m3, cls.x86, cls.off, cls.wrap = (b.result() for b in builds)
 
     def boot(self, executable, *options):
         """Show the boot of a firmware for native_sim. It uses the port until the test ends."""
@@ -80,7 +83,10 @@ class BootTest(FakeTargetTest):
 
     def boot_in_qemu(self, executable):
         """Show the boot of a firmware that prints its report on the console."""
-        console = run_in_qemu(executable.parent.parent, "end of report")
+        return self.show_report(executable, run_in_qemu(executable.parent.parent, "end of report"))
+
+    def show_report(self, executable, console):
+        """Give the Host the report that a firmware printed on its console."""
         hello = {"type": "hello", "proto": 7, "fw": "0.1.0", "board": "qemu", "zephyr": "4.5.1",
                  "trace_buffer": None, "build": build_id(executable.read_bytes())}  # fmt: skip
         report = "".join(line for line in console if line.startswith("{"))
@@ -192,6 +198,26 @@ class BootTest(FakeTargetTest):
         trace = (directory / "channel0_0").read_bytes()
         self.assertEqual(trace.count(struct.pack("<H", 0x104) + step), 1)  # sys_init_enter
         self.assertEqual(trace.count(struct.pack("<H", 0x105) + step + bytes(4)), 1)  # sys_init_exit
+
+    def test_f02_9_counter_wraps_around(self):
+        # The simulated time passes as fast as the computer can, and the simulation then stops.
+        run = subprocess.run(
+            [self.wrap, "-no-rt", "-stop_at=5100"], capture_output=True, text=True, timeout=60, check=True
+        )
+        out = self.show_report(self.wrap, run.stdout.splitlines(keepends=True))
+        times = {step.function: step.ms for step in shown_steps(out)}
+        # step_slow takes 5,000 s. The steps before and after it keep their times.
+        expected = {
+            "step_early": 1,
+            "step_pre_kernel_1": 2,
+            "step_pre_kernel_2": 3,
+            "step_post_kernel": 4,
+            "step_slow": 5_000_000,
+            "step_application": 5,
+        }
+        self.assertEqual({name: times[name] for name in expected}, expected)
+        self.assertRegex(out, r"main\(\): +5000015\.000 ms")
+        self.assertRegex(out, r"ready: +5000022\.000 ms")
 
     def test_f02_8_nothing_is_built_in_when_disabled(self):
         for name in ("zri_boot", "__wrap_sys_trace_sys_init_enter"):

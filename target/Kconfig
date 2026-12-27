@@ -85,7 +85,7 @@ config ZRI_BOOT_RECORDS
 	default 64
 	help
 	  The steps after these are only counted. On a 32-bit target, each
-	  record takes 20 bytes of RAM.
+	  record takes 32 bytes of RAM.
 
 endif # ZRI_BOOT
 
