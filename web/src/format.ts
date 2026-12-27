@@ -54,6 +54,16 @@ export function uptime(ms: number): string {
   return [...parts.map((part, i) => `${part} ${units[i]}`).slice(first), `${seconds % 60} s`].slice(0, 2).join(" ");
 }
 
+/** A time that is only an estimate, such as "about 5 minutes". */
+export function about(ms: number): string {
+  const minutes = ms / 60_000;
+  if (minutes < 1) return "less than a minute";
+  const [value, unit] =
+    minutes < 90 ? [minutes, "minute"] : minutes < 48 * 60 ? [minutes / 60, "hour"] : [minutes / 1440, "day"];
+  const rounded = Math.round(value);
+  return `about ${number(rounded)} ${unit}${rounded === 1 ? "" : "s"}`;
+}
+
 export function sizeOf({ used, free }: Memory): number | null {
   return used === null || free === null ? null : used + free;
 }

@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
-import type { Counter, Group, Memory, Metrics, Source, Thread } from "./api.ts";
+import type { Counter, Falling, Group, Memory, Metrics, Source, Thread } from "./api.ts";
 import { Meter, Sparkline, Trend } from "./charts.tsx";
 import type { Dashboard } from "./dashboard.ts";
-import { bytes, change, clock, number, percent, shareOf, sizeOf } from "./format.ts";
+import { about, bytes, change, clock, moment, number, percent, shareOf, sizeOf } from "./format.ts";
 import { keyOf, pointsOf } from "./history.ts";
 import type { Range } from "./plot.ts";
 
@@ -90,7 +90,7 @@ export function Overview({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
-export function warningsOf({ target, threads }: Dashboard): string[] {
+export function warningsOf({ target, threads, metrics }: Dashboard): string[] {
   const warnings = (threads.data?.threads ?? [])
     .filter(isStackLow)
     .map(
@@ -98,6 +98,10 @@ export function warningsOf({ target, threads }: Dashboard): string[] {
         `${thread.name} has used ${percent(shareOf(thread.stack_used, thread.stack_size))} of its stack ` +
         `(${number(thread.stack_used)} of ${bytes(thread.stack_size)}).`,
     );
+  const sources = metrics.data?.sources;
+  for (const memory of [...(sources?.heap.items ?? []), ...(sources?.slab.items ?? [])]) {
+    if (memory.falling) warnings.push(fallingText(memory, memory.falling));
+  }
   const restarts = target?.gaps.filter((gap) => gap.restarted) ?? [];
   const last = restarts.at(-1);
   if (last) {
@@ -108,6 +112,14 @@ export function warningsOf({ target, threads }: Dashboard): string[] {
   }
   if (target?.elf_error) warnings.push(`Names are not shown, because of the ELF file: ${target.elf_error}`);
   return warnings;
+}
+
+function fallingText({ name, free }: Memory, { since, left_ms }: Falling): string {
+  return left_ms === null
+    ? `${name} is nearly used up: its free memory has been falling since ${moment(since)}, and does not come back. ` +
+        `${bytes(free)} are free.`
+    : `${name} is running out: its free memory has been falling since ${moment(since)}. ` +
+        `At this rate, it will be used up in ${about(left_ms)}.`;
 }
 
 function isStackLow(thread: Thread): boolean {
@@ -141,7 +153,7 @@ export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
           key={source}
           title={source === "heap" ? "Heaps" : "Memory slabs"}
           source={sources[source] as Source<Memory>}
-          headings={["Name", "Used", "", "Free", "Most used"]}
+          headings={["Name", "Used", "", "Free", "Most used", ""]}
           note={
             source === "heap"
               ? heaps_full && "There may be more heaps. Raise CONFIG_SYS_HEAP_ARRAY_SIZE until this note is gone."
@@ -160,6 +172,13 @@ export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
                 </td>
                 <td className="number">{bytes(memory.free)}</td>
                 <td className="number">{memory.most_used === null ? "not measured" : bytes(memory.most_used)}</td>
+                <td>
+                  {memory.falling && (
+                    <span className="badge warning">
+                      {memory.falling.left_ms === null ? "Nearly used up" : `Full in ${about(memory.falling.left_ms)}`}
+                    </span>
+                  )}
+                </td>
               </Row>
             ))
           }

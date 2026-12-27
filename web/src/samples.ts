@@ -28,7 +28,7 @@ export const METRICS: Metrics = {
     heap: {
       collected: true,
       needs: null,
-      items: [{ id: "0x1000", name: "demo_heap", used: 100, free: 300, most_used: 200 }],
+      items: [{ id: "0x1000", name: "demo_heap", used: 100, free: 300, most_used: 200, falling: null }],
     },
     slab: { collected: true, needs: null, items: [] },
     stats: off("CONFIG_STATS=y"),

@@ -52,12 +52,14 @@ You can also start `serve` without an address, and enter it on the page. The his
 
 | Screen | What it shows |
 |---|---|
-| Overview | The CPU load, the fullest memory, and the busiest threads |
+| Overview | Warnings, the CPU load, the fullest memory, and the busiest threads |
 | Metrics | What Zephyr itself collects: heaps, memory slabs, CPU load, statistics, and network |
 | Threads | The CPU, the priority, and the stack use of each thread |
 | History | How the metrics and the threads changed, also in earlier runs of the target |
 | Boot | The time of each initialization step, and what got slower, or [uses more](#what-uses-more), than in a saved result |
 | Trace | Records what the threads and interrupts do |
+
+When the free memory of a heap or a memory slab keeps falling and does not come back, Overview and Metrics warn you, and estimate when it will be used up. The warning needs at least 100 seconds of values, and more when the memory falls slowly. It starts over when the target or `zri serve` starts again. Memory that goes up and down over hours can also cause a warning, while it falls for the first time. The demo [leak](demos.md#leak-memory-that-does-not-come-back) shows the warning.
 
 ![The Threads screen: CPU, priority, and stack use of each thread](images/dashboard-threads.png)
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App, Page } from "./App.tsx";
 import type { Target } from "./api.ts";
 import { hearNothing, receive, START, type Dashboard } from "./dashboard.ts";
+import { about } from "./format.ts";
 import { isSimulator } from "./simulator.ts";
 import { answers, at, NOON, TARGET, THREADS } from "./samples.ts";
 
@@ -148,6 +149,38 @@ test("the overview warns about what needs attention", () => {
     "worker has used 80.1% of its stack (801 of 1,000 B).",
     expect.stringMatching(/^The target has started again once\./),
     expect.stringMatching(/not an ELF file$/),
+  ]);
+});
+
+test("F19-7: memory that is running out is shown, with an estimate of the time that is left", () => {
+  const state = structuredClone(answers(0));
+  const [heap] = state.metrics.data!.sources.heap.items;
+  const memory = (name: string, left_ms: number | null) => ({ ...heap!, id: name, name, falling: { since: at(-9), left_ms } });
+  state.metrics.data!.sources.heap.items = [heap!, memory("messages", 130_000), memory("full", null)];
+  state.metrics.data!.sources.slab.items = [memory("frames", 3 * 86_400_000)];
+  const dashboard = receive(START, state, NOON);
+
+  show(dashboard);
+  const warnings = within(screen.getByRole("region", { name: "Warnings" })).getAllByRole("listitem");
+  expect(warnings.map((item) => item.textContent).slice(1)).toEqual([
+    expect.stringMatching(/^messages is running out: .* since \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\. .* in about 2 minutes\.$/),
+    expect.stringMatching(/^full is nearly used up: .* does not come back\. 300 B are free\.$/),
+    expect.stringMatching(/^frames is running out: .* in about 3 days\.$/),
+  ]);
+  cleanup();
+
+  show(dashboard, "#/metrics");
+  const badges = ["demo_heap", "messages", "full", "frames"].map(
+    (name) => screen.getByRole("row", { name: new RegExp(`^${name}`) }).querySelector(".badge")?.textContent,
+  );
+  expect(badges).toEqual([undefined, "Full in about 2 minutes", "Nearly used up", "Full in about 3 days"]);
+});
+
+test("a time that is left is rounded", () => {
+  const minute = 60_000;
+  const times = [0.9 * minute, minute, 89 * minute, 90 * minute, 47 * 60 * minute, 48 * 60 * minute, 5e4 * 1440 * minute];
+  expect(times.map(about)).toEqual([
+    "less than a minute", "about 1 minute", "about 89 minutes", "about 2 hours", "about 47 hours", "about 2 days", "about 50,000 days",
   ]);
 });
 

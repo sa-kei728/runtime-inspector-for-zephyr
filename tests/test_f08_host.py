@@ -156,7 +156,7 @@ class DataTest(ServeTest):
         sources = metrics["sources"]
         self.assertEqual(
             sources["heap"]["items"],
-            [{"id": "0x1000", "name": "demo_heap", "used": 100, "free": 300, "most_used": 200}],
+            [{"id": "0x1000", "name": "demo_heap", "used": 100, "free": 300, "most_used": 200, "falling": None}],
         )
         self.assertEqual(sources["cpu"]["items"], [{"cpu": 0, "percent": 12.5}])
         self.assertEqual(

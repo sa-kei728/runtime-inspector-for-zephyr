@@ -3,6 +3,7 @@
 import { expect, go, row, test } from "./bench.ts";
 
 const SECONDS = 80;
+const WARNING_MS = 60_000; // after that. The warning about the heap comes when it has fallen for 100 s.
 
 test("E2E-03: memory that does not come back", async ({ page, bench }) => {
   const { elf, port } = await bench.start("leak");
@@ -19,6 +20,12 @@ test("E2E-03: memory that does not come back", async ({ page, bench }) => {
 
   await go(page, "Overview");
   await expect(page.getByRole("region", { name: "Warnings" })).toContainText(/reader_thread has used \d+\.\d% of its stack/);
+  await expect(page.getByRole("region", { name: "Warnings" })).toContainText(
+    /messages_heap is running out: .* it will be used up in (less than a minute|about \d+ minutes?)\./,
+    { timeout: WARNING_MS },
+  );
+  await go(page, "Metrics");
+  await expect(row(page, "messages_heap")).toContainText(/Full in|Nearly used up/);
 });
 
 test("E2E-20: what uses more than before", async ({ page, bench }) => {

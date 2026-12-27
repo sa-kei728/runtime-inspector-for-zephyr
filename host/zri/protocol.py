@@ -63,7 +63,7 @@ class Boot:
 class Span:
     """Cycles of the Target's counter since the boot.
 
-    A firmware before D-077 sends the 32-bit counter itself, which starts again from 0 after 2^32.
+    A firmware before D-078 sends the 32-bit counter itself, which starts again from 0 after 2^32.
     """
 
     start: int
