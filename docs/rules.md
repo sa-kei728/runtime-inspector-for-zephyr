@@ -194,10 +194,10 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。AIは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `62065c8808`
+取り込みが済んでいるテンプレートのコミット: `328485a3d2`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/62065c8808...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/328485a3d2...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの`main`にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。
