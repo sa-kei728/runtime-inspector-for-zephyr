@@ -27,9 +27,12 @@ def thread(name, cycles, **changes):
     return {**THREAD, "id": 0x20000430, "name": name, "cycles": cycles, "stack": 1000, "used": 250, **changes}
 
 
-def last_screen(output, columns):
-    """Return the lines that a terminal shows after the output."""
-    lines, row = [], 0
+def last_screen(output, columns, height=None):
+    """Return the lines that a terminal shows after the output.
+
+    With a height, include the lines that have scrolled away. The cursor cannot go back to those.
+    """
+    lines, row, top = [], 0, 0
     for part in re.split(r"(\x1b\[\d+F|\x1b\[J|\r\n)", output):
         if part == "\r\n":
             lines += [""] * (row + 1 - len(lines))
@@ -37,11 +40,13 @@ def last_screen(output, columns):
         elif part == "\x1b[J":
             del lines[row:]
         elif part.startswith("\x1b["):
-            row -= int(part[2:-1])
+            row = max(top, row - int(part[2:-1]))
         elif part:
             wrapped = [part[i : i + columns] for i in range(0, len(part), columns)]
             lines[row : row + len(wrapped)] = wrapped
             row += len(wrapped) - 1
+        if height:
+            top = max(top, row - height + 1)
     return lines
 
 
@@ -192,22 +197,20 @@ Not recorded: 3 more. Raise CONFIG_ZRI_THREADS_MAX to record them.
         self.assertEqual((code, err), (0, ""))
         self.assertIn(r"caf\xe9", out)
 
-    @unittest.skipIf(sys.platform == "win32", "Windows has no pseudoterminals like this")
-    def test_terminal_shows_only_the_last_table(self):
+    def on_terminal(self, size, count, *samples):
+        """Run the threads command on a terminal of this many lines and columns, and return what it wrote."""
         import pty
         import termios
 
-        columns = 60  # the lines that name threads are longer
-        long_name = "n" * 31  # the longest that Zephyr keeps by default
-        full = [thread(long_name, 0, used=1000), thread("other", 0, id=1), thread("third", 0, id=2)]
-        samples = [sample(1, *full), sample(2, *full, lost=1), sample(3, thread("last", 1))]
-
         terminal, stdout = pty.openpty()
         self.addCleanup(os.close, terminal)
-        termios.tcsetwinsize(stdout, (24, columns))
-        host = start_zri(
-            "threads", "127.0.0.1", "--port", str(self.port), "--count", "2", stdout=stdout
-        )
+        termios.tcsetwinsize(stdout, size)
+        with mock.patch.dict(os.environ):
+            for name in ("LINES", "COLUMNS"):  # they would hide the size of the terminal
+                os.environ.pop(name, None)
+            host = start_zri(
+                "threads", "127.0.0.1", "--port", str(self.port), "--count", str(count), stdout=stdout
+            )
         os.close(stdout)
         self.addCleanup(host.kill)
         client, _ = self.server.accept()
@@ -220,15 +223,97 @@ Not recorded: 3 more. Raise CONFIG_ZRI_THREADS_MAX to record them.
             except OSError:  # the Host has closed its end
                 break
         self.assertEqual(finish(host), (0, None, ""))
-        self.assertIn(long_name, output.decode())
+        return output.decode()
+
+    @unittest.skipIf(sys.platform == "win32", "Windows has no pseudoterminals like this")
+    def test_terminal_shows_only_the_last_table(self):
+        columns = 60  # the lines that name threads are longer
+        long_name = "n" * 31  # the longest that Zephyr keeps by default
+        full = [thread(long_name, 0, used=1000), thread("other", 0, id=1), thread("third", 0, id=2)]
+        samples = [sample(1, *full), sample(2, *full, lost=1), sample(3, thread("last", 1))]
+
+        output = self.on_terminal((24, columns), 2, *samples)
+        self.assertIn(long_name, output)
         self.assertEqual(
-            last_screen(output.decode(), columns),
+            last_screen(output, columns),
             [
                 "firmware 0.1.0 on qemu_cortex_m3",
                 "    CPU  PRIORITY        STACK USED  STACK SIZE  NAME",
                 " 100.0%         0       250 (25.0%)        1000  last",
             ],
         )
+
+
+def busy_samples(count, threads, low=(), lost=0):
+    """Return looks at threads of which t01 uses the CPU most, then t02, and so on."""
+    looks = []
+    for look in range(count):
+        items = [
+            thread(f"t{n:02}", look * (threads + 1 - n), id=n, used=900 if n in low else 250)
+            for n in range(1, threads + 1)
+        ]
+        looks.append(sample(1000 * look, *items[::-1], lost=lost))
+    return looks
+
+
+def names(output):
+    return [[row.name for row in table] for table in shown_threads(output)]
+
+
+@unittest.skipIf(sys.platform == "win32", "Windows has no pseudoterminals like this")
+class LowTerminalTest(FakeTargetTest):
+    on_terminal = ThreadsCommandTest.on_terminal
+
+    def history(self, size, count, *samples):
+        """Return all lines that the terminal has shown and not replaced, and the output."""
+        output = self.on_terminal(size, count, *samples)
+        return last_screen(output, size[1], size[0]), output.replace("\r\n", "\n")
+
+    def test_f04_8_busiest_threads_and_number_of_those_left_out(self):
+        history, _ = self.history((10, 80), 1, *busy_samples(2, 20))
+        self.assertEqual(history[0], "firmware 0.1.0 on qemu_cortex_m3")
+        self.assertIn("NAME", history[1])
+        self.assertEqual(names("\n".join(history)), [["t01", "t02", "t03", "t04", "t05", "t06"]])
+        self.assertEqual(history[-1], "Not shown: 14 more. Make the terminal taller to see them.")
+        self.assertEqual(len(history), 1 + 9)  # one line is left for the cursor
+
+    def test_f04_9_warning_names_a_thread_that_is_left_out(self):
+        history, _ = self.history((10, 80), 1, *busy_samples(2, 20, low=(20,), lost=2))
+        self.assertNotIn("t20", names("\n".join(history))[0])
+        self.assertIn("STACK LOW: more than 80% has been used by t20", history)
+        self.assertIn("Not recorded: 2 more. Raise CONFIG_ZRI_THREADS_MAX to record them.", history)
+        self.assertEqual(len(history), 1 + 9)
+
+    def test_f04_10_next_table_replaces_the_one_before(self):
+        # Lines that wrap count as more than one, in the rows and in the warning.
+        for columns, low in ((80, (20,)), (40, range(15, 21))):
+            with self.subTest(columns=columns):
+                history, output = self.history((12, columns), 3, *busy_samples(4, 20, low=low))
+                self.assertEqual(output.count("NAME"), 3)
+                self.assertEqual("".join(history).count("NAME"), 1)
+                self.assertEqual("".join(history).count("firmware"), 1)
+                self.assertLess(len(history) - 1, 12)
+
+    def test_f04_10_terminal_too_low_for_the_warning_still_shows_the_first_thread(self):
+        history, _ = self.history((3, 80), 1, *busy_samples(2, 5, low=(5,)))
+        self.assertEqual(names("\n".join(history)), [["t01"]])
+        self.assertIn("Not shown: 4 more. Make the terminal taller to see them.", history)
+
+    def test_f04_11_table_that_fits_is_whole(self):
+        # The header, 8 threads, and the line for the cursor.
+        history, _ = self.history((10, 80), 1, *busy_samples(2, 8))
+        self.assertEqual(len(names("\n".join(history))[0]), 8)
+        self.assertNotIn("Not shown", "".join(history))
+
+
+class NoTerminalTest(FakeTargetTest):
+    def test_f04_11_output_to_a_pipe_is_whole(self):
+        with mock.patch.dict(os.environ, LINES="10", COLUMNS="80"):
+            host, _ = self.serve(HELLO + BEAT.join(busy_samples(2, 40)), "threads", "--count", "1")
+        code, out, err = finish(host)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(len(names(out)[0]), 40)
+        self.assertNotIn("Not shown", out)
 
 
 class OtherCommandsTest(FakeTargetTest):

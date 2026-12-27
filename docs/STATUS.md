@@ -89,6 +89,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-28: `zri threads`で、端末の高さより長い表は、CPUの使用が少ないスレッドを省いて書き換えるようにした([F04](features/F04-thread-monitor.md)のF04-8からF04-11、[issue #106](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/106))。疑似端末のテストのほか、QEMUのFWにつなぎ、WindowsのConsoleでも確かめた。
 - 2026-12-28: STATSの1つのグループに同じ名前の値が2つ以上あっても、番号を付けてすべて表示するようにした([issue #105](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/105))。
 - 2026-12-28: `zri compare`で、`main()`と`ready`を数え始める処理が前後で違うときに警告するようにした([issue #104](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/104))。
 - 2026-12-28: 新しい記録が始まった直後に、履歴の一覧がその記録を継続中と返さないことがある不具合を直した([issue #107](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/107))。

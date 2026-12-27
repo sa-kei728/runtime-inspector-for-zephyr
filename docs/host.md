@@ -184,7 +184,7 @@ firmware 0.1.0 on qemu_x86
  ...
 ```
 
-The table is updated every second, with the thread that used the CPU most at the top. `STACK LOW` marks a thread that has used more than 80% of its stack. Change the limit with `--stack-limit`.
+The table is updated every second, with the thread that used the CPU most at the top. On a terminal that is too low for all threads, those that used the CPU least are left out, and a line below the table says how many. The warnings still name them. Output to a file or a pipe has every thread. `STACK LOW` marks a thread that has used more than 80% of its stack. Change the limit with `--stack-limit`.
 
 ### Metrics
 

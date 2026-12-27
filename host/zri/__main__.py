@@ -142,8 +142,15 @@ def show_looks(args, kind, error, table_for):
 
 
 def threads(args):
+    replaces = understands_escapes(sys.stdout)
+
     def table(before, after):
-        return thread_table(compare_samples(before, after), after[0].lost, args.stack_limit)
+        fits = None
+        if replaces:  # a table that scrolls cannot be replaced, and its top is what matters most
+            columns, lines = shutil.get_terminal_size()
+            # One line stays free for the cursor, which is below the table.
+            fits = lambda text: screen_height(text, columns) < lines
+        return thread_table(compare_samples(before, after), after[0].lost, args.stack_limit, fits)
 
     error = "the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y."
     show_looks(args, Threads, error, lambda _: table)
@@ -173,6 +180,11 @@ def understands_escapes(output):
     return bool(ctypes.windll.kernel32.SetConsoleMode(console, mode.value | enable_virtual_terminal_processing))
 
 
+def screen_height(text, columns):
+    """Return how many lines of a terminal the text takes."""
+    return sum(max(1, math.ceil(len(line) / columns)) for line in text.split("\n"))
+
+
 def show_each(texts):
     """Print one text after another. On a terminal, each takes the place of the one before."""
     can_replace = understands_escapes(sys.stdout)
@@ -182,8 +194,7 @@ def show_each(texts):
         separator = "\n"
         if can_replace:
             columns = shutil.get_terminal_size().columns
-            height = sum(max(1, math.ceil(len(line) / columns)) for line in text.split("\n"))
-            separator = f"\x1b[{height}F\x1b[J"  # go up to the first line, and erase from there
+            separator = f"\x1b[{screen_height(text, columns)}F\x1b[J"  # go up to the first line, and erase from there
 
 
 def zephyr_tree(args):
