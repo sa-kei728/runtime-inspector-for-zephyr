@@ -10,7 +10,7 @@ The commands below are for the demo in QEMU, whose address is `127.0.0.1`. For a
 
 You need Python 3.12 or later, and no other packages. There are two ways:
 
-- **A release.** Download the archive from [Releases](https://github.com/sa-kei728/zephyr-runtime-inspector/releases), and unpack it. It contains the dashboard. Run the commands in the unpacked folder.
+- **A release.** Download the archive from [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases), and unpack it. It contains the dashboard. Run the commands in the unpacked folder.
 - **A clone of this repository.** Run the commands in its folder `host`. For the dashboard, build the page once with Node.js 22 or later, as [web/README.md](../web/README.md) says.
 
 Use the same version on both sides: build the firmware from the tag of the release, such as `v0.3.0`, or from the same clone.
