@@ -152,14 +152,25 @@ test("F15-7: only a change of the software since the release is unreleased", () 
     run("init");
     change("host/a.py");
     expect(() => version(root)).toThrow("git fetch --tags");
+    change("docs/releases/v1.0.0.md");
     run("tag", "v1.0.0");
     expect(version(root)).toEqual({ release: "v1.0.0", hasChanged: false });
     change("docs/host.md");
     expect(version(root)).toEqual({ release: "v1.0.0", hasChanged: false });
     change("web/src/App.tsx");
     expect(version(root)).toEqual({ release: "v1.0.0", hasChanged: true });
-    run("tag", "v1.1.0");
-    expect(version(root)).toEqual({ release: "v1.1.0", hasChanged: false });
+    change("docs/releases/v1.9.0.md");
+    run("tag", "v1.9.0");
+    expect(version(root)).toEqual({ release: "v1.9.0", hasChanged: false });
+    // The tests failed after this tag, so its notes went to the next version.
+    change("host/a.py");
+    change("docs/releases/v1.10.0.md");
+    run("tag", "v1.10.0");
+    run("mv", "docs/releases/v1.10.0.md", "docs/releases/v1.10.1.md");
+    run("commit", "-m", "rename");
+    expect(version(root)).toEqual({ release: "v1.9.0", hasChanged: true });
+    run("tag", "v1.10.1");
+    expect(version(root)).toEqual({ release: "v1.10.1", hasChanged: false });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
