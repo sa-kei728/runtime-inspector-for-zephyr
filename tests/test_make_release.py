@@ -21,9 +21,11 @@ class ReleaseTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.folder = Path(directory.name)
-        # A copy, because the dashboard may or may not be built here.
+        # A copy, because the dashboard may or may not be built here. Other tests may write to __pycache__ now.
         self.root = self.folder / "repository"
-        shutil.copytree(ROOT / "host", self.root / "host", ignore=shutil.ignore_patterns("web"))
+        shutil.copytree(ROOT / "host", self.root / "host", ignore=shutil.ignore_patterns("web", "__pycache__"))
+        (self.root / "host/zri/__pycache__").mkdir()
+        (self.root / "host/zri/__pycache__/api.pyc").touch()
         shutil.copy(ROOT / "LICENSE", self.root)
         self.web = self.root / "host/zri/web"
         self.web.mkdir()
