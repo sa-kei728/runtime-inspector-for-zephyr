@@ -89,6 +89,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-28: `scripts/check_docs.py`で、壊れた表も見つけるようにした([D-076](decisions.md)、[issue #124](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/124))。テンプレートの新しいルールは、外部に接続できず確かめていない。
 - 2026-12-28: `v0.7.0`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。
 - 2026-12-28: `v0.7.0`の[リリースノート](releases/v0.7.0.md)を書いた。`main`でE2Eテストの自動の11項目が通り、手動の4項目も確かめた。`v0.3.0`のタグからビルドしたFWとつながることも、QEMUで確かめた。
 - 2026-12-28: `agent:ready`の付いたissueをAgent Dispatcherに任せることを、[ルール](rules.md#agent-dispatcherのissue)に加えた([D-075](decisions.md))。

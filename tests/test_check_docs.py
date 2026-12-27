@@ -182,6 +182,62 @@ class CheckDocsTest(unittest.TestCase):
         problems = check(self.root)
         self.assertEqual(problems, ["README.md: broken link docs/none.md"])
 
+    def assert_tables(self, text, *expected):
+        """Check a document in each language. Each expected problem is (line number, the start of its text)."""
+        for name in ("README.md", "docs/ja/a.md"):
+            with self.subTest(name=name, text=text):
+                self.write(name, text)
+                problems = check(self.root)
+                self.assertEqual(len(problems), len(expected), problems)
+                for problem, (number, start) in zip(problems, expected):
+                    self.assertTrue(problem.startswith(f"{name}:{number}: {start}"), problem)
+                (self.root / name).unlink()
+
+    def test_table_without_a_header_and_a_delimiter_row(self):
+        no_start = "table does not start with"
+        table = "| a | b |\n|---|---|\n| 1 | 2 |\n"
+        self.assert_tables(f"{table}\n| 3 | 4 |\n| 5 | 6 |\n", (5, no_start))
+        self.assert_tables("| a | b |\n| 1 | 2 |\n", (1, no_start))
+        self.assert_tables("|---|---|\n| 1 | 2 |\n", (1, no_start))
+        self.assert_tables("| a | b |\n\n|---|---|\n| 1 | 2 |\n", (1, no_start), (3, no_start))
+        self.assert_tables(f"- item\n\n  | a |\n\n> | b |\n", (3, no_start), (5, no_start))
+
+    def test_row_with_another_number_of_columns(self):
+        table = "| a | b |\n|---|---|\n"
+        one, three = "table row has 1 columns", "table row has 3 columns"
+        self.assert_tables(f"{table}| 1 |\n| 1 | 2 |\n| 1 | 2 | 3 |\n", (3, one), (5, three))
+        self.assert_tables("| a | b |\n|---|\n| 1 |\n", (2, one))
+        self.assert_tables(f"{table}text right after the table\n", (3, one))
+        self.assert_tables("a | b\n--|--\n1 | 2 | 3\n", (3, three))
+        self.assert_tables("> | a | b |\n> |---|---|\n> | 1 |\n", (3, one))
+        self.assert_tables(f"- item\n\n      {'| a | b |'}\n\n1. item\n\n   | a | b |\n   |:--|--:|\n   | 1 |\n", (9, one))
+        # GitHub splits a cell at | even in code, and drops the value that is left over.
+        self.assert_tables(f"{table}| `x|y` | 2 |\n", (3, three))
+
+    def test_pipes_in_code_and_escaped_pipes_are_not_reported(self):
+        self.assert_tables("| a | b |\n|---|---|\n| `x\\|y` | 1 \\| 2 |\n| 3 | 4\\| |\n")
+        self.assert_tables("Run `a | b`.\n\n`|` separates cells.\n")
+        for code in (
+            "```sh\n| a |\n```\n",
+            "~~~\n| a |\n```\n| b |\n~~~\n",
+            "````md\n```\n| a |\n```\n````\n",
+            "- item\n\n  ```\n  | a |\n  ```\n",
+            "- ```\n  | a |\n  ```\n",
+            "> ```\n> | a |\n> ```\n",
+            "text\n\n    | a |\n\n    | b |\n",
+        ):
+            self.assert_tables(code)
+        no_start = "table does not start with"
+        self.assert_tables("```\ncode\n```\n\n| a |\n", (5, no_start))
+        # A block that is not closed ends with the quote or the list item that holds it.
+        self.assert_tables("> ```\n> code\n\n| a |\n", (4, no_start))
+        self.assert_tables("- item\n\n  ```\n  code\n\n| a |\n", (6, no_start))
+
+    def test_table_ends_where_another_block_starts(self):
+        table = "| a | b |\n|---|---|\n| 1 | 2 |\n"
+        for after in ("\ntext\n", "# title\n", "- item\n", "> quote\n", "```\n| a |\n```\n", "<!-- comment -->\n"):
+            self.assert_tables(table + after)
+
 
 if __name__ == "__main__":
     unittest.main()

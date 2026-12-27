@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that requirements, feature specifications, acceptance conditions, tests, the plan of the end-to-end tests, source files, and links agree.
+"""Check that requirements, feature specifications, acceptance conditions, tests, the plan of the end-to-end tests, source files, and links agree, and that no table is broken.
 
 Usage: python3 scripts/check_docs.py [repository root]
 
@@ -22,6 +22,11 @@ PLANNED_ID = re.compile(r"E2E-\d{2}")
 CONDITION_IN_TEST = re.compile(r"(?<![A-Za-z0-9])[Ff](\d{2})[-_](\d+)(?!\d)")  # F01-2, or f01_2 in a name
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
+QUOTE = re.compile(r"(?: {0,3}> ?)*")
+LIST_ITEM = re.compile(r" *(?:[-*+]|\d+[.)]) +")
+FENCE = re.compile(r"(`{3,}(?=[^`]*$)|~{3,})")
+DELIMITER_ROW = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?")
+BLOCK_START = re.compile(r"#{1,6}(?:\s|$)|[-*+](?:\s|$)|\d+[.)]\s|<[A-Za-z!/?]|(?:[-*_] *){3,}$|```|~~~")
 IGNORED_DIRS = {".git", ".venv", "build", "node_modules"}
 
 
@@ -32,6 +37,94 @@ def table_rows(text):
         for line in text.splitlines()
         if line.lstrip().startswith("|")
     ]
+
+
+def markdown_lines(text):
+    """Return (quote depth, text without indentation) of every line, with None as the text of code blocks."""
+    lines = []
+    fence = ""  # the opening of the fenced code block that we are in
+    container = (0, 0)  # the quote depth and the list column of that block
+    items = []  # the columns where the contents of the open list items start
+    after_blank = True  # an indented code block cannot interrupt a paragraph or a table
+    for line in text.splitlines():
+        quote = QUOTE.match(line).group()
+        rest = line[len(quote) :].expandtabs(4)
+        body = rest.strip()
+        depth = quote.count(">")
+        indent = len(rest) - len(rest.lstrip())
+        if fence and depth >= container[0] and (not body or indent >= container[1]):
+            if body.startswith(fence) and not body.strip(fence[0]):
+                fence = ""
+            lines.append((depth, None))
+            continue
+        fence = ""  # the quote or the list item that holds the block has ended, and the block with it
+        if not body:
+            after_blank = True
+            lines.append((depth, ""))
+            continue
+        while items and indent < items[-1]:
+            items.pop()
+        if after_blank and indent >= (items[-1] if items else 0) + 4:
+            lines.append((depth, None))
+            continue
+        after_blank = False
+        item = LIST_ITEM.match(rest)
+        if item:
+            items.append(item.end())
+        opening = FENCE.match(rest[item.end() :] if item else body)
+        if opening:
+            fence, container = opening.group(), (depth, items[-1] if items else 0)
+            lines.append((depth, None))
+            continue
+        lines.append((depth, body))
+    return lines
+
+
+def is_delimiter_row(line):
+    return line is not None and "|" in line and DELIMITER_ROW.fullmatch(line) is not None
+
+
+def count_columns(row):
+    """Count the cells as GitHub does: every | separates two, also in code, unless it is written as \\|."""
+    row = row.removeprefix("|")
+    if row.endswith("|") and not row.endswith("\\|"):
+        row = row[:-1]
+    return len(re.split(r"(?<!\\)\|", row))
+
+
+def table_problems(text):
+    """Return (line number, problem) for every broken table."""
+    problems = []
+    lines = markdown_lines(text)
+    columns = None  # of the header of the table that we are in, or 0 if its delimiter row is wrong
+    table_depth = 0
+    stray = False  # the line before is a row that belongs to no table, and has been reported
+    number = 0
+    while number < len(lines):
+        depth, line = lines[number]
+        number += 1
+        if columns is not None:
+            if line and depth == table_depth and not BLOCK_START.match(line):
+                found = count_columns(line)
+                if columns and found != columns:
+                    problems.append((number, f"table row has {found} columns, but the header has {columns}"))
+                continue
+            columns = None
+        following = lines[number] if number < len(lines) else (0, None)
+        if line and not BLOCK_START.match(line) and following[0] == depth and is_delimiter_row(following[1]):
+            columns, table_depth, stray = count_columns(line), depth, False
+            found = count_columns(following[1])
+            number += 1  # the delimiter row
+            if found != columns:
+                problems.append((number, f"table row has {found} columns, but the header has {columns}"))
+                columns = 0
+        elif line and line.startswith("|"):
+            if not stray:
+                problems.append((number, "table does not start with a header row and a delimiter row"))
+            stray = True
+        else:
+            stray = False
+    return problems
 
 
 def read_requirements(root, problems):
@@ -192,11 +285,20 @@ def check_architecture(root, problems):
             problems.append(f"architecture.md: {path.relative_to(root).as_posix()} is not in the diagrams")
 
 
+def documents(root):
+    """Return every Markdown file of the repository."""
+    return [path for path in sorted(root.rglob("*.md")) if not IGNORED_DIRS & set(path.relative_to(root).parts)]
+
+
+def check_tables(root, problems):
+    for path in documents(root):
+        for number, problem in table_problems(path.read_text(encoding="utf-8")):
+            problems.append(f"{path.relative_to(root).as_posix()}:{number}: {problem}")
+
+
 def check_links(root, problems):
     """Check that relative links point to existing files."""
-    for path in sorted(root.rglob("*.md")):
-        if IGNORED_DIRS & set(path.relative_to(root).parts):
-            continue
+    for path in documents(root):
         for target in LINK.findall(CODE.sub("", path.read_text(encoding="utf-8"))):
             file_part = target.split("#")[0]
             if re.match(r"[a-z]+:", target) or not file_part:
@@ -216,6 +318,7 @@ def check(root):
     check_plan(root, requirements, features, problems)
     check_architecture(root, problems)
     check_links(root, problems)
+    check_tables(root, problems)
     return problems
 
 
