@@ -101,7 +101,7 @@ jobs:
       matrix:
         half: [1, 2]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40 # about 10, and more when a server that packages come from is slow
     env:
       FIRST_HALF: test_f04_target test_f08_target test_f13_target test_f14_target
     steps:
