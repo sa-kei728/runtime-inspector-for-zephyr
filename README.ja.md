@@ -17,7 +17,7 @@
 **端末1: Board側。** デモの[`pipeline`](docs/ja/demos.md#pipeline-増えたり減ったりする負荷)にAgentを組み込んでビルドし、QEMUで動かします。
 
 ```sh
-git clone --branch v0.6.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
+git clone --branch v0.7.0 https://github.com/sa-kei728/runtime-inspector-for-zephyr.git ~/zri-quickstart
 cd ~/zephyrproject && source .venv/bin/activate
 west build -p -S zri -b qemu_x86 -d ~/zri-qemu ~/zri-quickstart/target/samples/pipeline -- -DEXTRA_ZEPHYR_MODULES=$HOME/zri-quickstart/target
 west build -d ~/zri-qemu -t run
@@ -27,8 +27,8 @@ west build -d ~/zri-qemu -t run
 
 ```sh
 cd ~/zri-quickstart
-curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.6.0/zri_0.6.0_all.deb
-sudo apt install ./zri_0.6.0_all.deb
+curl -LO https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases/download/v0.7.0/zri_0.7.0_all.deb
+sudo apt install ./zri_0.7.0_all.deb
 zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/zephyr
 ```
 
