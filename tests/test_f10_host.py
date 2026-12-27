@@ -137,8 +137,9 @@ class HistoryTest(ServeTest):
         [run] = later.wait_for("history", lambda history: history["runs"][0]["goes_on"])["runs"]
         points = self.wait_for_values(later, run["run"], HEAP, [100, 200])
         self.assertTrue(points[1]["starts_segment"])
-        [gap] = later.get(f"history/run?run={run['run']}")[1]["gaps"]
-        self.assertEqual((gap["reason"], gap["start"], gap["end"]), ("stopped", run["start"], run["end"]))
+        _, details = later.get(f"history/run?run={run['run']}")  # run may be from before the second look was saved
+        [gap] = details["gaps"]
+        self.assertEqual((gap["reason"], gap["start"], gap["end"]), ("stopped", details["start"], details["end"]))
 
     def test_f10_2_target_that_started_again(self):
         backend, client = self.start(HELLO + report(500_000))
