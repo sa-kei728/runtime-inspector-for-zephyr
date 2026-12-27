@@ -18,6 +18,7 @@ Run them on Linux or WSL2.
 - Check documents: `python3 scripts/check_docs.py`
 - Test: `python3 -m unittest discover tests`. The target tests need Zephyr in `~/zephyrproject` (or `ZEPHYR_WORKSPACE`); a skipped test has not passed.
 - Dashboard: in `web/`, `npm run check`, `npm test`, `npm run build`, and `npm run e2e`. They need Node.js and also run on Windows. See `web/README.md`.
+- Documentation site: in `site/`, `npm run build` and `npm test`. See `site/README.md`.
 
 ## Working rules
 

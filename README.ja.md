@@ -113,11 +113,13 @@ python3 scripts/check_docs.py          # 要求、機能、テスト、リンク
 python3 -m unittest discover tests     # テスト
 ```
 
-ダッシュボードの検査は別にあり、Node.jsが必要です。[web/README.md](web/README.md)(英語)を参照してください。GitHub Actionsでも、プルリクエストごとと`main`の更新時に、すべてを実行します。Zephyrがいらないテストは、Windowsでも実行します。
+ダッシュボードと文書のWebサイトの検査は別にあり、Node.jsが必要です。[web/README.md](web/README.md)と[site/README.md](site/README.md)(どちらも英語)を参照してください。GitHub Actionsでも、プルリクエストごとと`main`の更新時に、すべてを実行します。Zephyrがいらないテストは、Windowsでも実行します。
 
 作業を始める前に、[現在の状況](docs/STATUS.md)を読んでください。
 
 ## ドキュメント
+
+[Webサイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/README.ja/)なら、メニューからたどって読めます。
 
 - [Board側](docs/ja/board.md)と[Host側](docs/ja/host.md): このツールの使い方
 - [デモ](docs/ja/demos.md): ボードがなくても試せる、値が変わるアプリ

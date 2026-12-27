@@ -24,7 +24,7 @@
 | [F12](features/F12-large-firmware.md) | 値の多いFWへの対応 | 完了 |
 | [F13](features/F13-easy-setup.md) | 簡単な組み込み | 完了 |
 | [F14](features/F14-demo-apps.md) | 動きのあるデモ | 完了 |
-| [F15](features/F15-site.md) | 文書のWebサイト | 未着手 |
+| [F15](features/F15-site.md) | 文書のWebサイト | 作業中 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -32,7 +32,7 @@
 
 要求と仕様の見直しが終わった。矛盾の修正、要求への理由と非機能要求と対応環境の追加、足りない受け入れ条件とテストの追加、[F11](features/F11-target-choice.md)(接続先の選択と、取り違えの防止)、[F12](features/F12-large-firmware.md)(値の多いFWへの対応)まで済み、`v0.3.0`として公開した。
 
-ボードの到着を待つ間に、[F15](features/F15-site.md)(文書のWebサイト)を進める。仕様の案だけで、実装はまだ。[F14](features/F14-demo-apps.md)(動きのあるデモ)は終わった。
+ボードの到着を待つ間に、[F15](features/F15-site.md)(文書のWebサイト)を進める。サイトはできていて、残りは公開だけ。リポジトリの設定でGitHub Pagesを有効にし(配信元はGitHub Actions)、`main`にマージして、公開したサイトを確かめる。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -48,6 +48,7 @@
 | 計測機能の有無によるCPU使用率の差の測り方 | 実機で各機能が動いた後 |
 | `zri serve`を入れ替えた後も開いたままの、前の版の画面をどう扱うか([F09](features/F09-dashboard.md)) | APIの`format`を上げる前 |
 | `test_f05_target.py`のF05-2が、テストの同時実行中に一度だけ失敗した(2026-12-26)。QEMUで10 ms周期の平均が9.403 msになり、下限の9.5 msを下回った。原因は不明 | 再発したとき |
+| GitHub ActionsのTargetのチェックが、上限20分のうち17分27秒かかった(2026-12-27、PR #42)。2つに分けて同時に動かす案がある | 次にTargetのテストを増やす前 |
 | 要求の仮の数値(REQ-028からREQ-031、REQ-042、REQ-044) | F06で測った後 |
 | 版の違うHostで保存した結果と履歴を、読めるようにするか。今はどちらも、版が違うと理由を示して断る | どちらかの形式を変えるとき |
 | `test_f08_target.py`のスレッドのテストが、全テストの同時実行中に一度だけ失敗した(2026-12-26)。QEMUにつないだCLIが10秒で終わらなかった。CPUの混雑や使い捨ての接続では再現せず、原因は不明 | 再発したとき。テストが途中までの出力を報告する |
@@ -86,6 +87,7 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 新しいものを上に書きます。1回の作業につき1、2行にとどめます。
 
+- 2026-12-27: F15のサイトを`site/`に作り、文書を変えずに全ページを載せられることを確かめた。公開はまだ。
 - 2026-12-27: F14の後半。周期に遅れるデモ`late`と、起動が遅くなるデモ`slow_boot`を作った。文書の手順をQEMUとブラウザーで確かめ、テストの判定方法を混雑させて測って決めた([D-051](decisions.md))。実機では未確認。
 - 2026-12-27: F14の前半。負荷が変わるデモ`pipeline`と、メモリを返し忘れるデモ`leak`を作り、READMEの写真を`pipeline`で撮り直した。QEMUで確かめ、実機では未確認。
 - 2026-12-27: ツールの名前を「Runtime Inspector for Zephyr」に、リポジトリの名前を`runtime-inspector-for-zephyr`に変えた([D-050](decisions.md))。`zri`コマンドと`CONFIG_ZRI_`の設定名は変わらない。
