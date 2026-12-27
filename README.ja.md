@@ -99,8 +99,8 @@ flowchart TB
 
 | 項目 | 確認済み | 未確認 |
 |---|---|---|
-| OS | Ubuntu 24.04(WSL2を含む)、Windows 11、Windows Server 2025 | macOS、ほかのLinux |
-| Python | 3.12。追加のパッケージはいらない | 3.13以降(動く見込み) |
+| OS | Ubuntu 24.04(WSL2を含む)、Ubuntu 26.04とDebian 13(コンテナー)、Windows 11、Windows Server 2025 | macOS、ほかのLinux |
+| Python | 3.12、3.13、3.14。追加のパッケージはいらない | それより新しい版 |
 | ブラウザー | Chromium | Firefox、Safari |
 | Node.js(画面を自分でビルドする場合だけ) | 26 | 22から25(動く見込み) |
 
