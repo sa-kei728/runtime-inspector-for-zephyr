@@ -6,7 +6,13 @@ on:
   workflow_dispatch:
   workflow_call: # from release.yml
   pull_request: # only when the tests themselves change, because they take long
-    paths: [web/release/**, web/playwright.release.config.ts, .github/workflows/e2e.yml, .github/actions/**]
+    paths:
+      - web/release/**
+      - web/playwright.release.config.ts
+      - tests/host_cli.py # web/release/bench.py imports this and the next one
+      - tests/zephyr_target.py
+      - .github/workflows/e2e.yml
+      - .github/actions/**
 
 permissions:
   contents: read
