@@ -54,10 +54,10 @@ class Bench:
         """Build an app as docs/board.md says, only with a port of its own."""
         apps = ROOT / "target/samples", self.zephyr.WORKSPACE / "zephyr/samples"
         [source] = [folder / app for folder in apps if (folder / app).is_dir()]
-        with self.zephyr.reserved_port() as port:
-            forward = f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{port}-:4243"'
-            module = f"-DEXTRA_ZEPHYR_MODULES={ROOT / 'target'}"
-            elf = self.zephyr.build("qemu_x86", source, self.folder / name, module, forward, *options, snippets=("zri",))
+        port = self.zephyr.reserve_port(self.addCleanup)
+        forward = f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{port}-:4243"'
+        module = f"-DEXTRA_ZEPHYR_MODULES={ROOT / 'target'}"
+        elf = self.zephyr.build("qemu_x86", source, self.folder / name, module, forward, *options, snippets=("zri",))
         self.firmware[name] = {"elf": str(elf), "port": port}
         return self.firmware[name]
 
