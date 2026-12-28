@@ -39,6 +39,11 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(group, "test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}")
         self.assertEqual(cancel, "${{ github.event_name == 'pull_request' }}")
 
+    def test_the_rules_for_c_are_those_of_the_zephyr_of_the_tests(self):
+        [version] = re.findall(r"default: (v[\d.]+)", read(".github/actions/zephyr/action.yml"))
+        [rules] = re.findall(r"zephyrproject-rtos/zephyr\n +ref: (\S+)", read(".github/workflows/test.yml"))
+        self.assertEqual(rules, version)
+
     def test_external_actions_are_pinned(self):
         for path in [*ROOT.glob(".github/workflows/*.yml"), *ROOT.glob(".github/actions/*/action.yml")]:
             for action in re.findall(r"uses: ([^.\s]\S*)", path.read_text(encoding="utf-8")):

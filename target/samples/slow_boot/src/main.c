@@ -8,7 +8,7 @@
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 
-#define BLOCKS (IS_ENABLED(CONFIG_SLOW_BOOT_CHECK_ALL) ? 10 : 1)
+#define BLOCKS             (IS_ENABLED(CONFIG_SLOW_BOOT_CHECK_ALL) ? 10 : 1)
 #define CHECK_US_PER_BLOCK 4000
 
 /* The waits stand for the work with the hardware. */

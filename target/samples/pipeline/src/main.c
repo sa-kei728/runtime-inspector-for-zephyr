@@ -10,7 +10,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/stats/stats.h>
 
-#define PERIOD_MS 10
+#define PERIOD_MS     10
 #define PHASE_SECONDS 15
 
 #define MOST_SAMPLES 32 /* in the average */
@@ -19,7 +19,7 @@
 struct phase {
 	uint32_t process_us; /* of CPU time in each period */
 	uint32_t send_us;
-	size_t samples;      /* in the average */
+	size_t samples; /* in the average */
 	size_t result_bytes;
 };
 
@@ -113,7 +113,8 @@ static void process(void *p1, void *p2, void *p3)
 		kept[count++] = sample;
 		k_busy_wait(phase->process_us); /* stands for the calculation */
 
-		result = k_heap_alloc(&results_heap, sizeof(*result) + phase->result_bytes, K_NO_WAIT);
+		result = k_heap_alloc(&results_heap, sizeof(*result) + phase->result_bytes,
+				      K_NO_WAIT);
 		if (result == NULL) {
 			STATS_INC(pipeline, dropped);
 			continue;

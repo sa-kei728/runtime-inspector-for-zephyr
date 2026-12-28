@@ -4,7 +4,7 @@
 
 - [ ] Dependabotのプルリクエストを確かめ、チェックが通ったものをマージした
 - [ ] Dependabotの警告と、`web/`と`site/`の`npm audit`が0件である
-- [ ] Dependabotが見ないものを確かめた: ワークフローのNode.jsとUbuntuとWindowsの版、`site/package.json`の`overrides`、`.claude/settings.json`のpstackの版
+- [ ] Dependabotが見ないものを確かめた: ワークフローのNode.jsとUbuntuとWindowsの版、`site/package.json`の`overrides`、`web/package.json`がESLintのために入れるTypeScript 6、`.claude/settings.json`のpstackの版
 
 ### 対応環境
 
