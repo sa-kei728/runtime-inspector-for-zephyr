@@ -55,7 +55,8 @@ int zri_transport_receive(char *buffer, size_t size, int timeout_ms)
 	size_t received = 0;
 
 	while (true) {
-		while (received < size && uart_poll_in(uart, (unsigned char *)&buffer[received]) == 0) {
+		while (received < size &&
+		       uart_poll_in(uart, (unsigned char *)&buffer[received]) == 0) {
 			received++;
 		}
 		if (received > 0 || k_uptime_get() >= end) {

@@ -4,7 +4,7 @@
 
 #include <zri/boot.h>
 
-#define STACK_SIZE 1024
+#define STACK_SIZE      1024
 #define DEEP_STACK_SIZE 2048
 
 static void wait_forever(void *p1, void *p2, void *p3)

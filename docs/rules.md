@@ -3,7 +3,7 @@
 このプロジェクトのルールの一覧です。作り始めてから、公開した後の保守までを扱います。
 
 - 1から7は、すでにほかの文書で決めたルールの要約です。詳しい手順は「正本」の列の文書にあり、食い違ったら正本に従います。
-- 8から12の保守のルールは、この文書が正本です。
+- 8から12の保守のルールと、14のコードの保守は、この文書が正本です。
 - AIエージェントは[AGENTS.md](../AGENTS.md)を毎回読みます。AIに守らせるルールは、そこにも短く書きます。
 
 個人で開発しているツールなので、担当者と返答の期限は決めません。
@@ -133,11 +133,12 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 
 ## 10. 部品とGitHub Actionsの更新
 
-- `web/`と`site/`のnpmの部品と、GitHub Actionsは、[Dependabot](../.github/dependabot.yml)が月に1回、まとめて更新のプルリクエストを作ります。
+- `web/`と`site/`のnpmの部品、検査に使うPythonの部品(`scripts/requirements.txt`)、GitHub Actionsは、[Dependabot](../.github/dependabot.yml)が月に1回、まとめて更新のプルリクエストを作ります。
 - 自動ではマージしません。チェックが通ったものを、定期点検のときにまとめて確かめます。大きな版の変更は、変更点も読みます。
 - 通らないときは、原因の部品だけを外します。後で直すなら、Taskのissueを作ります。
 - 既知の脆弱性を直す更新は、月に1回を待たずに届きます。届いたら先に確かめます。
 - Docusaurusを上げるときは、`site/package.json`の`overrides`をいったん外し、まだ要るものだけを戻します([D-052](decisions.md))。
+- `web/package.json`には、TypeScriptが2つあります。型の検査は7、ESLintは6を使います。typescript-eslintが7に対応したら、6を外します。
 - Hostには、Pythonの標準ライブラリ以外の部品を加えません([D-032](decisions.md))。
 
 ### Zephyrの更新
@@ -215,3 +216,42 @@ gh api repos/sa-kei728/AgentDevelopment/compare/328485a3d2...main --jq '.commits
 - 合わないものは取り込みません。このプロジェクトのルールと食い違うときは、利用者に確かめます。
 - [設定](#12-githubの設定)の表が変わったときは、GitHubの設定も変えます。マージしただけでは変わりません。
 - 単独のプルリクエストにします。上のコミットを2か所とも直し、取り込まなかったものと理由を書きます。
+
+## 14. コードの保守
+
+| ルール | 確かめ方 |
+|---|---|
+| 1つの関数の複雑度は10までにする | PythonはRuff、TypeScriptはESLint。Cは差分を読んで確かめる |
+| `host/`と`scripts/`の関数には、引数と戻り値の型を書く。テストの関数には求めない | mypy |
+| TypeScriptで`any`を使わず、型の分からない値をそのまま使わない | ESLint |
+| Cは、Zephyrの書式とコーディング規則に合わせる | clang-formatとcheckpatch |
+| 同じ値を2つの言語に書くときは、食い違うと失敗するテストを付ける。1つの言語の中では、1か所にだけ書く | 差分を読んで確かめる |
+
+検査は、CIの`Code`と`Dashboard`が行います。手元では、WSL2で次のように動かします。Cの書式は、`clang-format -i`に`--style=file:<Zephyrのフォルダー>/.clang-format`を付けて直せます。
+
+```sh
+~/zephyrproject/.venv/bin/pip install -r scripts/requirements.txt  # 初回と、版が変わったとき
+source ~/zephyrproject/.venv/bin/activate
+python3 scripts/check_code.py
+cd web && npm run lint
+```
+
+### 前からある例外
+
+検査を入れる前からあった問題は、次の3か所に残しています。新しい問題を通すために、ここへ加えてはいけません。例外にする理由があるときは、その場所に理由を書きます。
+
+| 場所 | 残っているもの | 減らしたとき |
+|---|---|---|
+| `scripts/type_errors.json` | 型のエラーの数([#177](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/177)) | `python3 scripts/check_code.py --update` |
+| `web/eslint-suppressions.json` | ESLintの問題の数 | `npm run lint -- --prune-suppressions` |
+| `# noqa: C901` | 複雑度が10を超えるPythonの関数([#179](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/179)) | その行の`# noqa: C901`を消す |
+
+### VS Code
+
+定義への移動と補完は、このリポジトリのフォルダーをWSL2の側で開くと働きます。推奨の拡張機能は、開いたときに案内されます。Pythonの環境には`~/zephyrproject/.venv`を選びます。
+
+Cの補完には、ビルドで作られる`compile_commands.json`が要ります。`~/zephyrproject`で一度ビルドします。Kconfigか対象のソースの一覧を変えたら、作り直します。
+
+```sh
+west build -b qemu_x86 -d <このリポジトリ>/build/vscode <このリポジトリ>/target/app
+```

@@ -2,7 +2,7 @@
 
 #include <zephyr/kernel.h>
 
-#define PERIOD_MS 10
+#define PERIOD_MS  10
 #define WORK_US    (IS_ENABLED(CONFIG_USAGE_MORE) ? 3000 : 1000)
 #define STACK_USED (IS_ENABLED(CONFIG_USAGE_MORE) ? 1100 : 300)
 #define HEAP_USED  (IS_ENABLED(CONFIG_USAGE_MORE) ? 1500 : 500)

@@ -1,0 +1,20 @@
+# Settings of the tools that scripts/check_code.py runs. The Host itself needs no build and no package.
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+extend-select = ["C901", "RUF100"]
+external = ["E402"] # Ruff allows an import after a change of sys.path, but other tools ask for the comment.
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.mypy]
+files = ["host/zri", "scripts"]
+mypy_path = "host"
+python_version = "3.12"
+platform = "linux"
+check_untyped_defs = true
+disallow_untyped_defs = true

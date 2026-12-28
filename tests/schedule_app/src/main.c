@@ -48,7 +48,8 @@ int main(void)
 
 	zri_app_ready();
 	for (int i = 0;; i++) {
-		zsock_sendto(sock, "x", 1, 0, (const struct net_sockaddr *)&address, sizeof(address));
+		zsock_sendto(sock, "x", 1, 0, (const struct net_sockaddr *)&address,
+			     sizeof(address));
 		if (i % 10 == 0) { /* Each character is several events. */
 			LOG_INF("sent %d", i);
 		}

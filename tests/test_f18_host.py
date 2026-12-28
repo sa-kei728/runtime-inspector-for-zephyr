@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from host_cli import HOST_DIR, Backend, FakeTargetTest, finish, run_compare, run_host
-from test_f02_host import BEAT, BUILD, HELLO, boot_messages, elf, line
+from test_f02_host import BUILD, HELLO, elf, line
 from test_f03_host import SAVED as SAVED_BOOT
 from test_f04_host import sample, thread
 from test_f07_host import OBJECT, heap, look, metric

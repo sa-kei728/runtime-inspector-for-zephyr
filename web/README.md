@@ -19,9 +19,12 @@ Restart `zri serve` after each build, because it reads the files only once.
 
 ```sh
 npm run check   # types
+npm run lint    # rules for the code
 npm test        # parts of the page, without a browser
 npm run e2e     # the built page in a real browser, with zri serve
 ```
+
+`npm run lint` runs ESLint, which needs TypeScript 6. The types are checked with TypeScript 7, so `package.json` has both, under the [names that Microsoft suggests](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). `eslint-suppressions.json` has the problems from before there was this check. When you fix one of them, run `npm run lint -- --prune-suppressions`. Do not add new ones.
 
 `npm run e2e` takes about two minutes. Most of it is the test of a firmware with many values, which runs alone after the others because it measures times. After you change how the page draws or updates values, run that test with the real limits. It takes about 12 minutes, and nothing else should run on the computer:
 
