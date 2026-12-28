@@ -21,7 +21,7 @@ With the package, type `zri`. With the archive of a release or a clone, type `py
 | [`compare`](#zri-compare) | shows what got slower, or uses more |
 | [`completion`](#zri-completion) | writes the completion of a shell |
 
-No command prints JSON. `boot --save` and `usage --save` write JSON files: see [F03](../features/F03-compare.md) and [F18](../features/F18-compare-usage.md) (Japanese) until `files.md` is written.
+No command prints JSON. `boot --save` and `usage --save` write JSON files, which [Files that the host saves](files.md#result-files) describes.
 
 ## Options of every command
 
@@ -109,9 +109,9 @@ It also takes the [connection options](#connection-options).
 
 ### `zri trace`
 
-Records what the threads and interrupts do, and saves a new folder with the data of the trace (`channel0_0`), its description (`metadata`), and `trace.json`, which [ui.perfetto.dev](https://ui.perfetto.dev) opens. The firmware needs [`CONFIG_ZRI_TRACE`](target.md#trace-recorder).
+Records what the threads and interrupts do, and saves it in a new [trace folder](files.md#trace-folder), with a file that [ui.perfetto.dev](https://ui.perfetto.dev) opens. The firmware needs [`CONFIG_ZRI_TRACE`](target.md#trace-recorder).
 
-The Zephyr of `--zephyr` or `ZEPHYR_BASE` is needed, and its version has to be that of the firmware. An existing folder of `--save` is an error. The command waits for the trace for the time of `--ms` plus that of `--timeout`. When the trace cannot be decoded or converted, the data stays in the folder.
+The Zephyr of `--zephyr` or `ZEPHYR_BASE` is needed, and its version has to be that of the firmware. The command waits for the trace for the time of `--ms` plus that of `--timeout`.
 
 It also takes the [connection options](#connection-options).
 
@@ -136,7 +136,7 @@ It also takes the [connection options](#connection-options).
 | `--zephyr FOLDER` | no | `ZEPHYR_BASE` | folder | Source tree of the Zephyr version that the firmware was built with. Without it, the [environment variable](#environment-variables) is used |
 | `--elf FILE` | no | - | file | Firmware file of the build that runs, to show names |
 | `--http-port N` | no | `8243` | integer, 0 to 65535 | Port of the page on `127.0.0.1`. 0 takes any free port |
-| `--history FILE` | no | `~/.local/share/zri/history.sqlite`. Windows: `%LOCALAPPDATA%\zri\history.sqlite` | file | Keep the metrics and the threads in this file. See the [environment variables](#environment-variables) |
+| `--history FILE` | no | `~/.local/share/zri/history.sqlite`. Windows: `%LOCALAPPDATA%\zri\history.sqlite` | file | Keep the metrics and the threads in this [history file](files.md#history). See the [environment variables](#environment-variables) |
 | `--history-limit MB` | no | `1000` | integer, 1 to 1000000 | Delete the oldest data when the history gets larger than this many megabytes |
 | `--no-history` | no | - | - | Do not keep a history |
 
@@ -152,9 +152,9 @@ Shows the shortest, average, and longest time between the starts of a thread in 
 
 ### `zri compare`
 
-Shows what got slower, or uses more, between two saved results. It needs no target. Both files have to be made by the same command. It reads files that an older version of `zri` saved.
+Shows what got slower, or uses more, between two saved results. It needs no target. Both files have to be made by the same command. [Files that the host saves](files.md#result-files) says which files it can read.
 
-A time, or the use of memory, is worse when it grew by more than **both** of its limits, and the use of the CPU when it grew by more than its limit. A boot is also worse when the old firmware was ready and the new one was not. Warnings, such as two different boards, do not change the [exit code](#exit-codes). When the new usage result lacks the threads or the heaps that the old one has, the exit code is 1, also when something else is worse.
+A time, or the use of memory, is worse when it grew by more than **both** of its limits, and the use of the CPU when it grew by more than its limit. A boot is also worse when the old firmware was ready and the new one was not. Warnings, such as two different boards, do not change the [exit code](#exit-codes). A thread or a heap that only one of two usage results has is listed as added or removed, and does not change the exit code. The exit code is 1, also when something else is worse, only when the new result has no thread data at all, or no heap data at all, though the old one has it: [`threads` or `heaps`](files.md#usage) is `null`.
 
 | Argument | Required | Default | Values | What it is |
 |---|---|---|---|---|
@@ -177,13 +177,15 @@ Writes to the standard output what bash or zsh needs to complete the command `zr
 
 | Code | When |
 |---|---|
-| 0 | The command did what it was asked. `compare` found nothing worse. A command that runs until Ctrl+C was ended with it (Linux) |
+| 0 | The command did what it was asked. `compare` found nothing worse. Or Ctrl+C ended the command, whichever it was (Linux) |
 | 1 | An error, with its reason on the standard error: the target cannot be reached or is silent, a file cannot be read or written, the firmware does not report what was asked for, and so on. Also when `compare` cannot judge, and when `serve` stops because of a fault of its own |
 | 2 | The command line is wrong: an unknown command or option, a missing argument, a value out of its range, or `--save` of `boot` or `usage` without `--elf` |
 | 3 | `compare` found something worse than the limits allow |
 | 120 | The output could not be written to the end, because the program that reads it from a pipe, such as `head`, had closed it (Linux) |
 
-Warnings and errors go to the standard error. On Windows, Ctrl+C ends `zri` at once, with the status that Windows gives such a program, not with 0.
+Warnings and errors go to the standard error.
+
+On Linux, Ctrl+C gives 0 also when the command was not done: `boot`, `usage`, and `trace` end with 0 even when they have not shown or saved a result yet. A script cannot take 0 to mean that there is a result. On Windows, Ctrl+C ends `zri` at once, with the status that Windows gives such a program, not with 0.
 
 ## Environment variables
 
