@@ -2,7 +2,7 @@
 // menu of languages leads to the same page in the other one.
 
 const ONLY_ENGLISH = ["docs/releases/**/*.md", "web/README.md", "site/README.md"];
-const ONLY_JAPANESE = ["docs/{requirements,architecture,decisions,e2e,rules,STATUS}.md", "docs/features/*.md"];
+const ONLY_JAPANESE = ["docs/{requirements,architecture,decisions,e2e,rules,STATUS}.md", "docs/{features,decisions}/*.md"];
 
 /** The files of each language. A document that exists in one language only is in both, with that in its menu. */
 export const DOCUMENTS = {
@@ -18,4 +18,4 @@ export const isIn = (language, file, matches) => DOCUMENTS[language].some((patte
 
 /** Return the language of a text, which is not always that of the site around it. */
 export const languageOf = (file) =>
-  /^(README\.ja\.md|docs\/(ja|features)\/.*|docs\/(requirements|architecture|decisions|e2e|rules|STATUS)\.md)$/.test(file) ? "ja" : "en";
+  /^(README\.ja\.md|docs\/(ja|features|decisions)\/.*|docs\/(requirements|architecture|decisions|e2e|rules|STATUS)\.md)$/.test(file) ? "ja" : "en";

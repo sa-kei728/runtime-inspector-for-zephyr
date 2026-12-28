@@ -83,14 +83,14 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 | 全体の仕組み | [全体仕様](architecture.md) |
 | 各機能の動作と受け入れ条件 | [features/](features/) |
 | リリースの前に確かめること | [E2Eテスト仕様書](e2e.md) |
-| なぜそう決めたのか | [決定記録](decisions.md) |
+| なぜそう決めたのか | [決定記録](decisions.md)。新しいものは[decisions/](decisions/) |
 | 開発、リリース、保守のルール | [開発と運用のルール](rules.md) |
 | このツールの使い方 | [Board側](ja/board.md)、[Host側](ja/host.md)、[デモ](ja/demos.md) |
 | 既存ツールの使い方 | [手引き](ja/guide/README.md) |
 
 ## 作業記録
 
-新しいものを上に書きます。1回の作業につき1、2行にとどめます。
+issueのない作業だけを、新しいものを上にして、1回につき1、2行で書きます。issueのある作業は、issueとプルリクエストに残ります([ルール](rules.md#変更の記録))。
 
 - 2026-12-28: 起動中に32ビットのカウンターが一周しても、`zri boot`が正しい時間を表示するようにした([F02](features/F02-boot-time.md)のF02-9、[D-079](decisions.md)、[issue #123](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/123))。`native_sim`で確かめ、実機では未確認。
 - 2026-12-28: `v0.8.1`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。
