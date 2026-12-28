@@ -3,7 +3,6 @@
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 from pathlib import Path
 
 from host_cli import (
@@ -18,7 +17,7 @@ from host_cli import (
     start_host,
     start_zri,
 )
-from zephyr_target import WORKSPACE, build, in_one_of, needs_zephyr, reserved_port, start_in_qemu
+from zephyr_target import WORKSPACE, build, in_one_of, needs_zephyr, reserve_port, start_in_qemu
 
 MODULE = Path(__file__).resolve().parent.parent / "target"
 SAMPLES = MODULE / "samples"
@@ -72,18 +71,17 @@ class DemoTest(unittest.TestCase):
             "late_fixed": LATE_LOOKS,
         }
         with ThreadPoolExecutor() as pool:
-            with ExitStack() as reserved:
-                cls.ports = {name: reserved.enter_context(reserved_port()) for name in demos}
+            cls.ports = {name: reserve_port(cls.addClassCleanup) for name in demos}
 
-                def start_build(name, sample, *options):
-                    return pool.submit(
-                        build, "qemu_x86", SAMPLES / sample, Path(tmp.name, name), f"-DEXTRA_ZEPHYR_MODULES={MODULE}",
-                        f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{cls.ports[name]}-:4243"',
-                        *options, snippets=("zri",),
-                    )  # fmt: skip
+            def start_build(name, sample, *options):
+                return pool.submit(
+                    build, "qemu_x86", SAMPLES / sample, Path(tmp.name, name), f"-DEXTRA_ZEPHYR_MODULES={MODULE}",
+                    f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{cls.ports[name]}-:4243"',
+                    *options, snippets=("zri",),
+                )  # fmt: skip
 
-                builds = {name: start_build(name, *demo) for name, demo in demos.items()}
-                elfs = {name: found.result() for name, found in builds.items()}
+            builds = {name: start_build(name, *demo) for name, demo in demos.items()}
+            elfs = {name: found.result() for name, found in builds.items()}
             cls.elfs = elfs
 
             def look(name):

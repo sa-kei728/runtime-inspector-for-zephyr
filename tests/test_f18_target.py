@@ -4,11 +4,10 @@ import json
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 from pathlib import Path
 
 from host_cli import run_compare, run_host
-from zephyr_target import build, in_one_of, needs_zephyr, reserved_port, start_in_qemu
+from zephyr_target import build, in_one_of, needs_zephyr, reserve_port, start_in_qemu
 
 APP = Path(__file__).resolve().parent / "usage_app"
 MODULE = Path(__file__).resolve().parent.parent / "target"
@@ -31,17 +30,16 @@ class UsageTest(unittest.TestCase):
         cls.directory = Path(tmp.name)
         apps = {"plain": (), "more": ("-DCONFIG_USAGE_MORE=y",)}
         with ThreadPoolExecutor() as pool:
-            with ExitStack() as reserved:
-                cls.ports = {name: reserved.enter_context(reserved_port()) for name in apps}
-                builds = {
-                    name: pool.submit(
-                        build, "qemu_x86", APP, cls.directory / name, f"-DEXTRA_ZEPHYR_MODULES={MODULE}",
-                        f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{cls.ports[name]}-:4243"',
-                        *options, snippets=("zri",),
-                    )
-                    for name, options in apps.items()
-                }  # fmt: skip
-                cls.elfs = {name: found.result() for name, found in builds.items()}
+            cls.ports = {name: reserve_port(cls.addClassCleanup) for name in apps}
+            builds = {
+                name: pool.submit(
+                    build, "qemu_x86", APP, cls.directory / name, f"-DEXTRA_ZEPHYR_MODULES={MODULE}",
+                    f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{cls.ports[name]}-:4243"',
+                    *options, snippets=("zri",),
+                )
+                for name, options in apps.items()
+            }  # fmt: skip
+            cls.elfs = {name: found.result() for name, found in builds.items()}
             more = pool.submit(cls.measure, "more")
             cls.plain = [cls.measure("plain") for _ in range(2)]
             cls.more = more.result()

@@ -4,13 +4,12 @@ import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
 from host_cli import Backend
-from zephyr_target import build, needs_zephyr, reserved_port, start_in_qemu
+from zephyr_target import build, needs_zephyr, reserve_port, start_in_qemu
 
 MODULE = Path(__file__).resolve().parent.parent / "target"
 DEMOS = {
@@ -31,18 +30,17 @@ class DemoTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         with ThreadPoolExecutor() as pool:
-            with ExitStack() as reserved:
-                ports = {name: reserved.enter_context(reserved_port()) for name in DEMOS}
-                builds = {
-                    name: pool.submit(
-                        build, "qemu_x86", MODULE / "samples" / sample, Path(tmp.name, name),
-                        f"-DEXTRA_ZEPHYR_MODULES={MODULE}",
-                        f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{ports[name]}-:4243"',
-                        *options, snippets=("zri",),
-                    )
-                    for name, (sample, *options) in DEMOS.items()
-                }  # fmt: skip
-                elfs = {name: found.result() for name, found in builds.items()}
+            ports = {name: reserve_port(cls.addClassCleanup) for name in DEMOS}
+            builds = {
+                name: pool.submit(
+                    build, "qemu_x86", MODULE / "samples" / sample, Path(tmp.name, name),
+                    f"-DEXTRA_ZEPHYR_MODULES={MODULE}",
+                    f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{ports[name]}-:4243"',
+                    *options, snippets=("zri",),
+                )
+                for name, (sample, *options) in DEMOS.items()
+            }  # fmt: skip
+            elfs = {name: found.result() for name, found in builds.items()}
 
             cleanups = SimpleNamespace(addCleanup=cls.addClassCleanup)
 

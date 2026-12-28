@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from host_cli import Change, run_compare, run_host, shown_changes
-from zephyr_target import build, needs_zephyr, reserved_port, start_target
+from zephyr_target import build, needs_zephyr, reserve_port, start_target
 
 APP = Path(__file__).resolve().parent / "boot_app"
 
@@ -18,7 +18,8 @@ class CompareTest(unittest.TestCase):
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
-        with reserved_port() as cls.port, ThreadPoolExecutor() as pool:
+        cls.port = reserve_port(cls.addClassCleanup)
+        with ThreadPoolExecutor() as pool:
             options = [f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}", "-DCONFIG_TRACING_USER=y"]
             before = pool.submit(build, "native_sim", APP, Path(tmp.name, "before"), *options)
             slower = pool.submit(
