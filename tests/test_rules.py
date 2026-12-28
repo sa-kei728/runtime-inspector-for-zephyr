@@ -31,6 +31,14 @@ class RulesTest(unittest.TestCase):
         self.assertIn("issues?state=open&creator=github-actions%5Bbot%5D", workflow)
         self.assertNotRegex(workflow, r"\$\(gh issue list")
 
+    def test_only_a_pull_request_replaces_its_older_tests(self):
+        """GitHub cancels a run that waits in a group when the next one comes, even without cancel-in-progress."""
+        [group, cancel] = re.findall(
+            r"(?m)^concurrency:\n  group: (.+)\n  cancel-in-progress: (.+)$", read(".github/workflows/test.yml")
+        )[0]
+        self.assertEqual(group, "test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}")
+        self.assertEqual(cancel, "${{ github.event_name == 'pull_request' }}")
+
     def test_external_actions_are_pinned(self):
         for path in [*ROOT.glob(".github/workflows/*.yml"), *ROOT.glob(".github/actions/*/action.yml")]:
             for action in re.findall(r"uses: ([^.\s]\S*)", path.read_text(encoding="utf-8")):
