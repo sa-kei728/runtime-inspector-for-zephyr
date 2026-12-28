@@ -133,4 +133,6 @@ export async function choose(page: Page, port: number) {
   await page.getByRole("button", { name: "Connect" }).click();
 }
 
-export const go = (page: Page, screen: string) => page.getByRole("link", { name: screen, exact: true }).click();
+// The help also has links with the names of the screens.
+export const go = (page: Page, screen: string) =>
+  page.getByRole("banner").getByRole("link", { name: screen, exact: true }).click();

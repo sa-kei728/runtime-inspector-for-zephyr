@@ -30,7 +30,7 @@ export interface Help {
   open: (screen: string) => string;
   headings: { values: string; reading: string; table: string; sees: string; means: string; next: string };
   screens: Record<"overview" | "metrics" | "threads" | "history" | "boot" | "trace", HelpScreen>;
-  /** More about each kind of metrics, after its short text in about. */
+  /** More about each kind of metrics, after its short texts in about. */
   sources: Record<"cpu" | "heap" | "slab" | "stats" | "net", string[]>;
 }
 
@@ -291,6 +291,7 @@ function helpEn(t: Messages): Help {
     sources: {
       cpu: [
         "It is the average between the last two reports, so a short peak does not show.",
+        "Waiting means that Zephyr runs its idle thread.",
         `The ${t.nav.threads} screen shows which threads had the time. native_sim cannot measure it.`,
       ],
       heap: [
@@ -303,7 +304,7 @@ function helpEn(t: Messages): Help {
       ],
       stats: ["Some values only count up, and others go up and down. Zephyr does not say which."],
       net: [
-        "The traffic of this tool is counted too, so the numbers grow even when the application sends nothing.",
+        "Because the traffic of this tool is counted, the numbers grow even when the application sends nothing.",
         "Values that are 0 are hidden until you choose to show them.",
       ],
     },
@@ -383,29 +384,36 @@ export const en = {
     stats: "Statistics of the application and drivers",
     net: "Network",
   },
-  // What each kind of metrics is, and when to watch out. Short, so that headings can say it too.
+  // What each kind of metrics is, when to watch out, and what the words of its table say. The headings of the metrics
+  // show these to beginners (docs/features/F22-metric-hints.md), so a term is explained where it is used.
   about: {
     cpu: {
-      what: "The share of the time that a CPU ran something other than the idle thread.",
-      watch: "Watch out when it stays near 100%: threads of low priority may then run late, or not at all.",
+      what: "The share of the time that a CPU was working, not waiting for something to do.",
+      watch: "Watch out when it stays near 100%: work of low priority (the rank that says what runs first) may then run late, or not at all.",
+      columns: "“Load” is this share, for each CPU.",
     },
     heap: {
-      what: "Memory that code takes and gives back in pieces of any size, for example with k_malloc().",
-      watch: "Watch out when the free memory keeps falling and does not come back, or gets close to 0.",
+      what: "Memory that a program borrows while it runs, as much as it needs each time, and gives back afterwards.",
+      watch: "Watch out when the free memory keeps falling and does not come back: something may not be given back. Close to 0, the next request may fail.",
+      columns: "“Used” is what is borrowed now, “Free” is what is left, and “Most used” is the most that was used at one time since the start.",
     },
     slab: {
-      what: "Blocks of one size, set aside in advance, that code takes and gives back one at a time.",
-      watch: "Watch out when the use reaches 100%: the next allocation then fails, or waits for a free block.",
+      what: "Memory cut in advance into blocks (pieces) of one size, which a program borrows and gives back one at a time.",
+      watch: "Watch out when the use reaches 100%: the next request for a block then fails, or waits until a block is given back.",
+      columns: "“Used” is what is borrowed now, “Free” is what is left, and “Most used” is the most that was used at one time since the start.",
     },
     stats: {
-      what: "Numbers that the application and the drivers register with Zephyr's STATS. The code that registers one decides what it means.",
+      what: "Counts and amounts that the application and the drivers (programs that run devices, such as sensors) register with STATS, a list of such numbers in Zephyr. The program that registers one decides what it means.",
       watch: "Watch out when a count of errors grows, or a count of work stands still although there is work.",
+      columns: "“Change” is the difference from the report before, that is, from the values that the target sent last time.",
     },
     net: {
-      what: "The traffic and the errors that Zephyr counts for each network interface.",
-      watch: "Watch out when errors, dropped packets, or segments sent again keep growing.",
+      what: "How much each network interface (a connection to a network, such as Ethernet) sent and received, and how many errors it had. The traffic of this tool is counted too.",
+      watch: "Watch out when the errors, the data thrown away (dropped), or the data sent again keep growing.",
+      columns: "“Change” is the difference from the report before, that is, from the values that the target sent last time.",
     },
   },
+  hint: (title: string) => `About ${title}`,
   help: helpEn,
   metrics: {
     trend: "Trend",
@@ -879,6 +887,7 @@ function helpJa(t: Messages): Help {
     sources: {
       cpu: [
         "直近の2回の報告の間の平均なので、短い間の山は見えません。",
+        "処理を待っている間、Zephyrはアイドルスレッドを動かします。",
         `時間を使ったスレッドは、${t.nav.threads}の画面で分かります。native_simでは測れません。`,
       ],
       heap: [
@@ -891,7 +900,7 @@ function helpJa(t: Messages): Help {
       ],
       stats: ["増え続ける値と、増減する値があります。Zephyrは、どちらかを区別しません。"],
       net: [
-        "このツールの通信も数えるので、アプリが何も送らなくても増えます。",
+        "このツールの通信も数えるので、アプリが何も送らなくても値が増えます。",
         "0の値は、表示を選ぶまで隠します。",
       ],
     },
@@ -970,26 +979,32 @@ export const ja: Messages = {
   },
   about: {
     cpu: {
-      what: "CPUが、アイドルスレッド以外を実行していた時間の割合です。",
-      watch: "100%近くが続くときは注意してください。優先度の低いスレッドが遅れるか、動けなくなるかもしれません。",
+      what: "CPUが、することを待たずに、処理をしていた時間の割合です。",
+      watch: "100%近くが続くときは注意してください。優先度(どれを先に動かすかの順位)の低い処理が遅れるか、動けなくなるかもしれません。",
+      columns: "「負荷」は、CPUごとのこの割合です。",
     },
     heap: {
-      what: "コードが、k_malloc()などで好きな大きさだけ確保し、返して使うメモリです。",
-      watch: "空きが減り続けて戻らないときや、0に近いときは注意してください。",
+      what: "プログラムが、動作中に必要な大きさだけ借りて、使い終わったら返すメモリです。",
+      watch: "空きが減り続けて戻らないときは、返し忘れを疑ってください。0に近いときは、次に借りようとして失敗するかもしれません。",
+      columns: "「使用中」は今借りている量、「空き」は残りの量、「最大使用量」は起動してから一度に使った量のうち、最も多いものです。",
     },
     slab: {
-      what: "あらかじめ用意した同じ大きさのブロックを、コードが1つずつ確保し、返して使うメモリです。",
-      watch: "使用率が100%のときは注意してください。次の確保は失敗するか、ブロックが空くまで待ちます。",
+      what: "前もって同じ大きさのブロック(区切り)に分けておき、プログラムが1個ずつ借りて返すメモリです。",
+      watch: "使用率が100%のときは注意してください。次にブロックを借りようとすると、失敗するか、返されるまで待ちます。",
+      columns: "「使用中」は今借りている量、「空き」は残りの量、「最大使用量」は起動してから一度に使った量のうち、最も多いものです。",
     },
     stats: {
-      what: "アプリやドライバーが、ZephyrのSTATSに登録した値です。何を表すかは、登録したコードが決めます。",
+      what: "アプリやドライバー(センサーなどの機器を動かすプログラム)が、STATS(Zephyrが持つ、そのような数の一覧)に登録した回数や量です。何を表すかは、登録したプログラムが決めます。",
       watch: "エラーの件数が増えるときや、仕事があるのに処理の件数が増えないときは注意してください。",
+      columns: "「変化」は、1つ前の報告(Targetが前回送った値)からの差です。",
     },
     net: {
-      what: "Zephyrがネットワークインターフェースごとに数える、通信の量とエラーです。",
-      watch: "エラー、破棄したパケット、再送したセグメントが増え続けるときは注意してください。",
+      what: "ネットワークインターフェース(イーサネットなど、ネットワークへの出入り口)ごとの、送受信した量とエラーの数です。このツール自身の通信も含みます。",
+      watch: "エラー、捨てたデータ、送り直したデータの数が増え続けるときは注意してください。",
+      columns: "「変化」は、1つ前の報告(Targetが前回送った値)からの差です。",
     },
   },
+  hint: (title) => `${title}の説明`,
   help: helpJa,
   metrics: {
     trend: "推移",

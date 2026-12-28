@@ -10,8 +10,10 @@ on:
 permissions:
   contents: read
 
+# A pull request needs only its newest test. Every other run has a group of its own (D-171): GitHub cancels a run that
+# waits in a group when the next one comes, and the next one on main may leave out the tests.
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
