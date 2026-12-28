@@ -11,6 +11,7 @@
 #include <zri/boot.h>
 
 #include "boot.h"
+#include "json.h"
 
 struct step {
 	const struct init_entry *entry;
@@ -163,6 +164,20 @@ static const char *moment_or_null(char buffer[CYCLES_SIZE], const struct moment 
 		moment->cycles);
 }
 
+/* The length of the name is limited, so that every message fits and stays valid JSON. */
+#define DEVICE_NAME_SIZE (48 + 1)
+
+static void copy_device_name(char copy[DEVICE_NAME_SIZE], const char *name)
+{
+	size_t i = 0;
+
+	while (i < DEVICE_NAME_SIZE - 1 && name[i] != '\0') {
+		copy[i] = zri_json_char(name[i]);
+		i++;
+	}
+	copy[i] = '\0';
+}
+
 static void format_step(char *line, size_t size, const struct step *step)
 {
 	static const char *const levels[] = {
@@ -180,12 +195,15 @@ static void format_step(char *line, size_t size, const struct step *step)
 	const bool trusted = is_trusted(step->level, step->start);
 	char start[CYCLES_SIZE];
 	char end[CYCLES_SIZE];
+	char name[DEVICE_NAME_SIZE] = "null";
 
-	/* The length of the name is limited, so that every message fits and stays valid JSON. */
+	if (dev != NULL) {
+		copy_device_name(name, dev->name);
+	}
 	snprintk(line, size,
 		 "{\"type\": \"init\", \"level\": \"%s\", \"fn\": %" PRIuPTR
-		 ", \"dev\": %s%.48s%s, \"start\": %s, \"end\": %s, \"result\": %d}\n",
-		 levels[step->level], fn, quote, dev != NULL ? dev->name : "null", quote,
+		 ", \"dev\": %s%s%s, \"start\": %s, \"end\": %s, \"result\": %d}\n",
+		 levels[step->level], fn, quote, name, quote,
 		 cycles_or_null(start, trusted, step->start),
 		 cycles_or_null(end, trusted, step->end), step->result);
 }

@@ -107,7 +107,7 @@ One initialization step. The steps come in the order in which they ran.
 |---|---|---|---|
 | `level` | `string` | One of the levels below | Initialization level of Zephyr |
 | `fn` | `integer` | `0–2^64-1` | Address of the initialization function |
-| `dev` | `string?` | - | Name of the device, cut after 48 bytes. `null`: the step is not that of a device |
+| `dev` | `string?` | - | Name of the device, cut after 48 bytes, with [some bytes replaced](#names). `null`: the step is not that of a device |
 | `start` | `integer?` | `0–2^64-1` | When the step started. `null`: the time cannot be trusted |
 | `end` | `integer?` | `0–2^64-1` | When it ended. `null` exactly when `start` is `null` |
 | `result` | `integer` | `-2^31–2^31-1` | What the function returned |
@@ -247,7 +247,7 @@ So the firmware and the host need the same `proto`. They can be of different rel
 
 ## Names
 
-In the names of threads, STATS groups, values, and network interfaces, the target replaces `"`, `\`, and every byte that is not printable ASCII with `?`. The names of STATS groups, values, and interfaces are cut after 64 characters, those of threads at `CONFIG_THREAD_MAX_NAME_LEN` minus 1. The names of devices (`dev`) are cut but not replaced.
+In the names of devices (`dev`), threads, STATS groups, values, and network interfaces, the target replaces `"`, `\`, and every byte that is not printable ASCII with `?`. The names of devices are cut after 48 bytes, those of STATS groups, values, and interfaces after 64 characters, those of threads at `CONFIG_THREAD_MAX_NAME_LEN` minus 1. Firmware that was built before the names of devices were replaced sends them as they are.
 
 ## Limits
 
