@@ -333,6 +333,77 @@ test("F22-1, F22-5, F22-7, F22-8: the explanations of the metrics", async ({ pag
   }
 });
 
+/** The words of the page that are cut in two, the number of lines of the menu, and the width of the whole page. */
+const layout = (page: Page) =>
+  page.evaluate(() => {
+    const cut: string[] = [];
+    for (const cell of document.querySelectorAll("thead th, tbody th")) {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const word of node.textContent!.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1) cut.push(word[0]);
+        }
+      }
+    }
+    const links = [...document.querySelectorAll("nav a")];
+    return {
+      cut,
+      menuLines: new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size,
+      width: document.documentElement.scrollWidth,
+    };
+  });
+
+/** Wait until the page is not wider than the window. A chart takes a moment to fit its card. */
+const expectToFit = (page: Page, width: number, where: string) =>
+  expect.poll(async () => (await layout(page)).width, where).toBeLessThanOrEqual(width);
+
+/** Give the names of the stand-in other ones in what the page receives. */
+const rename = (page: Page, names: Record<string, string>) =>
+  page.route("**/api/**", async (route) => {
+    const response = await route.fetch();
+    let body = await response.text();
+    for (const [from, to] of Object.entries(names)) body = body.replaceAll(from, to);
+    await route.fulfill({ response, body });
+  });
+
+for (const locale of ["en-US", "ja-JP"]) {
+  test.describe(`on a narrow screen, ${locale}`, () => {
+    test.use({ locale, viewport: { width: 390, height: 844 } });
+
+    test("F09: short names and the menu stay on their lines", async ({ page, backend }) => {
+      await rename(page, { demo_heap: "_system_heap", spi_init: "loapic_init" });
+      for (const width of [320, 390, 768]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [path, name] of [["", "_system_heap"], ["metrics", "0x2000"], ["threads", "worker"], ["boot", "loapic_init"]]) {
+          await page.goto(`${backend.url}#/${path}`);
+          await expect(page.getByRole("rowheader", { name: new RegExp(name!) }).first()).toBeVisible();
+          await expectToFit(page, width, `${path} at ${width}`);
+          const { cut, menuLines } = await layout(page);
+          expect(cut, `${path} at ${width}`).toEqual([]);
+          // All seven items fit in one line at 768 px, and in few lines below.
+          expect(menuLines).toBeLessThanOrEqual(width === 768 ? 1 : width === 390 ? 2 : 3);
+        }
+      }
+    });
+
+    test("F09: a long name does not make the whole page wider", async ({ page, backend }) => {
+      const long = (name: string) => `${name}_of_a_very_long_name_that_does_not_fit_on_a_narrow_screen`;
+      await rename(page, { demo_heap: long("heap"), worker: long("thread"), spi_init: long("init") });
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [path, name] of [["", "thread"], ["metrics", "heap"], ["threads", "thread"], ["boot", "init"]]) {
+          await page.goto(`${backend.url}#/${path}`);
+          await expect(page.getByText(new RegExp(long(name!))).first()).toBeVisible();
+          await expectToFit(page, width, `${path} at ${width}`);
+        }
+      }
+    });
+  });
+}
+
 test.describe("with a touch screen", () => {
   test.use({ hasTouch: true });
 
