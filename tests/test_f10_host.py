@@ -1,13 +1,16 @@
 """F10 on the Host side, without Zephyr: what zri serve keeps in its file, and how its API gives it back."""
 
 import contextlib
+import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from unittest import mock
 from urllib.parse import urlencode
 
@@ -20,7 +23,7 @@ from test_f08_host import HELLO_WITH_TRACE, TRACE, TRACE_MESSAGE, ServeTest, bea
 
 sys.path.insert(0, str(HOST_DIR))
 
-from zri.history import History, HistoryError, Name, Origin, default_file, reading  # noqa: E402
+from zri.history import History, HistoryError, Name, Origin, _uri, default_file, reading  # noqa: E402
 from zri.protocol import Hello  # noqa: E402
 
 SAVED_BEFORE = Path(__file__).resolve().parent / "saved"  # by the released versions in their names
@@ -28,6 +31,33 @@ SAVED_BEFORE = Path(__file__).resolve().parent / "saved"  # by the released vers
 HEAP = {"source": "heap", "id": "0x1000", "name": "0x1000", "field": "used"}
 READS = {"source": "stats", "id": "0x3000", "name": "sensor", "field": "reads"}
 NET_THREAD = {"source": "threads", "id": "0x20000430", "name": "net", "field": "cpu_percent"}
+
+# Each process is for one Target. They wait, so that they open the file at the same time.
+OPEN_AND_SAVE = """
+import os, sys, time
+from datetime import datetime, timezone
+from pathlib import Path
+from zri.history import History, Name, Origin
+from zri.protocol import Hello
+
+time.sleep(max(0, float(sys.argv[2]) - time.time()))
+history = History(Path(sys.argv[1]), 10**9)
+history.connected(Origin(str(os.getpid()), Hello("0.1.0", "board", "4.5.1", None, None)))
+now = datetime.now(timezone.utc)
+history.add("metrics", now, {Name("stats", "0x1", "s", "v"): 1})
+history.save(now, 1000, None)
+"""
+
+# It ends while it writes more than its cache holds, so that the -journal file is needed to undo it.
+STOP_WHILE_WRITING = """
+import os, sqlite3, sys
+
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("PRAGMA cache_size = 1")
+db.execute("BEGIN IMMEDIATE")
+db.execute("INSERT INTO notes VALUES (zeroblob(2000000))")
+os._exit(0)
+"""
 
 
 def report(uptime_ms, used=100, reads=0):
@@ -240,20 +270,106 @@ class HistoryTest(ServeTest):
             self.assertEqual(status, 404)
             self.assertIn("--no-history", answer["error"])
 
+    def refused(self, file, *options):
+        """zri serve ends with an error, and leaves every byte of the file as it was."""
+        before = file.read_bytes() if file.is_file() else None
+        code, out, err = run_host(self.port, "serve", "--http-port", "0", "--history", file, *options)
+        self.assertEqual((code, out), (1, ""))
+        self.assertRegex(err, r"^error: cannot keep the history in .*\n$")
+        if before is not None:
+            self.assertEqual(file.read_bytes(), before)
+        return err
+
+    def database(self, name, script):
+        file = self.folder / name
+        with contextlib.closing(sqlite3.connect(file)) as db:
+            db.executescript(script)
+        return file
+
+    def journal_mode(self, file):
+        with contextlib.closing(sqlite3.connect(file)) as db:
+            return db.execute("PRAGMA journal_mode").fetchone()[0]
+
     def test_file_of_another_program(self):
         text = self.folder / "notes.txt"
         text.write_text("This is not a database. " * 100)
-        database = self.folder / "other.sqlite"
-        with contextlib.closing(sqlite3.connect(database)) as other:
-            other.execute("CREATE TABLE notes (text)")
-        for file in (text, database, self.folder):
+        database = self.database("other.sqlite", "CREATE TABLE notes (text)")
+        numbered = self.database("numbered.sqlite", "CREATE TABLE notes (text); PRAGMA user_version = 2")
+        for file in (text, database, numbered, self.folder):
             with self.subTest(file.name):
-                before = file.read_bytes() if file.is_file() else None
-                code, out, err = run_host(self.port, "serve", "--http-port", "0", "--history", file)
-                self.assertEqual((code, out), (1, ""))
-                self.assertRegex(err, r"^error: cannot keep the history in .*\n$")
-                if before:
-                    self.assertEqual(file.read_bytes()[100:], before[100:])
+                self.refused(file)
+        for file in (database, numbered):
+            self.assertEqual(self.journal_mode(file), "delete")
+            self.assertEqual(list(self.folder.glob(f"{file.name}-*")), [])
+
+    def test_file_of_another_program_with_the_same_number(self):
+        other = "CREATE TABLE notes (text); PRAGMA user_version = 1;"
+        scripts = {
+            "no tables of zri": other,
+            "no tables at all": "PRAGMA user_version = 1",
+            "other columns": "CREATE TABLE runs (id); CREATE TABLE layouts (id); CREATE TABLE looks (id);"
+            "PRAGMA user_version = 1",
+            "over the limit": f"{other} INSERT INTO notes VALUES (zeroblob(2000000))",
+        }
+        for name, script in scripts.items():
+            with self.subTest(name):
+                file = self.database(f"{name}.sqlite", script)
+                err = self.refused(file, "--history-limit", "1")
+                self.assertIn("from another program", err)
+                self.assertEqual(self.journal_mode(file), "delete")
+
+    def test_database_of_another_program_that_has_not_finished_writing(self):
+        """What it wrote is still in the -wal file. Closing a connection that can write would move it."""
+        file = self.folder / "other.sqlite"
+        with contextlib.closing(sqlite3.connect(self.folder / "open.sqlite", isolation_level=None)) as other:
+            other.execute("PRAGMA journal_mode = WAL")
+            other.execute("CREATE TABLE notes (text)")
+            for suffix in ("", "-wal"):  # as if the program had been killed
+                shutil.copy(self.folder / f"open.sqlite{suffix}", f"{file}{suffix}")
+        wal = Path(f"{file}-wal").read_bytes()
+        self.refused(file)
+        self.assertEqual(Path(f"{file}-wal").read_bytes(), wal)
+
+    def test_database_of_another_program_that_was_stopped_while_writing(self):
+        """Only a connection that can write can undo what is half written."""
+        file = self.database("other.sqlite", "CREATE TABLE notes (text)")
+        subprocess.run([sys.executable, "-c", STOP_WHILE_WRITING, str(file)], check=True, timeout=30)
+        journal = Path(f"{file}-journal")
+        left = journal.read_bytes()
+        err = self.refused(file)
+        self.assertIn("stopped while it was writing to the file, and left other.sqlite-journal.", err)
+        self.assertIn("with the program that made it, or give another file to --history", err)
+        self.assertEqual(journal.read_bytes(), left)
+
+    def test_history_with_an_empty_journal(self):
+        backend, _ = self.start(HELLO + report(1000))
+        self.runs(backend)
+        backend.process.kill()
+        backend.process.wait()
+        Path(f"{self.file}-journal").touch()
+        later = Backend(self, self.port, "--history", self.file)  # its Target does not answer
+        self.assertEqual(len(later.get("history")[1]["runs"]), 1)
+
+    def test_empty_file(self):
+        self.file = self.folder / "empty.sqlite"
+        self.file.touch()
+        backend, _ = self.start(HELLO + report(1000))
+        self.runs(backend)
+
+    def test_two_hosts_open_one_new_file_at_once(self):
+        for attempt in range(20):
+            with self.subTest(attempt):
+                file = self.folder / f"new{attempt}.sqlite"
+                command = [sys.executable, "-c", OPEN_AND_SAVE, str(file), str(time.time() + 0.2)]
+                hosts = [
+                    subprocess.Popen(command, cwd=HOST_DIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                    for _ in range(2)
+                ]
+                for host in hosts:
+                    out, err = host.communicate(timeout=30)
+                    self.assertEqual((host.returncode, out, err), (0, "", ""))
+                with reading(file) as reader:
+                    self.assertEqual(len(reader.runs()), 2)
 
 
 class OtherTarget(FakeTargetTest):
@@ -428,6 +544,18 @@ class FileTest(unittest.TestCase):
         history._db.close()
         self.assertLess(self.file.stat().st_size, 1.05 * 10**6)
 
+    def test_waits_while_another_host_switches_a_new_file(self):
+        """SQLite does not wait by itself before it switches to WAL."""
+        with contextlib.closing(sqlite3.connect(self.file, isolation_level=None, check_same_thread=False)) as other:
+            other.execute("PRAGMA user_version = 0")  # an empty database that is not empty as a file
+            other.execute("BEGIN IMMEDIATE")
+            end = threading.Timer(0.2, other.execute, ["ROLLBACK"])
+            end.start()
+            try:
+                self.open()
+            finally:
+                end.join()  # before the connection that it uses is closed
+
     def test_file_from_a_later_version(self):
         history = self.open()
         history._db.execute("PRAGMA user_version = 99")
@@ -436,6 +564,18 @@ class FileTest(unittest.TestCase):
             self.open()
         # Nobody has it open any more: SQLite deletes this file at the last close.
         self.assertFalse(self.file.with_name(f"{self.file.name}-wal").exists())
+
+    def test_uri_of_a_file(self):
+        for path, uri in (
+            (PurePosixPath("/home/me/a b?#%.sqlite"), "file:///home/me/a%20b%3F%23%25.sqlite"),
+            (PureWindowsPath(r"C:\Users\me\history.sqlite"), "file:///C:/Users/me/history.sqlite"),
+            (PureWindowsPath(r"C:\a b\?#%.sqlite"), "file:///C:/a%20b/%3F%23%25.sqlite"),
+            # With the server as the host of the URI, SQLite says "invalid uri authority".
+            (PureWindowsPath(r"\\server\share\history.sqlite"), "file:////server/share/history.sqlite"),
+            (PureWindowsPath(r"\\server\my share\?#%.sqlite"), "file:////server/my%20share/%3F%23%25.sqlite"),
+        ):
+            with self.subTest(str(path)):
+                self.assertEqual(_uri(path), uri)
 
     def test_default_file(self):
         self.assertTrue(default_file().is_absolute())

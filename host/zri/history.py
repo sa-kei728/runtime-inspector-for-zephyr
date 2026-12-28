@@ -13,8 +13,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
 from operator import itemgetter
-from pathlib import Path
+from pathlib import Path, PurePath
+from time import monotonic, sleep
 from typing import NamedTuple
+from urllib.parse import quote_from_bytes
 
 from .falling import Space
 from .metrics import Group, Load, Report
@@ -142,6 +144,8 @@ class History:
         self._missing = {}  # why looks are missing before the next one of each kind
         try:
             self.file.parent.mkdir(parents=True, exist_ok=True)
+            if self.file.exists():
+                _refuse_other_file(self.file)  # before anything is set or written
             self._db = sqlite3.connect(self.file, BUSY_S, isolation_level=None, check_same_thread=False)
             try:
                 self._open()
@@ -153,16 +157,12 @@ class History:
 
     def _open(self):
         self._db.execute("PRAGMA auto_vacuum = INCREMENTAL")  # counts only for a new file
-        self._db.execute("PRAGMA journal_mode = WAL")  # readers and the writer do not wait for each other
+        _use_wal(self._db)
         self._db.execute("PRAGMA synchronous = NORMAL")
         with self._transaction():
-            [version] = self._db.execute("PRAGMA user_version").fetchone()
-            [tables] = self._db.execute("SELECT count(*) FROM sqlite_schema").fetchone()
-            if version == 0 and tables == 0:
+            if _is_empty_or_history(self._db):
                 for statement in SCHEMA.split(";"):
                     self._db.execute(statement)
-            elif version != VERSION:
-                raise sqlite3.DatabaseError("it is from another version of zri, or from another program")
             self._forget_oldest()
         self._db.execute("PRAGMA incremental_vacuum").fetchall()  # the limit may have been higher before
 
@@ -286,6 +286,71 @@ class History:
             "SELECT (page_count - freelist_count) * page_size"
             " FROM pragma_page_count, pragma_freelist_count, pragma_page_size"
         ).fetchone()[0]
+
+
+def _use_wal(db: sqlite3.Connection) -> None:
+    """Switch to the mode in which readers and the writer do not wait for each other."""
+    until = monotonic() + BUSY_S
+    while True:
+        try:
+            db.execute("PRAGMA journal_mode = WAL")
+            return
+        except sqlite3.OperationalError as error:
+            # SQLite does not wait here by itself, when another zri serve switches the same new file.
+            if error.sqlite_errorcode != sqlite3.SQLITE_BUSY or monotonic() > until:
+                raise
+        sleep(0.01)
+
+
+def _uri(file: PurePath) -> str:
+    """The URI of an absolute path, for SQLite."""
+    # Path.as_uri() puts the server of a UNC path where a URI has its host, and SQLite refuses such a URI.
+    path = quote_from_bytes(os.fsencode(file.as_posix()), safe="/:")
+    return f"file://{path}" if path.startswith("/") else f"file:///{path}"  # the second is for a drive
+
+
+def _refuse_other_file(file: Path) -> None:
+    """Raise if the file is neither empty nor a history, and leave every byte of it as it is."""
+    # When the last connection that can write closes, SQLite moves what is in the -wal file into the file. A program
+    # that was stopped may have left one, or a journal to roll back. Without them, such a connection changes nothing,
+    # and removes the files that it has made itself.
+    unfinished = any(Path(f"{file.resolve()}{suffix}").exists() for suffix in ("-wal", "-journal"))
+    uri = f"{_uri(file)}?mode={'ro' if unfinished else 'rw'}"
+    with contextlib.closing(sqlite3.connect(uri, BUSY_S, isolation_level=None, uri=True)) as db:
+        try:
+            db.execute("BEGIN")  # another zri serve may be making the tables just now
+            _is_empty_or_history(db)
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode != sqlite3.SQLITE_READONLY_ROLLBACK:
+                raise
+            raise sqlite3.OperationalError(
+                f"a program was stopped while it was writing to the file, and left {file.name}-journal. "
+                "Open the file once with the program that made it, or give another file to --history"
+            ) from error
+
+
+def _is_empty_or_history(db: sqlite3.Connection) -> bool:
+    """Return True for an empty database and False for a history. Raise for any other."""
+    [version] = db.execute("PRAGMA user_version").fetchone()
+    [tables] = db.execute("SELECT count(*) FROM sqlite_schema").fetchone()
+    if version == 0 and tables == 0:
+        return True
+    # Other programs number their files too.
+    with contextlib.closing(sqlite3.connect(":memory:")) as history:
+        history.executescript(SCHEMA)
+        needed = _columns(history)
+    if version != VERSION or not needed <= _columns(db):
+        raise sqlite3.DatabaseError("it is from another version of zri, or from another program")
+    return False
+
+
+def _columns(db: sqlite3.Connection) -> set[tuple[str, str]]:
+    return set(
+        db.execute(
+            "SELECT tables.name, columns.name FROM sqlite_schema AS tables, pragma_table_info(tables.name) AS columns"
+            " WHERE tables.type = 'table'"
+        )
+    )
 
 
 def _last_look(db, run, kind):
