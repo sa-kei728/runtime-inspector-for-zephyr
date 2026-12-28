@@ -45,7 +45,7 @@ Zephyrが標準で集めているメトリクスを、ほかの計測結果と�
 
 ### Host
 
-- `python3 -m zri metrics アドレス [--count N] [--elf ファイル]`で、種類ごとの表を表示する。
+- `zri metrics`で、種類ごとの表を表示する。引数は[コマンドの仕様](../ja/interfaces/cli.md#zri-metrics)にある。
 - ヒープとスラブには名前がない。`--elf`があれば、アドレスから変数名を調べて表示する。ないとき、または動作中のFWと別のビルドのファイルのとき([F11](F11-target-choice.md))は、アドレスを表示する。変数(ELFの`OBJECT`)だけを使い、設定値などの絶対値のシンボルは除く。
 - `lost`があれば件数と`CONFIG_ZRI_METRICS_SLABS_MAX`を、`heaps_full`なら`CONFIG_SYS_HEAP_ARRAY_SIZE`を上げるとよいことを表示する。
 - CPUの負荷は、F04と同じく、続けて受け取った2回の差から求める。

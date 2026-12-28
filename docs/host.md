@@ -46,11 +46,9 @@ You can also start `serve` without an address, and enter it on the page. The his
 - All open pages change to it, and forget the values of the target before. Its metrics and threads stay in the [history](#history). Save a trace or a boot that you still need first.
 - `--elf` stays the same. If the other target runs another build, you see addresses instead of names. Then start `serve` again with its file.
 
-| Option | What it is for |
-|---|---|
-| `--elf` | Shows functions, heaps, and slabs by name. Give it `zephyr.elf` from the build that runs on the target. For `native_sim`, that is `zephyr.exe`. With a file from another build, you see addresses instead of wrong names |
-| `--zephyr` | Needed to record traces. Must be the source tree of the Zephyr version that the firmware was built with. The default is `ZEPHYR_BASE` |
-| `--http-port` | Another port for the page |
+- With `--elf`, functions, heaps, and slabs are shown by name. Give it `zephyr.elf` from the build that runs on the target. For `native_sim`, that is `zephyr.exe`. With a file from another build, you see addresses instead of wrong names.
+- To record traces, `--zephyr` or `ZEPHYR_BASE` must name the source tree of the Zephyr version that the firmware was built with.
+- [`zri serve`](interfaces/cli.md#zri-serve) lists every argument, such as another port for the page.
 
 | Screen | What it shows |
 |---|---|
@@ -99,7 +97,7 @@ Without a browser, each command shows one thing in the terminal. The target serv
 | [`trace`, `intervals`](#why-a-thread-runs-late) | Record what the threads do, and show why one runs late |
 | `watch` | Checks the connection by showing a message every second |
 
-`--help` after a command lists its options. Every command that connects gives up when the target is silent for 10 seconds. Change this with `--timeout`.
+`--help` after a command lists its options, and [Commands of `zri`](interfaces/cli.md) describes all of them, with the exit codes and environment variables. A command that connects gives up when the target is silent for 10 seconds, while `serve` connects again. Change this time with `--timeout`.
 
 ### Boot time
 

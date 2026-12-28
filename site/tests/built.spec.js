@@ -94,7 +94,7 @@ test("F15-1: no document shows the marks for bold text", async ({ page }) => {
 test("F15-5: the menu of languages leads to the same document in the other language", async ({ page }) => {
   const both = DOCUMENTS.filter(inJapanese);
   expect(both.length).toBe(DOCUMENTS.filter(isJapanese).length);
-  const title = (file) => /^# (.+)$/m.exec(read(file))[1];
+  const title = (file) => /^# (.+)$/m.exec(read(file))[1].replaceAll("`", "");
   for (const file of both) {
     await page.goto(pageOf(file));
     for (const [from, to, text] of [["English", "日本語", inJapanese(file)], ["日本語", "English", file]]) {
