@@ -16,6 +16,7 @@ sys.path.insert(0, str(HOST_DIR))
 from zri.api import LONGEST_TRACE_MS  # noqa: E402
 from zri.compare import DEFAULT_LIMIT_MS, DEFAULT_LIMIT_PERCENT  # noqa: E402
 from zri.compare_usage import DEFAULT_LIMIT_BYTES, DEFAULT_LIMIT_CPU  # noqa: E402
+from zri.connection import DEFAULT_PORT  # noqa: E402
 from zri.threads import DEFAULT_STACK_LIMIT  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,6 +39,28 @@ class SharedValuesTest(unittest.TestCase):
         ):
             with self.subTest(path):
                 self.assertEqual(self.number(path, pattern), LONGEST_TRACE_MS)
+
+    def test_port_of_the_agent(self):
+        kconfig = self.number("target/Kconfig", r'"TCP port to listen on"\n\trange 1 65535\n\tdefault (\d+)$')
+        self.assertEqual(kconfig, DEFAULT_PORT)
+
+    def test_port_in_the_texts_of_the_dashboard(self):
+        """Two texts name the port, each in English and in Japanese."""
+        texts = (ROOT / "web/src/messages.ts").read_text(encoding="utf-8")
+        ports = re.findall(r"(?:it is |省くと|192\.0\.2\.1:)(\d+)", texts)
+        self.assertEqual([int(port) for port in ports], [DEFAULT_PORT] * 4)
+
+    def test_port_that_qemu_forwards(self):
+        for path in ("target/app/boards/qemu_x86.conf", "target/snippets/zri/qemu_x86.conf"):
+            with self.subTest(path):
+                pattern = r'^CONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127\.0\.0\.1:(\d+)-:(\d+)"$'
+                ports = self.written(path, pattern)
+                self.assertEqual([int(port) for port in ports], [DEFAULT_PORT] * 2)
+
+    def test_default_length_of_a_trace(self):
+        host = self.number("host/zri/__main__.py", r'"--ms", type=recording_time, default=(\d+),')
+        web = self.number("web/src/trace.tsx", r'<input type="number" name="ms" [^>]*defaultValue="(\d+)"')
+        self.assertEqual(web, host)
 
     def test_limits_of_a_comparison(self):
         limits = self.written("web/src/limits.ts", r"^export const COMPARE_LIMITS = \{(.*)\};$")
