@@ -52,7 +52,7 @@ class UsageComparison:
         return [(kind, change) for kind, changes in kinds for change in changes if change.worse]
 
 
-def compare_usage(old: Usage, new: Usage, limits: UsageLimits) -> UsageComparison:
+def compare_usage(old: Usage, new: Usage, limits: UsageLimits) -> UsageComparison:  # noqa: C901
     def memory(name, before, after):
         grown = None not in (before, after) and after - before
         return Change(name, before, after, grown > limits.bytes and grown > before * limits.percent / 100)

@@ -416,8 +416,8 @@ static void send_interfaces(void)
 static void put_sources(void)
 {
 	const char *const sources[] = {
-		SOURCE(CONFIG_ZRI_METRICS_HEAP, "heap"),   SOURCE(CONFIG_ZRI_METRICS_SLAB, "slab"),
-		SOURCE(CONFIG_ZRI_METRICS_CPU, "cpu"),     SOURCE(CONFIG_ZRI_METRICS_STATS, "stats"),
+		SOURCE(CONFIG_ZRI_METRICS_HEAP, "heap"), SOURCE(CONFIG_ZRI_METRICS_SLAB, "slab"),
+		SOURCE(CONFIG_ZRI_METRICS_CPU, "cpu"),   SOURCE(CONFIG_ZRI_METRICS_STATS, "stats"),
 		SOURCE(CONFIG_ZRI_METRICS_NET, "net"),
 	};
 	const char *separator = "";

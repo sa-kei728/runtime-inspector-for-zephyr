@@ -3,7 +3,7 @@
 このプロジェクトのルールの一覧です。作り始めてから、公開した後の保守までを扱います。
 
 - 1から7は、すでにほかの文書で決めたルールの要約です。詳しい手順は「正本」の列の文書にあり、食い違ったら正本に従います。
-- 8から12の保守のルールは、この文書が正本です。
+- 8から12の保守のルールと、14のコードの保守は、この文書が正本です。
 - AIエージェントは[AGENTS.md](../AGENTS.md)を毎回読みます。AIに守らせるルールは、そこにも短く書きます。
 
 個人で開発しているツールなので、担当者と返答の期限は決めません。
@@ -19,6 +19,7 @@
 | 残りの作業がすべて外の都合を待つときは、要求を見直し、待つ間にできることを提案する。選ぶのは利用者 | [D-066](decisions.md) |
 | 進み具合と仕様は、リポジトリの中のファイルで管理する | [D-008](decisions.md) |
 | 決定と作業の記録は、変更ごとに場所を分ける | [変更の記録](#変更の記録) |
+| どのAIが何をしているか、何が利用者を待っているかを、ラベルとコメントで示す | [誰が何をしているか](#誰が何をしているか) |
 
 ### 変更の記録
 
@@ -60,6 +61,39 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 - プルリクエストに直すところがあれば、レビューのコメントに書き、手直しを許可するかを利用者に聞きます。ラベルを外して付け直すと、Dispatcherが手直しを始めます。
 - issueを引き取るのは、利用者に頼まれたときだけです。先にラベルを外し、Dispatcherを止めます。
 - Dispatcherがそのissueのために起動したAIは、いつもどおり作業します。
+
+### 誰が何をしているか
+
+1つのリポジトリで、いくつものAIが同時に作業することがあります。GitHubでは、どのAIの操作も利用者のアカウントで行われます。そのため、GitHubを見ても誰が何をしているか分からず、同じコードを2つのAIが変えたり、ほかが知らないうちにマージされたりします。ラベルで分かるようにします([D-184](decisions/D-184.md))。
+
+| ラベル | 意味 | 付けるとき | 外すとき |
+|---|---|---|---|
+| `agent:ready` | Agent Dispatcherの担当 | 利用者が許可したときだけ | [上の節](#agent-dispatcherのissue)を参照 |
+| `agent:chat` | チャットのセッションのAIが作業中 | 作業を始める前 | マージした後、または作業をやめるとき |
+| `needs:user` | 利用者の返事を待っている | 質問するとき | 返事をもらったとき |
+
+- 始める前に、issueのラベルと最新のコメント、開いているプルリクエストの一覧を読みます。ほかのAIが担当していれば手を付けず、利用者に伝えます。同じ関数を変えるプルリクエストがあれば、その担当のAIと順番を決めるか、利用者に聞きます。
+- `agent:chat` を付けるときは、どのセッションか、何をするか、ブランチの名前をコメントに書きます。書いた後にコメントを読み直し、ほかのセッションが先に書いていれば、そちらに任せます。
+- issueのない作業は、最初のコミットができたらすぐに下書きのプルリクエストを作り、ラベルを付けます。
+- `needs:user` は、プルリクエストがあればプルリクエストに、なければissueに付けます。質問を1行でそこに書きます。
+- プルリクエストをマージしたら、どのセッションがマージしたか、利用者が何を了承したかを、そのコメントに書きます。会話は写しません。
+- リポジトリは公開されていることがあります。これらのコメントに、個人情報と、非公開のプロジェクトの名前を書きません。セッションの名前に入っているときも同じです。
+- セッションが終わっても、ラベルが残ることがあります。24時間動きがないときは、利用者に聞いてから引き継ぎます。
+- Dispatcherがissueのために起動したAIは、これらのラベルを付けません。
+
+利用者は、[GitHub](https://github.com/issues)で次のように検索すると、すべてのリポジトリの進行中のものと返事待ちのものを見られます。`OWNER` は置き換えます。
+
+```text
+is:open user:OWNER label:"needs:user"
+is:open user:OWNER label:"agent:chat","agent:ready"
+```
+
+このリポジトリのラベルは作成済みです。ほかのリポジトリでは、1回だけ作ります。
+
+```sh
+gh label create "agent:chat" --color 1D76DB --description "An agent in a chat session works on it"
+gh label create "needs:user" --color D93F0B --description "Waits for an answer of the user"
+```
 
 ## 4. プルリクエストと`main`
 
@@ -133,11 +167,12 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 
 ## 10. 部品とGitHub Actionsの更新
 
-- `web/`と`site/`のnpmの部品と、GitHub Actionsは、[Dependabot](../.github/dependabot.yml)が月に1回、まとめて更新のプルリクエストを作ります。
+- `web/`と`site/`のnpmの部品、検査に使うPythonの部品(`scripts/requirements.txt`)、GitHub Actionsは、[Dependabot](../.github/dependabot.yml)が月に1回、まとめて更新のプルリクエストを作ります。
 - 自動ではマージしません。チェックが通ったものを、定期点検のときにまとめて確かめます。大きな版の変更は、変更点も読みます。
 - 通らないときは、原因の部品だけを外します。後で直すなら、Taskのissueを作ります。
 - 既知の脆弱性を直す更新は、月に1回を待たずに届きます。届いたら先に確かめます。
 - Docusaurusを上げるときは、`site/package.json`の`overrides`をいったん外し、まだ要るものだけを戻します([D-052](decisions.md))。
+- `web/package.json`には、TypeScriptが2つあります。型の検査は7、ESLintは6を使います。typescript-eslintが7に対応したら、6を外します。
 - Hostには、Pythonの標準ライブラリ以外の部品を加えません([D-032](decisions.md))。
 
 ### Zephyrの更新
@@ -215,3 +250,42 @@ gh api repos/sa-kei728/AgentDevelopment/compare/328485a3d2...main --jq '.commits
 - 合わないものは取り込みません。このプロジェクトのルールと食い違うときは、利用者に確かめます。
 - [設定](#12-githubの設定)の表が変わったときは、GitHubの設定も変えます。マージしただけでは変わりません。
 - 単独のプルリクエストにします。上のコミットを2か所とも直し、取り込まなかったものと理由を書きます。
+
+## 14. コードの保守
+
+| ルール | 確かめ方 |
+|---|---|
+| 1つの関数の複雑度は10までにする | PythonはRuff、TypeScriptはESLint。Cは差分を読んで確かめる |
+| `host/`と`scripts/`の関数には、引数と戻り値の型を書く。テストの関数には求めない | mypy |
+| TypeScriptで`any`を使わず、型の分からない値をそのまま使わない | ESLint |
+| Cは、Zephyrの書式とコーディング規則に合わせる | clang-formatとcheckpatch |
+| 同じ値を2つの言語に書くときは、食い違うと失敗するテストを付ける。1つの言語の中では、1か所にだけ書く | 差分を読んで確かめる |
+
+検査は、CIの`Code`と`Dashboard`が行います。手元では、WSL2で次のように動かします。Cの書式は、`clang-format -i`に`--style=file:<Zephyrのフォルダー>/.clang-format`を付けて直せます。
+
+```sh
+~/zephyrproject/.venv/bin/pip install -r scripts/requirements.txt  # 初回と、版が変わったとき
+source ~/zephyrproject/.venv/bin/activate
+python3 scripts/check_code.py
+cd web && npm run lint
+```
+
+### 前からある例外
+
+検査を入れる前からあった問題は、次の3か所に残しています。新しい問題を通すために、ここへ加えてはいけません。例外にする理由があるときは、その場所に理由を書きます。
+
+| 場所 | 残っているもの | 減らしたとき |
+|---|---|---|
+| `scripts/type_errors.json` | 型のエラーの数([#177](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/177)) | `python3 scripts/check_code.py --update` |
+| `web/eslint-suppressions.json` | ESLintの問題の数 | `npm run lint -- --prune-suppressions` |
+| `# noqa: C901` | 複雑度が10を超えるPythonの関数([#179](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/179)) | その行の`# noqa: C901`を消す |
+
+### VS Code
+
+定義への移動と補完は、このリポジトリのフォルダーをWSL2の側で開くと働きます。推奨の拡張機能は、開いたときに案内されます。Pythonの環境には`~/zephyrproject/.venv`を選びます。
+
+Cの補完には、ビルドで作られる`compile_commands.json`が要ります。`~/zephyrproject`で一度ビルドします。Kconfigか対象のソースの一覧を変えたら、作り直します。
+
+```sh
+west build -b qemu_x86 -d <このリポジトリ>/build/vscode <このリポジトリ>/target/app
+```

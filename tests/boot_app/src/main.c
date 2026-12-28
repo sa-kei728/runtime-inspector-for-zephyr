@@ -60,7 +60,7 @@ static int init_device(const struct device *dev)
 /* Zephyr does not build with a longer name. */
 #define LONGEST_NAME device_with_the_longest_name_in_a_zephyr_boot
 DEVICE_DEFINE(LONGEST_NAME, STRINGIFY(LONGEST_NAME), init_device, NULL, NULL, NULL, POST_KERNEL, 98,
-	      NULL);
+				      NULL);
 
 #ifndef CONFIG_ZRI_AGENT
 static int print(const char *data, size_t len)

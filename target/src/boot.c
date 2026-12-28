@@ -158,10 +158,9 @@ static const char *cycles_or_null(char buffer[CYCLES_SIZE], bool known, uint64_t
 
 static const char *moment_or_null(char buffer[CYCLES_SIZE], const struct moment *moment)
 {
-	return cycles_or_null(buffer,
-			      moment->reached &&
-				      is_trusted(INIT_LEVEL_ORD(APPLICATION), moment->cycles),
-			      moment->cycles);
+	return cycles_or_null(
+		buffer, moment->reached && is_trusted(INIT_LEVEL_ORD(APPLICATION), moment->cycles),
+		moment->cycles);
 }
 
 static void format_step(char *line, size_t size, const struct step *step)
@@ -175,7 +174,8 @@ static void format_step(char *line, size_t size, const struct step *step)
 		[INIT_LEVEL_ORD(SMP)] = "SMP",
 	};
 	const struct device *dev = step->entry->dev;
-	const uintptr_t fn = dev != NULL ? (uintptr_t)dev->ops.init : (uintptr_t)step->entry->init_fn;
+	const uintptr_t fn =
+		dev != NULL ? (uintptr_t)dev->ops.init : (uintptr_t)step->entry->init_fn;
 	const char *quote = dev != NULL ? "\"" : "";
 	const bool trusted = is_trusted(step->level, step->start);
 	char start[CYCLES_SIZE];

@@ -1,0 +1,4 @@
+# What scripts/check_code.py needs. The Host and the tests need nothing.
+clang-format==23.1.8
+mypy==2.5.0
+ruff==0.17.8
