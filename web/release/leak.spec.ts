@@ -64,3 +64,32 @@ test("E2E-20: what uses more than before", async ({ page, bench }) => {
   await expect(comparison.getByRole("status")).toHaveText(verdict);
   await expect(comparison.getByRole("row", { name: /messages_heap/ })).toContainText("More");
 });
+
+test("E2E-21: the page and its help in Japanese", async ({ page, bench }) => {
+  const { elf, port } = await bench.start("leak");
+  await page.goto(await bench.serve("127.0.0.1", "--port", String(port), "--elf", elf));
+  await expect(page.getByText("Connected")).toBeVisible();
+  await page.getByRole("button", { name: "日本語" }).click();
+  await expect(page.getByText("接続中")).toBeVisible();
+
+  // Not only the first screen, and the names of the firmware stay.
+  await go(page, "メトリクス");
+  await expect(row(page, "messages_heap")).toContainText(/\d/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "ヒープ", exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "この画面の見方" }).click();
+  await expect(page.locator("#help-metrics")).toBeInViewport();
+  await expect(page.locator("#help-metrics")).toContainText("k_malloc()");
+
+  await go(page, "概要");
+  await expect(page.getByRole("region", { name: "警告" })).toContainText(
+    /reader_threadは、スタックの\d+\.\d%を使いました/,
+    { timeout: SECONDS * 1000 }, // the stack fills up while the firmware runs
+  );
+  await go(page, "スレッド");
+  await expect(row(page, "reader_thread")).toContainText("スタック残りわずか");
+
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(row(page, "reader_thread")).toContainText("Stack low");
+});
