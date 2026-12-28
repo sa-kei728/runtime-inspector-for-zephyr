@@ -33,7 +33,7 @@ Agentは、最初の`beat`を待つ間から依頼を受け付ける。記録中
 `trace`で記録して保存し、`intervals`で保存した記録を調べる。
 
 - `python3 -m zri trace アドレス --save フォルダー [--ms 1000] [--zephyr フォルダー]`
-  - 新しいフォルダに、CTFのデータ(`channel0_0`)、その形式を説明する`metadata`、Perfettoで開ける`trace.json`を保存する。フォルダが既にあればエラーにする。
+  - 新しいフォルダーに、CTFのデータ、その形式の説明、Perfettoで開けるファイルを保存する。フォルダーが既にあればエラーにする。ファイルの名前と中身は[保存するファイルの仕様](../ja/interfaces/files.md#トレースのフォルダー)にある。
   - `metadata`、変換スクリプト、解読には、`--zephyr`で指定したZephyrのソースを使う([D-020](../decisions.md))。省くと環境変数`ZEPHYR_BASE`を使う。版がFWのZephyrと違えば、記録する前にエラーで終了する。`intervals`では、保存した記録に版の情報がないため確かめない。
   - 記録できた長さ、イベントの件数、次に行うことを表示する。捨てたイベントがあれば、件数と`CONFIG_ZRI_TRACE_BUFFER_SIZE`を表示する。
   - 記録中はTargetが何も送らないので、記録する時間に`--timeout`の値を足した時間まで待つ。
