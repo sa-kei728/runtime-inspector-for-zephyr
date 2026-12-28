@@ -102,7 +102,7 @@ gh label create "needs:user" --color D93F0B --description "Waits for an answer o
 gh label create "user:todo" --color FBCA04 --description "Only the user can do it, and it can wait"
 ```
 
-毎週金曜の18時23分ごろに、GitHub Actionsが、`user:todo` の付いた開いているissueを、issue「人の作業の一覧」にコメントします。それぞれに、`人の作業:` のコメントの最初の行を添えます。1件もなければ書きません。リポジトリの所有者がこのissueの担当になるので、GitHubから通知が届きます。GitHubのアプリがあれば、スマートフォンにも届きます([D-NNN](decisions/D-NNN.md))。この定期実行も、[定期点検](#11-定期点検)と同じように止まることがあります。
+毎週金曜の18時23分ごろに、GitHub Actionsが、`user:todo` の付いた開いているissueを、issue「人の作業の一覧」にコメントします。それぞれに、`人の作業:` のコメントの最初の行を添えます。1件もなければ書きません。リポジトリの所有者がこのissueの担当になるので、GitHubから通知が届きます。GitHubのアプリがあれば、スマートフォンにも届きます([D-195](decisions/D-195.md))。この定期実行も、[定期点検](#11-定期点検)と同じように止まることがあります。
 
 ## 4. プルリクエストと`main`
 
