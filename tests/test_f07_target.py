@@ -4,12 +4,11 @@ import re
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
 from host_cli import Memory, run_host, shown_metrics
-from zephyr_target import build, needs_zephyr, reserved_port, start_in_qemu, start_target, symbols
+from zephyr_target import build, needs_zephyr, reserve_port, start_in_qemu, start_target, symbols
 
 APP = Path(__file__).resolve().parent / "metrics_app"
 
@@ -38,35 +37,33 @@ class MetricsTest(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
 
         with ThreadPoolExecutor() as pool:
-            with ExitStack() as reserved:
+            def start_build(board, name, *options):
+                port = reserve_port(cls.addClassCleanup)
+                forward = f'"hostfwd=tcp:127.0.0.1:{port}-:4243"'
+                set_port = (
+                    f"-DCONFIG_ZRI_AGENT_TCP_PORT={port}" if board == "native_sim"
+                    else f"-DCONFIG_NET_QEMU_USER_EXTRA_ARGS={forward}"
+                )  # fmt: skip
+                executable = pool.submit(
+                    build, board, APP, Path(tmp.name, f"{board}_{name}"), set_port,
+                    f"-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS={BEAT_INTERVAL_MS}", *options,
+                )  # fmt: skip
+                return board, port, executable
 
-                def start_build(board, name, *options):
-                    port = reserved.enter_context(reserved_port())
-                    forward = f'"hostfwd=tcp:127.0.0.1:{port}-:4243"'
-                    set_port = (
-                        f"-DCONFIG_ZRI_AGENT_TCP_PORT={port}" if board == "native_sim"
-                        else f"-DCONFIG_NET_QEMU_USER_EXTRA_ARGS={forward}"
-                    )  # fmt: skip
-                    executable = pool.submit(
-                        build, board, APP, Path(tmp.name, f"{board}_{name}"), set_port,
-                        f"-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS={BEAT_INTERVAL_MS}", *options,
-                    )  # fmt: skip
-                    return board, port, executable
-
-                builds = [
-                    start_build("native_sim", "full"),
-                    start_build("qemu_x86", "full"),
-                    start_build(
-                        "qemu_x86", "small",
-                        f"-DCONFIG_ZRI_METRICS_SLABS_MAX={SLABS_WHEN_SMALL}",
-                        "-DCONFIG_SYS_HEAP_ARRAY_SIZE=1",
-                        "-DCONFIG_MEM_SLAB_TRACE_MAX_UTILIZATION=n",
-                        "-DCONFIG_ZRI_METRICS_STATS=n",
-                        "-DCONFIG_NET_STATISTICS=n",
-                    ),
-                    start_build("native_sim", "off", "-DCONFIG_ZRI_METRICS=n"),
-                ]  # fmt: skip
-                targets = [Target(board, port, build.result()) for board, port, build in builds]
+            builds = [
+                start_build("native_sim", "full"),
+                start_build("qemu_x86", "full"),
+                start_build(
+                    "qemu_x86", "small",
+                    f"-DCONFIG_ZRI_METRICS_SLABS_MAX={SLABS_WHEN_SMALL}",
+                    "-DCONFIG_SYS_HEAP_ARRAY_SIZE=1",
+                    "-DCONFIG_MEM_SLAB_TRACE_MAX_UTILIZATION=n",
+                    "-DCONFIG_ZRI_METRICS_STATS=n",
+                    "-DCONFIG_NET_STATISTICS=n",
+                ),
+                start_build("native_sim", "off", "-DCONFIG_ZRI_METRICS=n"),
+            ]  # fmt: skip
+            targets = [Target(board, port, build.result()) for board, port, build in builds]
             cls.native, cls.qemu, cls.small, cls.off = targets
             for _ in pool.map(
                 lambda t: start_in_qemu(cls, t.executable.parent.parent, t.port), (cls.qemu, cls.small)

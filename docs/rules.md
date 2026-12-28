@@ -19,6 +19,7 @@
 | 残りの作業がすべて外の都合を待つときは、要求を見直し、待つ間にできることを提案する。選ぶのは利用者 | [D-066](decisions.md) |
 | 進み具合と仕様は、リポジトリの中のファイルで管理する | [D-008](decisions.md) |
 | 決定と作業の記録は、変更ごとに場所を分ける | [変更の記録](#変更の記録) |
+| 利用者がWebの画面に入力するときは、そのサイトが対応する範囲で入力済みになるリンクを渡し、手で入れるものを伝える。書き方はサイトの公式の文書で確かめ、秘密や個人情報はリンクに入れない | [AGENTS.md](../AGENTS.md) |
 | どのAIが何をしているか、何が利用者を待っているかを、ラベルとコメントで示す | [誰が何をしているか](#誰が何をしているか) |
 
 ### 変更の記録
@@ -58,7 +59,7 @@
 Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueごとに、AIを起動するプログラムです。二重の作業を防ぐため、ほかのAIは次のようにします([D-075](decisions.md))。
 
 - issueに手を付ける前に、ラベルを見ます。このラベルがあれば、プルリクエストがレビューを待っている間も手を付けません。そのプルリクエストのブランチは`agent/issue-<番号>`です。
-- コメントとレビューはしてかまいません。利用者が了承したマージもできます。そのブランチへのコミットと、同じissueの2つ目のプルリクエストは作りません。
+- コメントとレビューはしてかまいません。利用者が了承したマージもできます。そのブランチへのコミットと、同じissueの2つ目のプルリクエストは作りません。ただし、マージの直前に`main`を取り込むことはできます。
 - プルリクエストに直すところがあれば、レビューのコメントに書き、手直しを許可するかを利用者に聞きます。ラベルを外して付け直すと、Dispatcherが手直しを始めます。
 - issueを引き取るのは、利用者に頼まれたときだけです。先にラベルを外し、Dispatcherを止めます。
 - Dispatcherがそのissueのために起動したAIは、いつもどおり作業します。
@@ -107,6 +108,25 @@ gh label create "needs:user" --color D93F0B --description "Waits for an answer o
 | 利用者が「不在」と伝えた時間帯は、AIは返事を待たず、自分が勧める作業を進め、チェックが通ったものをマージする。要求や全体仕様の変更、リリース、タグ、設定の変更、管理者の権限を使うことは、利用者が戻るまで待つ | [D-074](decisions.md) |
 | E2Eテストやその準備を変えたときは、必須ではない`End-to-end tests`の結果も見る | この表 |
 | コミットの説明は英語で書く | この表 |
+
+### `main`の保護
+
+上の表の1行目は、[設定](#12-githubの設定)にあるrulesetがGitHubに守らせています。GitHubが止めない操作でも、このルールは同じです。
+
+- 変更をマージするために、rulesetを止めたり、緩めたり、例外を加えたりしません。失敗しているほうを直します。
+- AIがrulesetを変えるのは、利用者が会話の中で了承したときだけです。同じときに、設定の表も直します。
+- rulesetは、必須のチェックを名前だけで見分けます。`All checks`か`Documentation site`の名前を変えたり、なくしたりすると、GitHubは前の名前をいつまでも待ちます。新しい名前のチェックをそのプルリクエストで通し、rulesetを変えてから、マージします。
+- `All checks`がまとめているジョブは、rulesetを変えずに足したり減らしたりできます。別のワークフローに加えたチェックは、rulesetに加えるまで必須になりません。
+- 必須のチェックがあるワークフローを、`paths`の条件で丸ごと省きません。GitHubがその結果を待ち続けます。省くときは、[`what_to_test.py`](../scripts/what_to_test.py)のように、ジョブの単位で省きます。
+
+rulesetを変えた後と[定期点検](#11-定期点検)のときに、次のコマンドの結果を設定の表と比べます。
+
+```sh
+gh api 'repos/{owner}/{repo}/rulesets' --jq '.[].id' | while read -r id; do
+  gh api "repos/{owner}/{repo}/rulesets/$id" --jq '{name, enforcement, target, exempt: [.bypass_actors[]?.actor_type],
+    rules: [.rules[].type], checks: [.rules[].parameters.required_status_checks[]?.context]}'
+done
+```
 
 ## 5. テストと計測
 
@@ -240,10 +260,10 @@ gh label create "needs:user" --color D93F0B --description "Waits for an answer o
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。AIは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `328485a3d2`
+取り込みが済んでいるテンプレートのコミット: `c118630c2e`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/328485a3d2...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/c118630c2e...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの`main`にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。

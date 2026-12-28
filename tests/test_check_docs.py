@@ -182,9 +182,44 @@ class CheckDocsTest(unittest.TestCase):
         problems = check(self.root)
         self.assertEqual(problems, ["README.md: broken link docs/none.md"])
 
+    def test_link_to_a_heading(self):
+        self.write("docs/a.md", "# A\n\n## `main`の保護\n\n## Twice\n\n## Twice\n\n```sh\n# no heading\n```\n")
+        self.write("README.md", "[a](docs/a.md#mainの保護) [b](docs/a.md#twice-1) [c](#start)\n\n## Start\n")
+        self.assertEqual(check(self.root), [])
+        self.write("README.md", "[a](docs/a.md#twice-2) [b](docs/a.md#no-heading) [c](#end)\n\n## Start\n")
+        broken = [f"README.md: broken link {link}" for link in ("docs/a.md#twice-2", "docs/a.md#no-heading", "#end")]
+        self.assertEqual(check(self.root), broken)
+
+    def test_translation_with_another_shape(self):
+        text = "## A\n\n### B\n\n- c\n\n| d |\n|---|\n\n```sh\n# e\nf\n```\n"
+        for english, japanese in (("README.md", "README.ja.md"), ("docs/guide/a.md", "docs/ja/guide/a.md")):
+            with self.subTest(japanese):
+                self.write(english, text)
+                self.write(japanese, text.replace("# e\n", ""))  # a comment in the code may differ
+                self.assertEqual(check(self.root), [])
+                self.write(japanese, "")
+                parts = ("1 in", "1 in", "2 in", "1 in", "1 in")
+                names = ("headings of level 2", "headings of level 3", "table rows", "list items", "lines of code")
+                expected = [f"{japanese}: 0 {name}, but {part} English" for name, part in zip(names, parts)]
+                self.assertEqual(check(self.root), expected)
+                self.write(japanese, text)
+
+    def test_translation_without_the_english_document(self):
+        self.write("docs/ja/a.md", "")
+        self.assertEqual(check(self.root), ["docs/ja/a.md: the English document is missing"])
+
+    def test_sections_that_the_instructions_name(self):
+        self.write("docs/rules.md", "## 4. 保守\n\n### `main`の保護\n")
+        agents = '`docs/rules.md` says more under "`main`の保護". `docs/rules.md` lists the places under `保守`.'
+        self.write("AGENTS.md", agents)
+        self.assertEqual(check(self.root), [])
+        self.write("docs/rules.md", "## 4. ルール\n")
+        problem = "AGENTS.md: docs/rules.md has no section"
+        self.assertEqual(check(self.root), [f"{problem} `main`の保護", f"{problem} 保守"])
+
     def assert_tables(self, text, *expected):
-        """Check a document in each language. Each expected problem is (line number, the start of its text)."""
-        for name in ("README.md", "docs/ja/a.md"):
+        """Check a document in two folders. Each expected problem is (line number, the start of its text)."""
+        for name in ("README.md", "web/README.md"):
             with self.subTest(name=name, text=text):
                 self.write(name, text)
                 problems = check(self.root)

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from host_cli import Backend, run_host, shown_steps
-from zephyr_target import build, needs_zephyr, reserved_port, start_target, symbols
+from zephyr_target import build, needs_zephyr, reserve_port, start_target, symbols
 
 TARGET = Path(__file__).resolve().parent.parent / "target"
 FUNCTION = "statics_init"  # a step of Zephyr that every build has
@@ -21,19 +21,20 @@ class OtherBuildTest(unittest.TestCase):
         cls.folder = Path(tmp.name)
         module = cls.folder / "module"
         shutil.copytree(TARGET, module)
-        with reserved_port() as cls.port:
-            # In the same folder, one after the other. Otherwise, the paths would differ too.
-            def build_app(name):
-                port = f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}"
-                executable = build("native_sim", module / "app", cls.folder / "build", port)
-                return Path(shutil.copy(executable, cls.folder / name))
+        cls.port = reserve_port(cls.addClassCleanup)
 
-            cls.running = build_app("running.exe")
-            source = module / "app" / "src" / "main.c"
-            text = source.read_text()
-            assert text.count("K_MSEC(100), K_MSEC(100)") == 1
-            source.write_text(text.replace("K_MSEC(100), K_MSEC(100)", "K_MSEC(200), K_MSEC(200)"))
-            cls.other = build_app("other.exe")
+        # In the same folder, one after the other. Otherwise, the paths would differ too.
+        def build_app(name):
+            port = f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}"
+            executable = build("native_sim", module / "app", cls.folder / "build", port)
+            return Path(shutil.copy(executable, cls.folder / name))
+
+        cls.running = build_app("running.exe")
+        source = module / "app" / "src" / "main.c"
+        text = source.read_text()
+        assert text.count("K_MSEC(100), K_MSEC(100)") == 1
+        source.write_text(text.replace("K_MSEC(100), K_MSEC(100)", "K_MSEC(200), K_MSEC(200)"))
+        cls.other = build_app("other.exe")
 
     def setUp(self):
         start_target(self, self.running, self.port, cwd=self.folder)

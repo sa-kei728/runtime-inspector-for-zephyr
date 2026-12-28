@@ -150,12 +150,18 @@ def start_in_qemu(test_class, directory, port, wait=True):
     return stop
 
 
-@contextlib.contextmanager
-def reserved_port():
-    """Give a port that nobody else can take before the block ends."""
-    with socket.socket() as reserved:
-        reserved.bind(("", 0))
-        yield reserved.getsockname()[1]
+def reserve_port(add_cleanup):
+    """Return a port for a Target. Nobody else gets it until the cleanup, such as cls.addClassCleanup.
+
+    A firmware has its port built in, and listens long after the build. A port that is free until then
+    can go to a fake Target of a test: the firmware then cannot listen, and the Host hears nothing.
+    """
+    reserved = socket.socket()
+    add_cleanup(reserved.close)
+    # It does not listen, so that a server that also sets this option can: the agent and QEMU do.
+    reserved.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    reserved.bind(("", 0))
+    return reserved.getsockname()[1]
 
 
 def connect(test, port):
