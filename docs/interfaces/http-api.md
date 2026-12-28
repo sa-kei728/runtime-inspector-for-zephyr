@@ -510,6 +510,8 @@ In the table, `*` means every request, and `none` that there is no `error_reason
 
 Some texts come with a kind, so that a program can tell them apart, or say them in another language: `error_reason`, `elf_error_reason`, `cannot_start_reason`, `needs_reason`, and `warning_reasons`. Each is a [`Why`](#why). A text without a kind has no such field. A reason about one of the two results of a comparison also has `side` in its `values`: `old` or `new`.
 
+In the table, "Connection" stands for the `error` of [`Target`](#target), for status 503, and for the `error` of [`Trace`](#trace) when the connection ends before the recording has arrived.
+
 | `kind` | `values` | Where |
 |---|---|---|
 | `connection_refused` | `host`, `port`, `detail` | Connection |
