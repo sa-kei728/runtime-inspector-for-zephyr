@@ -14,8 +14,15 @@ from pathlib import Path
 from .api import LONGEST_TRACE_MS
 from .backend import Backend, Settings, read_names
 from .boot import report
-from .compare import Limits, compare, limit, render, warnings
-from .compare_usage import UsageLimits, compare_usage, render_usage, usage_warnings
+from .compare import DEFAULT_LIMIT_MS, DEFAULT_LIMIT_PERCENT, Limits, compare, limit, render, warnings
+from .compare_usage import (
+    DEFAULT_LIMIT_BYTES,
+    DEFAULT_LIMIT_CPU,
+    UsageLimits,
+    compare_usage,
+    render_usage,
+    usage_warnings,
+)
 from .completion import SHELLS, write as write_completion
 from .connection import DEFAULT_PORT, open_target, request_trace
 from .elf import ElfError, OtherBuild, check_build, function_names, variable_names
@@ -26,7 +33,7 @@ from .metrics import compare_looks, render as render_metrics
 from .protocol import Beat, Boot, Metrics, ProtocolError, Threads, Trace
 from .result_file import ResultFileError, from_json, to_json, usage_to_json
 from .server import PAGES, Server, read_pages
-from .threads import compare_samples, thread_table
+from .threads import DEFAULT_STACK_LIMIT, compare_samples, thread_table
 from .usage import Usage, UsageError, from_looks, looks as usage_looks, report as report_usage, wait_for
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
 
@@ -375,7 +382,7 @@ def make_parser():
     threads_parser = commands.add_parser("threads", parents=[target], help="show the CPU and stack use of each thread")
     threads_parser.add_argument("--count", type=int, metavar="N", help="exit after N tables")
     threads_parser.add_argument(
-        "--stack-limit", type=limit, default="80", metavar="P",
+        "--stack-limit", type=limit, default=str(DEFAULT_STACK_LIMIT), metavar="P",
         help="warn when a thread has used more than P%% of its stack (default: %(default)s)",
     )  # fmt: skip
     threads_parser.set_defaults(run=threads)
@@ -446,12 +453,15 @@ def make_parser():
     compare_parser.add_argument("old", type=Path, metavar="OLD", help="result of boot or usage --save before the change")
     compare_parser.add_argument("new", type=Path, metavar="NEW", help="result of the same command after the change")
     for option, default, letter, what in (
-        ("--limit-percent", "10", "P", "P%% more time or memory"),
-        ("--limit-ms", "1", "M", "M ms more time"),
-        ("--limit-bytes", "128", "B", "B bytes more memory"),
-        ("--limit-cpu", "1", "C", "C points more of the CPU"),
+        ("--limit-percent", DEFAULT_LIMIT_PERCENT, "P", "P%% more time or memory"),
+        ("--limit-ms", DEFAULT_LIMIT_MS, "M", "M ms more time"),
+        ("--limit-bytes", DEFAULT_LIMIT_BYTES, "B", "B bytes more memory"),
+        ("--limit-cpu", DEFAULT_LIMIT_CPU, "C", "C points more of the CPU"),
     ):
-        compare_parser.add_argument(option, type=limit, default=default, metavar=letter, help=LIMIT_HELP.format(what))
+        # A string, so that argparse converts the default with type, as it does with what the user gives.
+        compare_parser.add_argument(
+            option, type=limit, default=str(default), metavar=letter, help=LIMIT_HELP.format(what)
+        )
     compare_parser.set_defaults(run=compare_results)
 
     completion_parser = commands.add_parser("completion", help="write what a shell needs to complete the command zri")
