@@ -37,8 +37,14 @@ const HELP = [
 ];
 
 /** Record once, before the wait: the target sends no values meanwhile, and the history then shows the gap. */
-async function recordTrace({ page, t }) {
-  await page.getByRole("spinbutton").fill("100");
+async function recordTrace(screens) {
+  // Every page shows the same trace, so its length belongs in all of them.
+  for (const { page } of screens) {
+    const length = page.getByRole("spinbutton");
+    await length.fill("100");
+    await length.blur(); // The mark of the focus does not belong in a picture.
+  }
+  const [{ page, t }] = screens;
   await page.getByRole("button", { name: t.trace.start }).click();
   await page.getByRole("link", { name: t.trace.save }).waitFor();
 }
@@ -145,7 +151,7 @@ try {
       }),
     ),
   );
-  await recordTrace(forHelp.find(({ name }) => name === "trace"));
+  await recordTrace(forHelp.filter(({ name }) => name === "trace"));
   await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
 
   for (const { name, page, finish } of forDocuments) {
