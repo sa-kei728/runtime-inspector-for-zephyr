@@ -76,11 +76,15 @@ test("E2E-21: the page and its help in Japanese", async ({ page, bench }) => {
   await go(page, "メトリクス");
   await expect(row(page, "messages_heap")).toContainText(/\d/);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "ヒープ", exact: true })).toBeVisible();
+  const heading = page.getByRole("heading", { name: "ヒープ", exact: true });
+  await heading.hover();
+  await expect(page.getByRole("tooltip")).toContainText("返し忘れ");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
 
   await page.getByRole("link", { name: "この画面の見方" }).click();
   await expect(page.locator("#help-metrics")).toBeInViewport();
-  await expect(page.locator("#help-metrics")).toContainText("k_malloc()");
+  await expect(page.locator("#help-metrics")).toContainText("CONFIG_MEM_SLAB_TRACE_MAX_UTILIZATION");
 
   await go(page, "概要");
   await expect(page.getByRole("region", { name: "警告" })).toContainText(
