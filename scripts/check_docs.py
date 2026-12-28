@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that requirements, feature specifications, acceptance conditions, tests, the plan of the end-to-end tests, source files, and links agree, and that no table is broken.
+"""Check that requirements, feature specifications, acceptance conditions, tests, the plan of the end-to-end tests, source files, links, and translations agree, and that no table is broken.
 
 Usage: python3 scripts/check_docs.py [repository root]
 
@@ -27,6 +27,14 @@ LIST_ITEM = re.compile(r" *(?:[-*+]|\d+[.)]) +")
 FENCE = re.compile(r"(`{3,}(?=[^`]*$)|~{3,})")
 DELIMITER_ROW = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?")
 BLOCK_START = re.compile(r"#{1,6}(?:\s|$)|[-*+](?:\s|$)|\d+[.)]\s|<[A-Za-z!/?]|(?:[-*_] *){3,}$|```|~~~")
+FENCED = re.compile(r"^ *```[^\n]*\n(.*?)^ *```", re.DOTALL | re.MULTILINE)
+SHAPE = {  # what a document and its translation have in the same number
+    "headings of level 2": re.compile(r"^## ", re.MULTILINE),
+    "headings of level 3": re.compile(r"^### ", re.MULTILINE),
+    "table rows": re.compile(r"^\|", re.MULTILINE),
+    "list items": re.compile(r"^ *(?:-|\d+\.) ", re.MULTILINE),
+}
+NAMED_SECTION = re.compile(r"`docs/rules\.md`[^.\n]* under (?:\"([^\"\n]+)\"|`([^`\n]+)`)")  # in AGENTS.md
 IGNORED_DIRS = {".git", ".venv", "build", "node_modules"}
 
 
@@ -296,14 +304,77 @@ def check_tables(root, problems):
             problems.append(f"{path.relative_to(root).as_posix()}:{number}: {problem}")
 
 
+def heading_names(text: str) -> list[str]:
+    """Return the headings as a reader sees them, without the marks of links and code."""
+    headings = re.findall(r"^#{1,6} +(.+?) *$", FENCED.sub("", text), re.MULTILINE)
+    return [re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading) for heading in headings]
+
+
+def anchors(text: str) -> set[str]:
+    """Return the anchors that GitHub makes from the headings."""
+    seen: dict[str, int] = {}
+    found = set()
+    for heading in heading_names(text):
+        slug = re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+        number = seen.get(slug, 0)
+        seen[slug] = number + 1
+        found.add(f"{slug}-{number}" if number else slug)
+    return found
+
+
+def is_broken(path: Path, link: str) -> bool:
+    """Tell whether a link of a document points to no file, or to no heading of a Markdown file."""
+    if re.match(r"[a-z]+:", link):
+        return False
+    name, _, anchor = link.partition("#")
+    target = path.parent / name if name else path
+    if not target.exists():
+        return True
+    return bool(anchor) and target.suffix == ".md" and anchor not in anchors(target.read_text(encoding="utf-8"))
+
+
+def shape(text: str) -> dict[str, int]:
+    """Count what a translation has to have too. It does not compare what the sentences mean."""
+    prose = FENCED.sub("", text)
+    counts = {name: len(rule.findall(prose)) for name, rule in SHAPE.items()}
+    code = [line for block in FENCED.findall(text) for line in block.splitlines()]
+    counts["lines of code"] = sum(not line.lstrip().startswith("#") for line in code)  # comments may be translated
+    return counts
+
+
+def check_translations(root: Path, problems: list[str]) -> None:
+    """Check that each Japanese translation has the shape of its English document."""
+    folder = root / "docs/ja"
+    pairs = [(root / "docs" / path.relative_to(folder), path) for path in sorted(folder.rglob("*.md"))]
+    if (root / "README.ja.md").exists():
+        pairs.append((root / "README.md", root / "README.ja.md"))
+    for english, japanese in pairs:
+        name = japanese.relative_to(root).as_posix()
+        if not english.exists():
+            problems.append(f"{name}: the English document is missing")
+            continue
+        translated = shape(japanese.read_text(encoding="utf-8"))
+        for part, count in shape(english.read_text(encoding="utf-8")).items():
+            if translated[part] != count:
+                problems.append(f"{name}: {translated[part]} {part}, but {count} in English")
+
+
+def check_named_sections(root: Path, problems: list[str]) -> None:
+    """Check the sections of docs/rules.md that AGENTS.md names in words, because these are not links."""
+    agents, rules = root / "AGENTS.md", root / "docs/rules.md"
+    if not agents.exists() or not rules.exists():
+        return
+    headings = {re.sub(r"^\d+\. ", "", name) for name in heading_names(rules.read_text(encoding="utf-8"))}
+    for quoted, code in NAMED_SECTION.findall(agents.read_text(encoding="utf-8")):
+        if (quoted or code) not in headings:
+            problems.append(f"AGENTS.md: docs/rules.md has no section {quoted or code}")
+
+
 def check_links(root, problems):
-    """Check that relative links point to existing files."""
+    """Check that relative links point to existing files and headings."""
     for path in documents(root):
         for target in LINK.findall(CODE.sub("", path.read_text(encoding="utf-8"))):
-            file_part = target.split("#")[0]
-            if re.match(r"[a-z]+:", target) or not file_part:
-                continue
-            if not (path.parent / file_part).exists():
+            if is_broken(path, target):
                 problems.append(f"{path.relative_to(root).as_posix()}: broken link {target}")
 
 
@@ -318,6 +389,8 @@ def check(root):
     check_plan(root, requirements, features, problems)
     check_architecture(root, problems)
     check_links(root, problems)
+    check_translations(root, problems)
+    check_named_sections(root, problems)
     check_tables(root, problems)
     return problems
 
