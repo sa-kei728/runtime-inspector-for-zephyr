@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from host_cli import run_host
-from zephyr_target import build, connect, needs_zephyr, reserved_port, start_target, symbols
+from zephyr_target import build, connect, needs_zephyr, reserve_port, start_target, symbols
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "target" / "app"
@@ -42,7 +42,8 @@ class TargetTest(unittest.TestCase):
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
-        with reserved_port() as cls.port, ThreadPoolExecutor() as pool:
+        cls.port = reserve_port(cls.addClassCleanup)
+        with ThreadPoolExecutor() as pool:
             agent_on = pool.submit(
                 build,
                 "native_sim",

@@ -5,12 +5,11 @@ import tempfile
 import unittest
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
 from host_cli import run_host, shown_steps, shown_threads
-from zephyr_target import build, needs_zephyr, reserved_port, start_in_qemu, symbols
+from zephyr_target import build, needs_zephyr, reserve_port, start_in_qemu, symbols
 
 APP = Path(__file__).resolve().parent / "thread_app"
 BOARDS = ("qemu_x86", "qemu_cortex_m3")
@@ -39,24 +38,22 @@ class ThreadsTest(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
 
         with ThreadPoolExecutor() as pool:
-            with ExitStack() as reserved:
+            def start_build(board, name, *options):
+                port = reserve_port(cls.addClassCleanup)
+                forward = f'"hostfwd=tcp:127.0.0.1:{port}-:4243"'
+                executable = pool.submit(
+                    build, board, APP, Path(tmp.name, f"{board}_{name}"), *options,
+                    f"-DCONFIG_NET_QEMU_USER_EXTRA_ARGS={forward}",
+                    "-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS=300",
+                )  # fmt: skip
+                return board, port, executable
 
-                def start_build(board, name, *options):
-                    port = reserved.enter_context(reserved_port())
-                    forward = f'"hostfwd=tcp:127.0.0.1:{port}-:4243"'
-                    executable = pool.submit(
-                        build, board, APP, Path(tmp.name, f"{board}_{name}"), *options,
-                        f"-DCONFIG_NET_QEMU_USER_EXTRA_ARGS={forward}",
-                        "-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS=300",
-                    )  # fmt: skip
-                    return board, port, executable
-
-                small = f"-DCONFIG_ZRI_THREADS_MAX={RECORDS_WHEN_SMALL}"
-                builds = [start_build(board, "full") for board in BOARDS]
-                builds += [start_build(board, "small", small) for board in BOARDS]
-                *_, off = start_build("qemu_x86", "off", "-DCONFIG_ZRI_THREADS=n")
-                cls.off = off.result()
-                targets = [Target(board, port, build.result()) for board, port, build in builds]
+            small = f"-DCONFIG_ZRI_THREADS_MAX={RECORDS_WHEN_SMALL}"
+            builds = [start_build(board, "full") for board in BOARDS]
+            builds += [start_build(board, "small", small) for board in BOARDS]
+            *_, off = start_build("qemu_x86", "off", "-DCONFIG_ZRI_THREADS=n")
+            cls.off = off.result()
+            targets = [Target(board, port, build.result()) for board, port, build in builds]
             for _ in pool.map(lambda t: start_in_qemu(cls, t.executable.parent.parent, t.port), targets):
                 pass
         cls.targets, cls.small = targets[:2], targets[2:]
