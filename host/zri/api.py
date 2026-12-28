@@ -16,6 +16,7 @@ from .falling import past_falls
 from .history import HistoryError, Name, reading
 from .measurement import Measurement
 from .metrics import NEEDS, Group, Load, compare_looks
+from .reason import Reason, reason_of
 from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples
 from .usage import Usage
@@ -33,14 +34,20 @@ class ApiError(Exception):
         self.status = status
 
 
+def said(key: str, reason: str | None) -> dict:
+    """Return the English text, and what the dashboard needs to say it in its language, when that is known."""
+    code = reason.code if isinstance(reason, Reason) else None
+    return {key: reason, **({f"{key}_reason": code} if code else {})}
+
+
 def target(backend: Backend) -> dict:
     now = backend.snapshot
     reports = now.reports
     return {
         "address": now.address,
         "state": _state(now),
-        "error": now.error,
-        "elf_error": now.elf_error,
+        **said("error", now.error),
+        **said("elf_error", now.elf_error),
         "firmware": reports and {
             "fw": reports.hello.fw,
             "board": reports.hello.board,
@@ -60,9 +67,11 @@ def choose_target(backend: Backend, request: object) -> dict:
     request = _object(request)
     host, port = request.get("host"), request.get("port", DEFAULT_PORT)
     if not isinstance(host, str) or not HOST.fullmatch(host):
-        raise ApiError(HTTPStatus.BAD_REQUEST, "host must be a name or an IPv4 address, without the port")
+        text = "host must be a name or an IPv4 address, without the port"
+        raise ApiError(HTTPStatus.BAD_REQUEST, Reason(text, "host_invalid"))
     if type(port) is not int or port not in range(1, 2**16):
-        raise ApiError(HTTPStatus.BAD_REQUEST, "port must be a whole number from 1 to 65535")
+        text = "port must be a whole number from 1 to 65535"
+        raise ApiError(HTTPStatus.BAD_REQUEST, Reason(text, "port_invalid"))
     backend.choose(host, port)
     return target(backend)
 
@@ -110,7 +119,7 @@ def metrics(backend: Backend) -> dict:
         "sources": {
             source: {
                 "collected": source in report.items,
-                "needs": None if source in report.items else need,
+                **said("needs", None if source in report.items else need),
                 "items": [_metric(source, item, reports.falls) for item in report.items.get(source, [])],
             }
             for source, need in NEEDS.items()
@@ -123,21 +132,21 @@ def trace(backend: Backend) -> dict:
     recording = now.recording
     reason = _lacks(TRACE_OPTION) if _cannot_trace(now) else backend.why_not_record(now)
     if recording is None:
-        return {"state": "none", "cannot_start": reason}
+        return {"state": "none", **said("cannot_start", reason)}
     return {
         "state": recording.state,
-        "cannot_start": reason,
+        **said("cannot_start", reason),
         "ms": recording.ms,
         "events": recording.events,
         "lost": recording.lost,
-        "error": recording.error,
+        **said("error", recording.error),
     }
 
 
 def trace_file(backend: Backend) -> bytes:
     recording = backend.snapshot.recording
     if recording is None or recording.state != "ready":
-        raise ApiError(HTTPStatus.NOT_FOUND, "there is no finished trace")
+        raise ApiError(HTTPStatus.NOT_FOUND, Reason("there is no finished trace", "no_finished_trace"))
     return recording.data
 
 
@@ -150,7 +159,7 @@ def start_trace(backend: Backend, request: object) -> dict:
     try:
         backend.record(ms)
     except CannotRecord as error:
-        raise ApiError(HTTPStatus.CONFLICT, str(error)) from error
+        raise ApiError(HTTPStatus.CONFLICT, reason_of(error)) from error
     return trace(backend)
 
 
@@ -167,10 +176,12 @@ def compare_results(backend: Backend, request: object) -> dict:
             "slower": of.is_slower(comparison.limits),
         }
 
+    found = warnings(old, new)
     return {
         "old": _origin(old),
         "new": _origin(new),
-        "warnings": warnings(old, new),
+        "warnings": found,
+        "warning_reasons": [warning.code for warning in found],
         "worse": comparison.is_worse,
         "no_longer_ready": comparison.no_longer_ready,
         "reached": [change(of) for of in comparison.reached],
@@ -202,10 +213,12 @@ def compare_usages(backend: Backend, request: object) -> dict:
             for of in changes
         ]
 
+    found = usage_warnings(old, new)
     return {
         "old": {**_origin(old), "start_ms": old.start_ms, "end_ms": old.end_ms},
         "new": {**_origin(new), "start_ms": new.start_ms, "end_ms": new.end_ms},
-        "warnings": usage_warnings(old, new),
+        "warnings": found,
+        "warning_reasons": [warning.code for warning in found],
         "worse": bool(comparison.worse),
         "lacking": comparison.lacking,
         "cpu": rows(comparison.cpu),
@@ -225,9 +238,10 @@ def _results(request, kind, command):
         try:
             result = from_json(json.dumps(request.get(key)).encode())
         except ResultFileError as error:
-            raise ApiError(HTTPStatus.BAD_REQUEST, f"{key}: {error}") from error
+            raise ApiError(HTTPStatus.BAD_REQUEST, reason_of(error).within(key)) from error
         if not isinstance(result, kind):
-            raise ApiError(HTTPStatus.BAD_REQUEST, f"{key}: this is not a result of {command}")
+            reason = Reason(f"this is not a result of {command}", "result_wrong_command", command=command)
+            raise ApiError(HTTPStatus.BAD_REQUEST, reason.within(key))
         results.append(result)
     return results
 
@@ -240,7 +254,7 @@ def history(backend: Backend, query: Mapping[str, str]) -> dict:
         "file": str(kept.file),
         "size_bytes": kept.size,
         "limit_bytes": kept.limit,
-        "error": kept.error,
+        **said("error", kept.error),
         "runs": [_run(kept, run) for run in runs],
     }
 
@@ -311,7 +325,7 @@ def history_points(backend: Backend, query: Mapping[str, str]) -> dict:
 
 def _history(backend):
     if backend.history is None:
-        raise ApiError(HTTPStatus.NOT_FOUND, "zri serve runs with --no-history")
+        raise ApiError(HTTPStatus.NOT_FOUND, Reason("zri serve runs with --no-history", "no_history"))
     return backend.history
 
 
@@ -321,13 +335,15 @@ def _read_history(kept):
         with reading(kept.file) as reader:
             yield reader
     except HistoryError as error:
-        raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, str(error)) from error
+        reason = Reason(str(error), "history_unreadable", file=str(kept.file), detail=str(error.__cause__))
+        raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, reason) from error
 
 
 def _details(reader, query):
     details = reader.details(_whole_number(query, "run"))
     if details is None:
-        raise ApiError(HTTPStatus.NOT_FOUND, "there is no such run. It may have been deleted for newer ones")
+        text = "there is no such run. It may have been deleted for newer ones"
+        raise ApiError(HTTPStatus.NOT_FOUND, Reason(text, "no_such_run"))
     return details
 
 
@@ -377,8 +393,9 @@ def _reported(snapshot: Snapshot, kind: str, option: str) -> tuple[Reports, obje
     if reports and reports.beat:
         raise ApiError(HTTPStatus.NOT_FOUND, _lacks(option))
     if snapshot.address is None:
-        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "no target has been chosen")
-    raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, snapshot.error or "the Target has not sent this yet")
+        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, Reason("no target has been chosen", "no_target_chosen"))
+    waiting = Reason("the Target has not sent this yet", "not_sent_yet")
+    raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, snapshot.error or waiting)
 
 
 def _cannot_trace(snapshot):
@@ -386,7 +403,8 @@ def _cannot_trace(snapshot):
 
 
 def _lacks(option):
-    return f"the firmware does not report this. Build it with {option}."
+    text = f"the firmware does not report this. Build it with {option}."
+    return Reason(text, "lacks_option", option=option)
 
 
 def _origin(measurement: Measurement | Usage):
@@ -450,4 +468,5 @@ def _limit(request, key, default):
             raise ValueError
         return limit(value)
     except (ValueError, OverflowError) as error:
-        raise ApiError(HTTPStatus.BAD_REQUEST, f"{key} must be a number of at least 0") from error
+        reason = Reason(f"{key} must be a number of at least 0", "limit_invalid", key=key)
+        raise ApiError(HTTPStatus.BAD_REQUEST, reason) from error

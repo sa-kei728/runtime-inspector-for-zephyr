@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from .reason import Reason
+
 METADATA = "subsys/tracing/ctf/tsdl/metadata"
 DECODER = "scripts/tracing/trace_viewer.py"
 CONVERTER = "scripts/tracing/ctf2perfetto.py"
@@ -34,9 +36,9 @@ class ZephyrTree:
 
     def check_version(self, expected: str) -> None:
         if self.version != expected:
-            raise ZephyrTreeError(
-                f"the firmware was built with Zephyr {expected}, but {self.root} is Zephyr {self.version}"
-            )
+            text = f"the firmware was built with Zephyr {expected}, but {self.root} is Zephyr {self.version}"
+            values = {"expected": expected, "root": str(self.root), "version": self.version}
+            raise ZephyrTreeError(Reason(text, "zephyr_version", **values))
 
     def save(self, folder: Path, data: bytes, address_size: int) -> None:
         """Write the trace into a new folder, with a description of its format."""
@@ -58,9 +60,11 @@ class ZephyrTree:
             events = reader.tr.events
             decoded = sum(decoder.HDR.size + layouts[event.eid].size for event in events)
         except (AttributeError, ImportError) as error:
-            raise ZephyrTreeError(f"cannot decode a trace with {path}: {error}") from error
+            text = f"cannot decode a trace with {path}: {error}"
+            raise ZephyrTreeError(Reason(text, "trace_not_decoded", path=str(path), detail=str(error))) from error
         if not events or decoded != len(data):
-            raise ZephyrTreeError(f"only {decoded} of the {len(data)} bytes of the trace can be decoded")
+            text = f"only {decoded} of the {len(data)} bytes of the trace can be decoded"
+            raise ZephyrTreeError(Reason(text, "trace_partly_decoded", decoded=decoded, size=len(data)))
         return [Event(event.ts, event.name, _printable(event.fields)) for event in events]
 
     def convert(self, folder: Path) -> None:
@@ -69,7 +73,8 @@ class ZephyrTree:
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode != 0:
             *_, reason = result.stderr.strip().split("\n")
-            raise ZephyrTreeError(f"cannot convert the trace for Perfetto: {reason}")
+            text = f"cannot convert the trace for Perfetto: {reason}"
+            raise ZephyrTreeError(Reason(text, "trace_not_converted", detail=reason))
 
 
 def _read_version(root):

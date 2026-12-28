@@ -27,8 +27,8 @@ export function compact(value: number): string {
   return Math.abs(value) < 10_000 ? number(value) : COMPACT.format(value);
 }
 
-export function ms(value: number | null): string {
-  return value === null ? "not measurable" : `${value.toFixed(3)} ms`;
+export function ms(value: number | null, missing = "not measurable"): string {
+  return value === null ? missing : `${value.toFixed(3)} ms`;
 }
 
 /** Local time of day. */
@@ -56,12 +56,18 @@ export function uptime(ms: number): string {
 
 /** A time that is only an estimate, such as "about 5 minutes". */
 export function about(ms: number): string {
+  const found = roughly(ms);
+  if (!found) return "less than a minute";
+  const [value, unit] = found;
+  return `about ${number(value)} ${unit}${value === 1 ? "" : "s"}`;
+}
+
+/** Round a time to whole minutes, hours, or days. null: less than a minute. */
+export function roughly(ms: number): [value: number, unit: "minute" | "hour" | "day"] | null {
   const minutes = ms / 60_000;
-  if (minutes < 1) return "less than a minute";
-  const [value, unit] =
-    minutes < 90 ? [minutes, "minute"] : minutes < 48 * 60 ? [minutes / 60, "hour"] : [minutes / 1440, "day"];
-  const rounded = Math.round(value);
-  return `about ${number(rounded)} ${unit}${rounded === 1 ? "" : "s"}`;
+  if (minutes < 1) return null;
+  if (minutes < 90) return [Math.round(minutes), "minute"];
+  return minutes < 48 * 60 ? [Math.round(minutes / 60), "hour"] : [Math.round(minutes / 1440), "day"];
 }
 
 export function sizeOf({ used, free }: Memory): number | null {

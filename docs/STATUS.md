@@ -29,6 +29,7 @@
 | [F17](features/F17-package.md) | `zri`コマンドとパッケージ | 完了 |
 | [F18](features/F18-compare-usage.md) | 使用量の比較 | 完了 |
 | [F19](features/F19-memory-warning.md) | 減り続けるメモリの警告 | 完了 |
+| [F20](features/F20-language.md) | WebUIの日本語と英語 | 完了 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -45,6 +46,8 @@
 ボードを待つ間に、[F18](features/F18-compare-usage.md)(FW間で、スタック、ヒープ、CPUの使用量を比べる)まで済み、`v0.6.0`で公開した。許容値の既定は仮の値で、F06で実機の揺れを測って決め直す。
 
 [F19](features/F19-memory-warning.md)(減り続けるメモリの警告)も、履歴を含めて済み、`v0.8.1`で公開した。判定の数値は仮で、F06で決め直す。
+
+[F20](features/F20-language.md)(WebUIを日本語と英語で使う)は、まだ公開していない。READMEなどの画面の画像は、言語の切り替えが加わる前のものなので、次のリリースまでに撮り直す。
 
 残りは、次のとおり。
 

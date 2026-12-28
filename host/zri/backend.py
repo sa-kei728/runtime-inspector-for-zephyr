@@ -17,6 +17,7 @@ from .history import History, Origin, has_restarted, metric_values, thread_value
 from .measurement import Measurement, from_messages
 from .metrics import Look, compare_looks
 from .protocol import Beat, Boot, Hello, Metrics, ProtocolError, Threads, Trace
+from .reason import Reason, reason_of
 from .threads import Sample, compare_samples
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
 
@@ -115,15 +116,16 @@ class Settings:
     def why_not_record(self, snapshot: Snapshot) -> str | None:
         """Return why a trace cannot be recorded now, or None when it can."""
         if self.zephyr is None:
-            return "start zri serve with --zephyr, or with ZEPHYR_BASE set, to record a trace"
+            text = "start zri serve with --zephyr, or with ZEPHYR_BASE set, to record a trace"
+            return Reason(text, "trace_needs_zephyr")
         if not snapshot.is_connected:
-            return "there is no connection to the Target"
+            return Reason("there is no connection to the Target", "not_connected")
         try:
             self.zephyr.check_version(snapshot.reports.hello.zephyr)
         except ZephyrTreeError as error:
-            return str(error)
+            return reason_of(error)
         if snapshot.recording and snapshot.recording.is_going_on:
-            return "another trace is not finished yet"
+            return Reason("another trace is not finished yet", "trace_unfinished")
         return None
 
 
@@ -162,7 +164,7 @@ class Backend:
         if link := self._link:
             link.record(ms)
         else:
-            raise CannotRecord("no Target has been chosen")
+            raise CannotRecord(Reason("no Target has been chosen", "no_target_chosen"))
 
     def choose(self, host: str, port: int) -> None:
         """Leave the Target of now for this one. Does not wait for the connection."""
@@ -224,7 +226,8 @@ class Link:
                 with contextlib.suppress(OSError):  # when it has ended already
                     self._connection.shutdown(socket.SHUT_RDWR)  # wakes up run()
         if recording and recording.is_going_on:
-            return replace(recording, state="failed", error="another target was chosen before the trace was finished")
+            text = "another target was chosen before the trace was finished"
+            return replace(recording, state="failed", error=Reason(text, "another_target_chosen"))
         return None
 
     def _opened(self, connection):
@@ -252,7 +255,10 @@ class Link:
                         self._send_request(connection)
             except (OSError, ProtocolError) as error:
                 if not self.is_left:
-                    self._disconnected(str(error))
+                    reason = reason_of(error)
+                    if isinstance(error, ProtocolError) and not reason.kind:
+                        reason = Reason(reason, "bad_message", detail=str(reason))
+                    self._disconnected(reason)
             self._left.wait(RETRY_S)
 
     def _connected(self, hello):
@@ -261,7 +267,7 @@ class Link:
             try:
                 names = read_names(self._elf, hello.build)  # the firmware may be a new one
             except (OSError, ElfError) as error:
-                elf_error = str(error)
+                elf_error = reason_of(error)
         now = _now()
 
         def change(snapshot):
@@ -385,7 +391,7 @@ class Link:
                     self._zephyr.convert(folder)
                     converted = (folder / SAVED_FOR_PERFETTO).read_bytes()
             except (OSError, ZephyrTreeError) as error:
-                self._update_recording(state="failed", error=str(error))
+                self._update_recording(state="failed", error=reason_of(error))
             else:
                 self._update_recording(state="ready", events=len(events), data=converted)
 
