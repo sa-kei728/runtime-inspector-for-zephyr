@@ -12,7 +12,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 ## Rules of every request
 
 - **Address.** `http://127.0.0.1:8243`, or the port of `--http-port`. `zri serve` listens on 127.0.0.1 only, so other computers cannot reach it. It has no authentication: every program on this computer can read the data and change the target.
-- **`Host` and `Origin`.** The `Host` header must be `127.0.0.1:PORT` or `localhost:PORT`. An `Origin` header, when there is one, must be `http://` and one of these. So the pages of other web sites in your browser are refused.
+- **`Host` and `Origin`.** The `Host` header must be `127.0.0.1:PORT` or `localhost:PORT`. An `Origin` header, when there is one, must be `http://` and one of these (without `http://` it is accepted too). So the pages of other web sites in your browser are refused.
 - **`POST`.** The body is one JSON object, with `Content-Type: application/json` and a `Content-Length`. It can have 16777216 bytes at most (16 MiB). Fields that are not listed here are ignored.
 - **`GET` with parameters.** They are in the query of the URL, percent-encoded. A `+` means a space, so write a `+` of a name as `%2B`. Parameters that are not listed here are ignored, and so is the query of a `GET` without parameters. Give a `POST` no query: it makes another path.
 - **Answers.** One JSON object. Every one has `format`, the number of the format, which is **1**, also when the request is refused. Only the file of [`/api/trace/file`](#endpoints) has none. New fields can appear without a new number, so ignore those that you do not know. The number goes up when an older program would read the answers wrongly.
