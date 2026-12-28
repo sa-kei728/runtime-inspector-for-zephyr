@@ -39,6 +39,7 @@
 | 要求や受け入れ条件の意味を変えるときは、先に利用者に確かめる | [`spec-consistency`](../.claude/skills/spec-consistency/SKILL.md) |
 | 機能を作る前と終える前に、要求、仕様、決定記録、コードに矛盾がないかを調べる | [D-040](decisions.md)、[`spec-consistency`](../.claude/skills/spec-consistency/SKILL.md) |
 | 仕様、テスト、コードは、同じ変更で直す | [AGENTS.md](../AGENTS.md) |
+| コマンド、API、通信、ファイルの形式など、外から使うものの仕様は、1か所にまとめる | [インターフェイスの仕様](#インターフェイスの仕様) |
 | 機能を「完了」にするのは、すべての受け入れ条件に対応するテストがあり、通ったとき | [AGENTS.md](../AGENTS.md) |
 | 決めたことは、理由と一緒に[1件ずつのファイル](#変更の記録)に残す。古い記録は消さず、新しい記録を加える | [AGENTS.md](../AGENTS.md) |
 
@@ -143,7 +144,7 @@ gh label create "needs:user" --color D93F0B --description "Waits for an answer o
 | 機能の追加、または互換性のない変更 | 真ん中 | `v0.5.0`から`v0.6.0` |
 | 不具合の修正だけ | 最後 | `v0.5.0`から`v0.5.1` |
 
-互換性のない変更とは、利用者が何かを直さないと、前と同じように使えなくなる変更です。コマンドやオプション、`CONFIG_ZRI_`の設定、保存したファイルの形式、対応環境のほか、TargetとHostの通信形式(`proto`)が当たります。`proto`が変わると、FWをビルドし直す必要があります。保存したファイルは、形式を変えても新しい版で読めるようにします([D-062](decisions.md))。
+互換性のない変更とは、利用者が何かを直さないと、前と同じように使えなくなる変更です。コマンドやオプション、`zri serve`のHTTP API、`CONFIG_ZRI_`の設定とCの関数、保存したファイルの形式、対応環境のほか、TargetとHostの通信形式(`proto`)が当たります。`proto`が変わると、FWをビルドし直す必要があります。保存したファイルは、形式を変えても新しい版で読めるようにします([D-062](decisions.md))。
 
 1.0にできるのは、実機での確認([F06](features/F06-hardware.md))が終わってからです。それまでは、どの版にもプレリリースの印を付けます([D-037](decisions.md))。
 
@@ -269,6 +270,25 @@ source ~/zephyrproject/.venv/bin/activate
 python3 scripts/check_code.py
 cd web && npm run lint
 ```
+
+### インターフェイスの仕様
+
+インターフェイスとは、このリポジトリの外のプログラムや利用者が頼りにするものと、HostとTargetのように別々に入れ替わる部品の間の約束です。機能ごとの仕様に分かれていると、全体が分からず、変えたときの影響も見落とします。そこで、種類ごとに1つの文書にまとめます([D-188](decisions/D-188.md))。
+
+- **正本は`docs/interfaces/`です。** 引数、項目、型、単位、既定値、エラー、終了コードを、使う人がコードを読まなくても使えるように書きます。機能仕様には、目的、動作、受け入れ条件だけを書き、同じ表を写さずにリンクします。使い方の手順は、これまでどおり[Host側](host.md)と[Board側](board.md)の文書に書きます。
+- **インターフェイスを変えるときは、同じ変更でこの文書も直します。** 新しいインターフェイスは、作る前にここへ書きます。
+- **コードとの食い違いは、テストで見つけます。** コマンド名、項目名、設定名のような、並べて比べられるものが対象です。意味の説明は、差分を読んで確かめます。
+- **互換性のない変更は、[版番号](#版番号)のルールに従います。** `format`か`proto`の番号があるものは、それも上げ、直し方をリリースノートに書きます。
+
+文書とテストは[#188](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/188)で作ります。まとめ終わるまでは、次の場所が正本です。変えるときは、「今の正本」の列をすべて見ます。
+
+| 種類 | まとめる先 | 今の正本 | コード |
+|---|---|---|---|
+| `zri`のコマンド、引数、終了コード | `cli.md` | [F01](features/F01-connection.md)から[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md)、[F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F17](features/F17-package.md)、[F18](features/F18-compare-usage.md) | `host/zri/__main__.py` |
+| `zri serve`のHTTP API | `http-api.md` | [F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F11](features/F11-target-choice.md)、[F18](features/F18-compare-usage.md)、[F19](features/F19-memory-warning.md)、[F20](features/F20-language.md) | `host/zri/server.py`、`host/zri/api.py`、`web/src/api.ts` |
+| HostとTargetの間の通信 | `protocol.md` | [F01](features/F01-connection.md)、[F02](features/F02-boot-time.md)、[F04](features/F04-thread-monitor.md)、[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md) | `host/zri/protocol.py`、`target/src/agent.c` |
+| 保存するファイル | `files.md` | [F03](features/F03-compare.md)、[F05](features/F05-scheduling.md)、[F10](features/F10-history.md)、[F18](features/F18-compare-usage.md) | `host/zri/result_file.py`ほか |
+| Cの関数と`CONFIG_ZRI_`の設定 | `target.md` | [F01](features/F01-connection.md)から[F07](features/F07-standard-metrics.md)、[F13](features/F13-easy-setup.md)、[Board側の文書](board.md) | `target/include/zri/`、`target/Kconfig` |
 
 ### 前からある例外
 
