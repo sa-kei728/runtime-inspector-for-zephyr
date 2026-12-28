@@ -122,7 +122,7 @@ The agent has the lowest priority, so that it disturbs your application least. W
 
 A recording stays in RAM until it ends. Its length depends on `CONFIG_ZRI_TRACE_BUFFER_SIZE` (16 KB by default). If the buffer fills up too early, leave out events that you do not need, for example with `CONFIG_TRACING_SYSCALL=n`: every character that is logged to a UART makes two of them.
 
-Each thread needs more stack while recording, up to 172 bytes more in QEMU. Check with the Threads screen that yours have room.
+Each thread needs more stack while recording: on `qemu_x86`, up to 292 bytes more than in a build without the recorder. After a recording, check with the Threads screen that yours have room.
 
 ### What it costs
 
