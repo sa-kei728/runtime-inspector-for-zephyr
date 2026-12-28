@@ -30,7 +30,7 @@
 | [F18](features/F18-compare-usage.md) | 使用量の比較 | 完了 |
 | [F19](features/F19-memory-warning.md) | 減り続けるメモリの警告 | 完了 |
 | [F20](features/F20-language.md) | WebUIの日本語と英語 | 完了 |
-| [F21](features/F21-help.md) | WebUIのヘルプのページ | 完了 |
+| [F21](features/F21-help.md) | WebUIのヘルプのページ | 作業中 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
