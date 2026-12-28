@@ -153,7 +153,7 @@ def read_requirements(root, problems):
     return requirements
 
 
-def read_features(root, problems):
+def read_features(root, problems):  # noqa: C901
     """Return {feature ID: {"state": str, "reqs": set, "conditions": {ID: set of requirements}, "tests": list}}, checking each file."""
     features = {}
     for path in sorted((root / "docs/features").glob("F*.md")):
@@ -213,7 +213,7 @@ def check_traceability(requirements, features, problems):
                 problems.append(f"requirements.md: {req} does not list {feature}")
 
 
-def check_conditions(root, features, problems):
+def check_conditions(root, features, problems):  # noqa: C901
     """Check that conditions and requirements belong together, and that the tests of finished features name each condition."""
     defined = {condition for spec in features.values() for condition in spec["conditions"]}
     for feature, spec in features.items():

@@ -1,6 +1,5 @@
 """F14-1 to F14-5 with the demos of target/samples, built as docs/demos.md says, in QEMU."""
 
-import re
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -95,8 +94,9 @@ class DemoTest(unittest.TestCase):
             def save_boots(name):
                 """Start the firmware several times, and return the saved boots. The last one goes on."""
                 files = [Path(tmp.name, f"{name}_{i}.json") for i in range(BOOTS)]
-                for i, file in enumerate(files):
-                    if i > 0:
+                stop = None
+                for file in files:
+                    if stop:
                         stop()
                     stop = start_in_qemu(cls, elfs[name].parent.parent, cls.ports[name])
                     code, _, err = run_host(cls.ports[name], "boot", "--elf", elfs[name], "--save", file)

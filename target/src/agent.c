@@ -31,10 +31,10 @@ LOG_MODULE_REGISTER(zri_agent);
 #endif
 
 /* The build ID follows. It is not known before the firmware is linked. */
-static const char hello[] = "{\"type\": \"hello\", \"proto\": 7, \"fw\": \"" APP_VERSION_STRING
-			    "\", \"board\": \"" CONFIG_BOARD
-			    "\", \"zephyr\": \"" KERNEL_VERSION_STRING
-			    "\", \"trace_buffer\": " TRACE_BUFFER ", \"build\": \"";
+static const char hello[] =
+	"{\"type\": \"hello\", \"proto\": 7, \"fw\": \"" APP_VERSION_STRING
+	"\", \"board\": \"" CONFIG_BOARD "\", \"zephyr\": \"" KERNEL_VERSION_STRING
+	"\", \"trace_buffer\": " TRACE_BUFFER ", \"build\": \"";
 
 #define BUILD_ID_SIZE 20
 extern const uint8_t zri_build_id[]; /* from build_id.ld */
@@ -222,5 +222,5 @@ static void run_agent(void *p1, void *p2, void *p3)
 	}
 }
 
-K_THREAD_DEFINE(zri_agent, CONFIG_ZRI_AGENT_STACK_SIZE, run_agent, NULL, NULL, NULL,
-		AGENT_PRIORITY, 0, 0);
+K_THREAD_DEFINE(zri_agent, CONFIG_ZRI_AGENT_STACK_SIZE, run_agent, NULL, NULL, NULL, AGENT_PRIORITY,
+		0, 0);

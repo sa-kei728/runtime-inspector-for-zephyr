@@ -1,0 +1,7 @@
+{
+  // The tests add these folders to sys.path when they run, which an editor does not see.
+  "python.analysis.extraPaths": ["host", "scripts", "tests"],
+  "eslint.workingDirectories": ["web"],
+  // docs/rules.md says how to make it.
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/vscode/compile_commands.json"
+}

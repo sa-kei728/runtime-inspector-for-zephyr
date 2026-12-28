@@ -3,7 +3,7 @@
 このプロジェクトのルールの一覧です。作り始めてから、公開した後の保守までを扱います。
 
 - 1から7は、すでにほかの文書で決めたルールの要約です。詳しい手順は「正本」の列の文書にあり、食い違ったら正本に従います。
-- 8から12の保守のルールは、この文書が正本です。
+- 8から12の保守のルールと、14のコードの保守は、この文書が正本です。
 - AIエージェントは[AGENTS.md](../AGENTS.md)を毎回読みます。AIに守らせるルールは、そこにも短く書きます。
 
 個人で開発しているツールなので、担当者と返答の期限は決めません。
@@ -19,6 +19,7 @@
 | 残りの作業がすべて外の都合を待つときは、要求を見直し、待つ間にできることを提案する。選ぶのは利用者 | [D-066](decisions.md) |
 | 進み具合と仕様は、リポジトリの中のファイルで管理する | [D-008](decisions.md) |
 | 決定と作業の記録は、変更ごとに場所を分ける | [変更の記録](#変更の記録) |
+| どのAIが何をしているか、何が利用者を待っているかを、ラベルとコメントで示す | [誰が何をしているか](#誰が何をしているか) |
 
 ### 変更の記録
 
@@ -38,6 +39,7 @@
 | 要求や受け入れ条件の意味を変えるときは、先に利用者に確かめる | [`spec-consistency`](../.claude/skills/spec-consistency/SKILL.md) |
 | 機能を作る前と終える前に、要求、仕様、決定記録、コードに矛盾がないかを調べる | [D-040](decisions.md)、[`spec-consistency`](../.claude/skills/spec-consistency/SKILL.md) |
 | 仕様、テスト、コードは、同じ変更で直す | [AGENTS.md](../AGENTS.md) |
+| コマンド、API、通信、ファイルの形式など、外から使うものの仕様は、1か所にまとめる | [インターフェイスの仕様](#インターフェイスの仕様) |
 | 機能を「完了」にするのは、すべての受け入れ条件に対応するテストがあり、通ったとき | [AGENTS.md](../AGENTS.md) |
 | 決めたことは、理由と一緒に[1件ずつのファイル](#変更の記録)に残す。古い記録は消さず、新しい記録を加える | [AGENTS.md](../AGENTS.md) |
 
@@ -60,6 +62,39 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 - プルリクエストに直すところがあれば、レビューのコメントに書き、手直しを許可するかを利用者に聞きます。ラベルを外して付け直すと、Dispatcherが手直しを始めます。
 - issueを引き取るのは、利用者に頼まれたときだけです。先にラベルを外し、Dispatcherを止めます。
 - Dispatcherがそのissueのために起動したAIは、いつもどおり作業します。
+
+### 誰が何をしているか
+
+1つのリポジトリで、いくつものAIが同時に作業することがあります。GitHubでは、どのAIの操作も利用者のアカウントで行われます。そのため、GitHubを見ても誰が何をしているか分からず、同じコードを2つのAIが変えたり、ほかが知らないうちにマージされたりします。ラベルで分かるようにします([D-184](decisions/D-184.md))。
+
+| ラベル | 意味 | 付けるとき | 外すとき |
+|---|---|---|---|
+| `agent:ready` | Agent Dispatcherの担当 | 利用者が許可したときだけ | [上の節](#agent-dispatcherのissue)を参照 |
+| `agent:chat` | チャットのセッションのAIが作業中 | 作業を始める前 | マージした後、または作業をやめるとき |
+| `needs:user` | 利用者の返事を待っている | 質問するとき | 返事をもらったとき |
+
+- 始める前に、issueのラベルと最新のコメント、開いているプルリクエストの一覧を読みます。ほかのAIが担当していれば手を付けず、利用者に伝えます。同じ関数を変えるプルリクエストがあれば、その担当のAIと順番を決めるか、利用者に聞きます。
+- `agent:chat` を付けるときは、どのセッションか、何をするか、ブランチの名前をコメントに書きます。書いた後にコメントを読み直し、ほかのセッションが先に書いていれば、そちらに任せます。
+- issueのない作業は、最初のコミットができたらすぐに下書きのプルリクエストを作り、ラベルを付けます。
+- `needs:user` は、プルリクエストがあればプルリクエストに、なければissueに付けます。質問を1行でそこに書きます。
+- プルリクエストをマージしたら、どのセッションがマージしたか、利用者が何を了承したかを、そのコメントに書きます。会話は写しません。
+- リポジトリは公開されていることがあります。これらのコメントに、個人情報と、非公開のプロジェクトの名前を書きません。セッションの名前に入っているときも同じです。
+- セッションが終わっても、ラベルが残ることがあります。24時間動きがないときは、利用者に聞いてから引き継ぎます。
+- Dispatcherがissueのために起動したAIは、これらのラベルを付けません。
+
+利用者は、[GitHub](https://github.com/issues)で次のように検索すると、すべてのリポジトリの進行中のものと返事待ちのものを見られます。`OWNER` は置き換えます。
+
+```text
+is:open user:OWNER label:"needs:user"
+is:open user:OWNER label:"agent:chat","agent:ready"
+```
+
+このリポジトリのラベルは作成済みです。ほかのリポジトリでは、1回だけ作ります。
+
+```sh
+gh label create "agent:chat" --color 1D76DB --description "An agent in a chat session works on it"
+gh label create "needs:user" --color D93F0B --description "Waits for an answer of the user"
+```
 
 ## 4. プルリクエストと`main`
 
@@ -109,7 +144,7 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 | 機能の追加、または互換性のない変更 | 真ん中 | `v0.5.0`から`v0.6.0` |
 | 不具合の修正だけ | 最後 | `v0.5.0`から`v0.5.1` |
 
-互換性のない変更とは、利用者が何かを直さないと、前と同じように使えなくなる変更です。コマンドやオプション、`CONFIG_ZRI_`の設定、保存したファイルの形式、対応環境のほか、TargetとHostの通信形式(`proto`)が当たります。`proto`が変わると、FWをビルドし直す必要があります。保存したファイルは、形式を変えても新しい版で読めるようにします([D-062](decisions.md))。
+互換性のない変更とは、利用者が何かを直さないと、前と同じように使えなくなる変更です。コマンドやオプション、`zri serve`のHTTP API、`CONFIG_ZRI_`の設定とCの関数、保存したファイルの形式、対応環境のほか、TargetとHostの通信形式(`proto`)が当たります。`proto`が変わると、FWをビルドし直す必要があります。保存したファイルは、形式を変えても新しい版で読めるようにします([D-062](decisions.md))。
 
 1.0にできるのは、実機での確認([F06](features/F06-hardware.md))が終わってからです。それまでは、どの版にもプレリリースの印を付けます([D-037](decisions.md))。
 
@@ -133,11 +168,12 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 
 ## 10. 部品とGitHub Actionsの更新
 
-- `web/`と`site/`のnpmの部品と、GitHub Actionsは、[Dependabot](../.github/dependabot.yml)が月に1回、まとめて更新のプルリクエストを作ります。
+- `web/`と`site/`のnpmの部品、検査に使うPythonの部品(`scripts/requirements.txt`)、GitHub Actionsは、[Dependabot](../.github/dependabot.yml)が月に1回、まとめて更新のプルリクエストを作ります。
 - 自動ではマージしません。チェックが通ったものを、定期点検のときにまとめて確かめます。大きな版の変更は、変更点も読みます。
 - 通らないときは、原因の部品だけを外します。後で直すなら、Taskのissueを作ります。
 - 既知の脆弱性を直す更新は、月に1回を待たずに届きます。届いたら先に確かめます。
 - Docusaurusを上げるときは、`site/package.json`の`overrides`をいったん外し、まだ要るものだけを戻します([D-052](decisions.md))。
+- `web/package.json`には、TypeScriptが2つあります。型の検査は7、ESLintは6を使います。typescript-eslintが7に対応したら、6を外します。
 - Hostには、Pythonの標準ライブラリ以外の部品を加えません([D-032](decisions.md))。
 
 ### Zephyrの更新
@@ -215,3 +251,61 @@ gh api repos/sa-kei728/AgentDevelopment/compare/328485a3d2...main --jq '.commits
 - 合わないものは取り込みません。このプロジェクトのルールと食い違うときは、利用者に確かめます。
 - [設定](#12-githubの設定)の表が変わったときは、GitHubの設定も変えます。マージしただけでは変わりません。
 - 単独のプルリクエストにします。上のコミットを2か所とも直し、取り込まなかったものと理由を書きます。
+
+## 14. コードの保守
+
+| ルール | 確かめ方 |
+|---|---|
+| 1つの関数の複雑度は10までにする | PythonはRuff、TypeScriptはESLint。Cは差分を読んで確かめる |
+| `host/`と`scripts/`の関数には、引数と戻り値の型を書く。テストの関数には求めない | mypy |
+| TypeScriptで`any`を使わず、型の分からない値をそのまま使わない | ESLint |
+| Cは、Zephyrの書式とコーディング規則に合わせる | clang-formatとcheckpatch |
+| 同じ値を2つの言語に書くときは、食い違うと失敗するテストを付ける。1つの言語の中では、1か所にだけ書く | 差分を読んで確かめる |
+
+検査は、CIの`Code`と`Dashboard`が行います。手元では、WSL2で次のように動かします。Cの書式は、`clang-format -i`に`--style=file:<Zephyrのフォルダー>/.clang-format`を付けて直せます。
+
+```sh
+~/zephyrproject/.venv/bin/pip install -r scripts/requirements.txt  # 初回と、版が変わったとき
+source ~/zephyrproject/.venv/bin/activate
+python3 scripts/check_code.py
+cd web && npm run lint
+```
+
+### インターフェイスの仕様
+
+インターフェイスとは、このリポジトリの外のプログラムや利用者が頼りにするものと、HostとTargetのように別々に入れ替わる部品の間の約束です。機能ごとの仕様に分かれていると、全体が分からず、変えたときの影響も見落とします。そこで、種類ごとに1つの文書にまとめます([D-188](decisions/D-188.md))。
+
+- **正本は`docs/interfaces/`です。** 引数、項目、型、単位、既定値、エラー、終了コードを、使う人がコードを読まなくても使えるように書きます。機能仕様には、目的、動作、受け入れ条件だけを書き、同じ表を写さずにリンクします。使い方の手順は、これまでどおり[Host側](host.md)と[Board側](board.md)の文書に書きます。
+- **インターフェイスを変えるときは、同じ変更でこの文書も直します。** 新しいインターフェイスは、作る前にここへ書きます。
+- **コードとの食い違いは、テストで見つけます。** コマンド名、項目名、設定名のような、並べて比べられるものが対象です。意味の説明は、差分を読んで確かめます。
+- **互換性のない変更は、[版番号](#版番号)のルールに従います。** `format`か`proto`の番号があるものは、それも上げ、直し方をリリースノートに書きます。
+
+文書とテストは[#188](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/188)で作ります。まとめ終わるまでは、次の場所が正本です。変えるときは、「今の正本」の列をすべて見ます。
+
+| 種類 | まとめる先 | 今の正本 | コード |
+|---|---|---|---|
+| `zri`のコマンド、引数、終了コード | `cli.md` | [F01](features/F01-connection.md)から[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md)、[F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F17](features/F17-package.md)、[F18](features/F18-compare-usage.md) | `host/zri/__main__.py` |
+| `zri serve`のHTTP API | `http-api.md` | [F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F11](features/F11-target-choice.md)、[F18](features/F18-compare-usage.md)、[F19](features/F19-memory-warning.md)、[F20](features/F20-language.md) | `host/zri/server.py`、`host/zri/api.py`、`web/src/api.ts` |
+| HostとTargetの間の通信 | `protocol.md` | [F01](features/F01-connection.md)、[F02](features/F02-boot-time.md)、[F04](features/F04-thread-monitor.md)、[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md) | `host/zri/protocol.py`、`target/src/agent.c` |
+| 保存するファイル | `files.md` | [F03](features/F03-compare.md)、[F05](features/F05-scheduling.md)、[F10](features/F10-history.md)、[F18](features/F18-compare-usage.md) | `host/zri/result_file.py`ほか |
+| Cの関数と`CONFIG_ZRI_`の設定 | `target.md` | [F01](features/F01-connection.md)から[F07](features/F07-standard-metrics.md)、[F13](features/F13-easy-setup.md)、[Board側の文書](board.md) | `target/include/zri/`、`target/Kconfig` |
+
+### 前からある例外
+
+検査を入れる前からあった問題は、次の3か所に残しています。新しい問題を通すために、ここへ加えてはいけません。例外にする理由があるときは、その場所に理由を書きます。
+
+| 場所 | 残っているもの | 減らしたとき |
+|---|---|---|
+| `scripts/type_errors.json` | 型のエラーの数([#177](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/177)) | `python3 scripts/check_code.py --update` |
+| `web/eslint-suppressions.json` | ESLintの問題の数 | `npm run lint -- --prune-suppressions` |
+| `# noqa: C901` | 複雑度が10を超えるPythonの関数([#179](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/179)) | その行の`# noqa: C901`を消す |
+
+### VS Code
+
+定義への移動と補完は、このリポジトリのフォルダーをWSL2の側で開くと働きます。推奨の拡張機能は、開いたときに案内されます。Pythonの環境には`~/zephyrproject/.venv`を選びます。
+
+Cの補完には、ビルドで作られる`compile_commands.json`が要ります。`~/zephyrproject`で一度ビルドします。Kconfigか対象のソースの一覧を変えたら、作り直します。
+
+```sh
+west build -b qemu_x86 -d <このリポジトリ>/build/vscode <このリポジトリ>/target/app
+```
