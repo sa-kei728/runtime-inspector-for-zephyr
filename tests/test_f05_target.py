@@ -9,7 +9,6 @@ import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
@@ -20,7 +19,7 @@ from zephyr_target import (
     connect,
     in_one_of,
     needs_zephyr,
-    reserved_port,
+    reserve_port,
     start_in_qemu,
     start_target,
     symbols,
@@ -149,27 +148,25 @@ class TraceTest(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
 
         with ThreadPoolExecutor() as pool:
-            with ExitStack() as reserved:
+            def start_build(board, name, *options, app=APP):
+                port = reserve_port(cls.addClassCleanup)
+                if board == "native_sim":
+                    listen = f"-DCONFIG_ZRI_AGENT_TCP_PORT={port}"
+                else:
+                    forward = f'"hostfwd=tcp:127.0.0.1:{port}-:4243"'
+                    listen = f"-DCONFIG_NET_QEMU_USER_EXTRA_ARGS={forward}"
+                interval = f"-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS={BEAT_INTERVAL_MS}"
+                directory = Path(tmp.name, f"{board}_{name}")
+                return board, port, pool.submit(build, board, app, directory, listen, interval, *options)
 
-                def start_build(board, name, *options, app=APP):
-                    port = reserved.enter_context(reserved_port())
-                    if board == "native_sim":
-                        listen = f"-DCONFIG_ZRI_AGENT_TCP_PORT={port}"
-                    else:
-                        forward = f'"hostfwd=tcp:127.0.0.1:{port}-:4243"'
-                        listen = f"-DCONFIG_NET_QEMU_USER_EXTRA_ARGS={forward}"
-                    interval = f"-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS={BEAT_INTERVAL_MS}"
-                    directory = Path(tmp.name, f"{board}_{name}")
-                    return board, port, pool.submit(build, board, app, directory, listen, interval, *options)
-
-                ctf = "-DCONFIG_TRACING_CTF=y", "-DCONFIG_TRACING_SYNC=y"
-                no_hog = "-DEXTRA_CFLAGS=-DNO_HOG"
-                builds = [start_build(board, "hog") for board in ("native_sim", "qemu_x86")]
-                builds += [start_build(board, "calm", no_hog) for board in ("native_sim", "qemu_x86")]
-                builds += [start_build("native_sim", "no_trace", *ctf, app=BOOT_APP)]
-                cls.native, cls.qemu, cls.calm_native, cls.calm_qemu, cls.no_trace = (
-                    Target(board, port, b.result()) for board, port, b in builds
-                )
+            ctf = "-DCONFIG_TRACING_CTF=y", "-DCONFIG_TRACING_SYNC=y"
+            no_hog = "-DEXTRA_CFLAGS=-DNO_HOG"
+            builds = [start_build(board, "hog") for board in ("native_sim", "qemu_x86")]
+            builds += [start_build(board, "calm", no_hog) for board in ("native_sim", "qemu_x86")]
+            builds += [start_build("native_sim", "no_trace", *ctf, app=BOOT_APP)]
+            cls.native, cls.qemu, cls.calm_native, cls.calm_qemu, cls.no_trace = (
+                Target(board, port, b.result()) for board, port, b in builds
+            )
             for target in (cls.qemu, cls.calm_qemu):
                 start_in_qemu(cls, target.executable.parent.parent, target.port)
         cls.targets = cls.native, cls.qemu

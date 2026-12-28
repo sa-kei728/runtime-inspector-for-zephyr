@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from host_cli import Backend
-from zephyr_target import build, needs_zephyr, reserved_port, start_target
+from zephyr_target import build, needs_zephyr, reserve_port, start_target
 
 APP = Path(__file__).resolve().parent.parent / "target" / "app"
 WAKEUPS = {"source": "stats", "name": "demo", "field": "wakeups"}
@@ -25,11 +25,11 @@ class HistoryTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         cls.folder = Path(tmp.name)
-        with reserved_port() as cls.port:
-            cls.executable = build(
-                "native_sim", APP, cls.folder / "build", "-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS=200",
-                f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}",
-            )  # fmt: skip
+        cls.port = reserve_port(cls.addClassCleanup)
+        cls.executable = build(
+            "native_sim", APP, cls.folder / "build", "-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS=200",
+            f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}",
+        )  # fmt: skip
 
     def start_backend(self):
         return Backend(self, self.port, "--elf", self.executable, "--history", self.folder / "history.sqlite")

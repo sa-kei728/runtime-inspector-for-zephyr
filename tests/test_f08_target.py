@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from host_cli import Backend, run_host, shown_metrics, shown_steps, shown_threads
-from zephyr_target import WORKSPACE, build, needs_zephyr, reserved_port, start_in_qemu, start_target
+from zephyr_target import WORKSPACE, build, needs_zephyr, reserve_port, start_in_qemu, start_target
 
 APP = Path(__file__).resolve().parent.parent / "target" / "app"
 BEAT_INTERVAL_MS = 200
@@ -29,7 +29,9 @@ class BackendTest(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
         cls.folder = Path(tmp.name)
         interval = f"-DCONFIG_ZRI_AGENT_BEAT_INTERVAL_MS={BEAT_INTERVAL_MS}"
-        with ThreadPoolExecutor() as pool, reserved_port() as cls.port, reserved_port() as cls.qemu_port:
+        cls.port = reserve_port(cls.addClassCleanup)
+        cls.qemu_port = reserve_port(cls.addClassCleanup)
+        with ThreadPoolExecutor() as pool:
             native = pool.submit(
                 build, "native_sim", APP, cls.folder / "native", interval,
                 f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}",

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from host_cli import run_host
-from zephyr_target import build, needs_zephyr, reserved_port, start_in_qemu, start_target
+from zephyr_target import build, needs_zephyr, reserve_port, start_in_qemu, start_target
 
 TESTS = Path(__file__).resolve().parent
 APP = TESTS.parent / "target" / "app"
@@ -22,16 +22,16 @@ class BootSignalTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         cls.directory = Path(tmp.name)
-        with reserved_port() as cls.port:
-            cls.executable = build(
-                "native_sim",
-                APP,
-                cls.directory / "build",
-                f"-DEXTRA_ZEPHYR_MODULES={CHECK}",
-                f"-DEXTRA_DTC_OVERLAY_FILE={CHECK / 'native_sim.overlay'}",
-                "-DCONFIG_GPIO=y",
-                f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}",
-            )
+        cls.port = reserve_port(cls.addClassCleanup)
+        cls.executable = build(
+            "native_sim",
+            APP,
+            cls.directory / "build",
+            f"-DEXTRA_ZEPHYR_MODULES={CHECK}",
+            f"-DEXTRA_DTC_OVERLAY_FILE={CHECK / 'native_sim.overlay'}",
+            "-DCONFIG_GPIO=y",
+            f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}",
+        )
 
     def test_signal_is_high_until_main_starts(self):
         run = subprocess.run(
@@ -59,19 +59,19 @@ class AddressTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addClassCleanup(tmp.cleanup)
         directory = Path(tmp.name, "build")
-        with reserved_port() as port:
-            # By default, QEMU itself would take the fixed address of the board.
-            network = (
-                "net=192.168.10.0/24,host=192.168.10.1,dns=192.168.10.3,dhcpstart=192.168.10.100,"
-                f"hostfwd=tcp:127.0.0.1:{port}-192.168.10.100:4243"
-            )
-            build(
-                "qemu_x86",
-                APP,
-                directory,
-                f"-DEXTRA_CONF_FILE={APP / 'boards' / 'frdm_mcxn947_mcxn947_cpu0.conf'}",
-                f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="{network}"',
-            )
+        port = reserve_port(self.addCleanup)
+        # By default, QEMU itself would take the fixed address of the board.
+        network = (
+            "net=192.168.10.0/24,host=192.168.10.1,dns=192.168.10.3,dhcpstart=192.168.10.100,"
+            f"hostfwd=tcp:127.0.0.1:{port}-192.168.10.100:4243"
+        )
+        build(
+            "qemu_x86",
+            APP,
+            directory,
+            f"-DEXTRA_CONF_FILE={APP / 'boards' / 'frdm_mcxn947_mcxn947_cpu0.conf'}",
+            f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="{network}"',
+        )
         start_in_qemu(type(self), directory, port)
         code, out, err = run_host(port, "watch", "--count", "1")
         self.assertEqual((code, err), (0, ""))

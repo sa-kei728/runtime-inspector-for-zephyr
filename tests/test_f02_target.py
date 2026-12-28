@@ -14,7 +14,7 @@ from host_cli import HOST_DIR, FakeTargetTest, finish, run_host, shown_steps
 from zephyr_target import (
     build,
     needs_zephyr,
-    reserved_port,
+    reserve_port,
     run_in_qemu,
     start_target,
     symbols,
@@ -59,7 +59,8 @@ class BootTest(FakeTargetTest):
         def start_build(board, name, *options, app=APP):
             return pool.submit(build, board, app, Path(tmp.name, name), *options)
 
-        with reserved_port() as cls.target_port, ThreadPoolExecutor() as pool:
+        cls.target_port = reserve_port(cls.addClassCleanup)
+        with ThreadPoolExecutor() as pool:
             port = f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.target_port}"
             small = f"-DCONFIG_ZRI_BOOT_RECORDS={RECORDS_WHEN_SMALL}"
             never_ready = "-DEXTRA_CFLAGS=-DNEVER_READY"

@@ -11,7 +11,7 @@ from zephyr_target import (
     WORKSPACE,
     build,
     needs_zephyr,
-    reserved_port,
+    reserve_port,
     start_in_qemu,
     start_target,
     symbols,
@@ -40,26 +40,26 @@ class SnippetTest(unittest.TestCase):
                 build, board, ZEPHYR / "samples" / sample, cls.folder / name, module, *options, snippets=snippets
             )
 
-        with ThreadPoolExecutor() as pool, reserved_port() as cls.port:
-            with reserved_port() as a, reserved_port() as b, reserved_port() as c:
-                cls.ports = dict(zip(SAMPLES, (a, b, c)))
-                qemu = {
-                    sample: start_build(
-                        pool, Path(sample).name, "qemu_x86", sample,
-                        f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{port}-:4243"',
-                    )
-                    for sample, port in cls.ports.items()
-                }  # fmt: skip
-                native = start_build(
-                    pool, "native", "native_sim", "philosophers", f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}"
+        cls.port = reserve_port(cls.addClassCleanup)
+        cls.ports = {sample: reserve_port(cls.addClassCleanup) for sample in SAMPLES}
+        with ThreadPoolExecutor() as pool:
+            qemu = {
+                sample: start_build(
+                    pool, Path(sample).name, "qemu_x86", sample,
+                    f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="hostfwd=tcp:127.0.0.1:{port}-:4243"',
                 )
-                # An application can leave something out, and the snippet does not turn it on again.
-                less = cls.folder / "less.conf"
-                less.write_text("CONFIG_ZRI_THREADS=n\nCONFIG_STATS=n\nCONFIG_SYS_HEAP_ARRAY_SIZE=3\n")
-                fewer = start_build(pool, "fewer", "qemu_x86", "hello_world", f"-DCONF_FILE=prj.conf;{less}")
-                without = start_build(pool, "without", "qemu_x86", "hello_world", snippets=())
-                cls.qemu = {sample: found.result() for sample, found in qemu.items()}
-                cls.native, cls.fewer, cls.without = native.result(), fewer.result(), without.result()
+                for sample, port in cls.ports.items()
+            }  # fmt: skip
+            native = start_build(
+                pool, "native", "native_sim", "philosophers", f"-DCONFIG_ZRI_AGENT_TCP_PORT={cls.port}"
+            )
+            # An application can leave something out, and the snippet does not turn it on again.
+            less = cls.folder / "less.conf"
+            less.write_text("CONFIG_ZRI_THREADS=n\nCONFIG_STATS=n\nCONFIG_SYS_HEAP_ARRAY_SIZE=3\n")
+            fewer = start_build(pool, "fewer", "qemu_x86", "hello_world", f"-DCONF_FILE=prj.conf;{less}")
+            without = start_build(pool, "without", "qemu_x86", "hello_world", snippets=())
+            cls.qemu = {sample: found.result() for sample, found in qemu.items()}
+            cls.native, cls.fewer, cls.without = native.result(), fewer.result(), without.result()
             list(pool.map(lambda s: start_in_qemu(cls, cls.qemu[s].parent.parent, cls.ports[s]), SAMPLES))
 
     def cli(self, port, command, *options):

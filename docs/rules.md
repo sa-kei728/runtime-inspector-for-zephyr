@@ -19,6 +19,7 @@
 | 残りの作業がすべて外の都合を待つときは、要求を見直し、待つ間にできることを提案する。選ぶのは利用者 | [D-066](decisions.md) |
 | 進み具合と仕様は、リポジトリの中のファイルで管理する | [D-008](decisions.md) |
 | 決定と作業の記録は、変更ごとに場所を分ける | [変更の記録](#変更の記録) |
+| 利用者がWebの画面に入力するときは、そのサイトが対応する範囲で入力済みになるリンクを渡し、手で入れるものを伝える。書き方はサイトの公式の文書で確かめ、秘密や個人情報はリンクに入れない | [AGENTS.md](../AGENTS.md) |
 | どのAIが何をしているか、何が利用者を待っているかを、ラベルとコメントで示す | [誰が何をしているか](#誰が何をしているか) |
 
 ### 変更の記録
@@ -39,6 +40,7 @@
 | 要求や受け入れ条件の意味を変えるときは、先に利用者に確かめる | [`spec-consistency`](../.claude/skills/spec-consistency/SKILL.md) |
 | 機能を作る前と終える前に、要求、仕様、決定記録、コードに矛盾がないかを調べる | [D-040](decisions.md)、[`spec-consistency`](../.claude/skills/spec-consistency/SKILL.md) |
 | 仕様、テスト、コードは、同じ変更で直す | [AGENTS.md](../AGENTS.md) |
+| コマンド、API、通信、ファイルの形式など、外から使うものの仕様は、1か所にまとめる | [インターフェイスの仕様](#インターフェイスの仕様) |
 | 機能を「完了」にするのは、すべての受け入れ条件に対応するテストがあり、通ったとき | [AGENTS.md](../AGENTS.md) |
 | 決めたことは、理由と一緒に[1件ずつのファイル](#変更の記録)に残す。古い記録は消さず、新しい記録を加える | [AGENTS.md](../AGENTS.md) |
 
@@ -57,7 +59,7 @@
 Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueごとに、AIを起動するプログラムです。二重の作業を防ぐため、ほかのAIは次のようにします([D-075](decisions.md))。
 
 - issueに手を付ける前に、ラベルを見ます。このラベルがあれば、プルリクエストがレビューを待っている間も手を付けません。そのプルリクエストのブランチは`agent/issue-<番号>`です。
-- コメントとレビューはしてかまいません。利用者が了承したマージもできます。そのブランチへのコミットと、同じissueの2つ目のプルリクエストは作りません。
+- コメントとレビューはしてかまいません。利用者が了承したマージもできます。そのブランチへのコミットと、同じissueの2つ目のプルリクエストは作りません。ただし、マージの直前に`main`を取り込むことはできます。
 - プルリクエストに直すところがあれば、レビューのコメントに書き、手直しを許可するかを利用者に聞きます。ラベルを外して付け直すと、Dispatcherが手直しを始めます。
 - issueを引き取るのは、利用者に頼まれたときだけです。先にラベルを外し、Dispatcherを止めます。
 - Dispatcherがそのissueのために起動したAIは、いつもどおり作業します。
@@ -107,6 +109,25 @@ gh label create "needs:user" --color D93F0B --description "Waits for an answer o
 | E2Eテストやその準備を変えたときは、必須ではない`End-to-end tests`の結果も見る | この表 |
 | コミットの説明は英語で書く | この表 |
 
+### `main`の保護
+
+上の表の1行目は、[設定](#12-githubの設定)にあるrulesetがGitHubに守らせています。GitHubが止めない操作でも、このルールは同じです。
+
+- 変更をマージするために、rulesetを止めたり、緩めたり、例外を加えたりしません。失敗しているほうを直します。
+- AIがrulesetを変えるのは、利用者が会話の中で了承したときだけです。同じときに、設定の表も直します。
+- rulesetは、必須のチェックを名前だけで見分けます。`All checks`か`Documentation site`の名前を変えたり、なくしたりすると、GitHubは前の名前をいつまでも待ちます。新しい名前のチェックをそのプルリクエストで通し、rulesetを変えてから、マージします。
+- `All checks`がまとめているジョブは、rulesetを変えずに足したり減らしたりできます。別のワークフローに加えたチェックは、rulesetに加えるまで必須になりません。
+- 必須のチェックがあるワークフローを、`paths`の条件で丸ごと省きません。GitHubがその結果を待ち続けます。省くときは、[`what_to_test.py`](../scripts/what_to_test.py)のように、ジョブの単位で省きます。
+
+rulesetを変えた後と[定期点検](#11-定期点検)のときに、次のコマンドの結果を設定の表と比べます。
+
+```sh
+gh api 'repos/{owner}/{repo}/rulesets' --jq '.[].id' | while read -r id; do
+  gh api "repos/{owner}/{repo}/rulesets/$id" --jq '{name, enforcement, target, exempt: [.bypass_actors[]?.actor_type],
+    rules: [.rules[].type], checks: [.rules[].parameters.required_status_checks[]?.context]}'
+done
+```
+
 ## 5. テストと計測
 
 | ルール | 正本 |
@@ -143,7 +164,7 @@ gh label create "needs:user" --color D93F0B --description "Waits for an answer o
 | 機能の追加、または互換性のない変更 | 真ん中 | `v0.5.0`から`v0.6.0` |
 | 不具合の修正だけ | 最後 | `v0.5.0`から`v0.5.1` |
 
-互換性のない変更とは、利用者が何かを直さないと、前と同じように使えなくなる変更です。コマンドやオプション、`CONFIG_ZRI_`の設定、保存したファイルの形式、対応環境のほか、TargetとHostの通信形式(`proto`)が当たります。`proto`が変わると、FWをビルドし直す必要があります。保存したファイルは、形式を変えても新しい版で読めるようにします([D-062](decisions.md))。
+互換性のない変更とは、利用者が何かを直さないと、前と同じように使えなくなる変更です。コマンドやオプション、`zri serve`のHTTP API、`CONFIG_ZRI_`の設定とCの関数、保存したファイルの形式、対応環境のほか、TargetとHostの通信形式(`proto`)が当たります。`proto`が変わると、FWをビルドし直す必要があります。保存したファイルは、形式を変えても新しい版で読めるようにします([D-062](decisions.md))。
 
 1.0にできるのは、実機での確認([F06](features/F06-hardware.md))が終わってからです。それまでは、どの版にもプレリリースの印を付けます([D-037](decisions.md))。
 
@@ -239,10 +260,10 @@ gh label create "needs:user" --color D93F0B --description "Waits for an answer o
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。AIは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `328485a3d2`
+取り込みが済んでいるテンプレートのコミット: `c118630c2e`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/328485a3d2...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/c118630c2e...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの`main`にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。
@@ -269,6 +290,25 @@ source ~/zephyrproject/.venv/bin/activate
 python3 scripts/check_code.py
 cd web && npm run lint
 ```
+
+### インターフェイスの仕様
+
+インターフェイスとは、このリポジトリの外のプログラムや利用者が頼りにするものと、HostとTargetのように別々に入れ替わる部品の間の約束です。機能ごとの仕様に分かれていると、全体が分からず、変えたときの影響も見落とします。そこで、種類ごとに1つの文書にまとめます([D-188](decisions/D-188.md))。
+
+- **正本は`docs/interfaces/`です。** 引数、項目、型、単位、既定値、エラー、終了コードを、使う人がコードを読まなくても使えるように書きます。機能仕様には、目的、動作、受け入れ条件だけを書き、同じ表を写さずにリンクします。使い方の手順は、これまでどおり[Host側](host.md)と[Board側](board.md)の文書に書きます。
+- **インターフェイスを変えるときは、同じ変更でこの文書も直します。** 新しいインターフェイスは、作る前にここへ書きます。
+- **コードとの食い違いは、テストで見つけます。** コマンド名、項目名、設定名のような、並べて比べられるものが対象です。意味の説明は、差分を読んで確かめます。
+- **互換性のない変更は、[版番号](#版番号)のルールに従います。** `format`か`proto`の番号があるものは、それも上げ、直し方をリリースノートに書きます。
+
+文書とテストは[#188](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/188)で作ります。まとめ終わるまでは、次の場所が正本です。変えるときは、「今の正本」の列をすべて見ます。
+
+| 種類 | まとめる先 | 今の正本 | コード |
+|---|---|---|---|
+| `zri`のコマンド、引数、終了コード | `cli.md` | [F01](features/F01-connection.md)から[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md)、[F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F17](features/F17-package.md)、[F18](features/F18-compare-usage.md) | `host/zri/__main__.py` |
+| `zri serve`のHTTP API | `http-api.md` | [F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F11](features/F11-target-choice.md)、[F18](features/F18-compare-usage.md)、[F19](features/F19-memory-warning.md)、[F20](features/F20-language.md) | `host/zri/server.py`、`host/zri/api.py`、`web/src/api.ts` |
+| HostとTargetの間の通信 | `protocol.md` | [F01](features/F01-connection.md)、[F02](features/F02-boot-time.md)、[F04](features/F04-thread-monitor.md)、[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md) | `host/zri/protocol.py`、`target/src/agent.c` |
+| 保存するファイル | `files.md` | [F03](features/F03-compare.md)、[F05](features/F05-scheduling.md)、[F10](features/F10-history.md)、[F18](features/F18-compare-usage.md) | `host/zri/result_file.py`ほか |
+| Cの関数と`CONFIG_ZRI_`の設定 | `target.md` | [F01](features/F01-connection.md)から[F07](features/F07-standard-metrics.md)、[F13](features/F13-easy-setup.md)、[Board側の文書](board.md) | `target/include/zri/`、`target/Kconfig` |
 
 ### 前からある例外
 
