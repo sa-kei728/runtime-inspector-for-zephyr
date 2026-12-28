@@ -17,6 +17,9 @@ PERIOD = "--from", "6", "--seconds", "4"
 
 # What usage_app does more with CONFIG_USAGE_MORE.
 MORE_STACK, MORE_HEAP = 800, 1000
+# An interrupt that switches threads where work_thread is deep adds to its most used stack, in either
+# firmware alone. At most 123 bytes in QEMU (D-163).
+STACK_NOISE = 128
 
 
 @needs_zephyr
@@ -78,7 +81,7 @@ class UsageTest(unittest.TestCase):
             return thread["used"], heap["most_used"], thread["cycles"] / usage["threads"]["cycles"]
 
         (old_stack, old_heap, old_cpu), (new_stack, new_heap, new_cpu) = use(old), use(new)
-        self.assertAlmostEqual(new_stack - old_stack, MORE_STACK, delta=32)
+        self.assertAlmostEqual(new_stack - old_stack, MORE_STACK, delta=STACK_NOISE)
         self.assertAlmostEqual(new_heap - old_heap, MORE_HEAP, delta=16)
         self.assertGreater(new_cpu, 1.5 * old_cpu)
 
