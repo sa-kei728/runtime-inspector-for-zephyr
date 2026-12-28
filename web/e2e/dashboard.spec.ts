@@ -2,6 +2,7 @@
 
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
+import places from "../src/pictures/places.json" with { type: "json" };
 import { expect, test } from "./backend.ts";
 
 const row = (page: Page, name: string) => page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
@@ -295,6 +296,39 @@ test("F21-3, F21-10: each screen leads to its part of the help, which needs no n
   await expect(page.locator("#help-boot")).toBeInViewport();
   await page.getByRole("link", { name: "Help", exact: true }).click();
   await expect(page.getByRole("heading", { name: "How to read the screens" })).toBeInViewport();
+});
+
+test("F21-10, F21-12, F21-15: the pictures of the help fit on a phone and on a wide screen, also without a network", async ({ page, backend, context }) => {
+  await page.goto(`${backend.url}#/help`);
+  const pictures = page.locator(".help img");
+  const marks = Object.values(places).map(({ en }) => en.marks as Record<string, number[]>);
+  await expect(pictures).toHaveCount(6);
+  const areLoaded = () => pictures.evaluateAll((all: HTMLImageElement[]) => all.every((picture) => picture.complete && picture.naturalWidth > 0));
+  await expect.poll(areLoaded).toBe(true);
+  await context.setOffline(true);
+
+  for (const width of [375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} px`).toBeLessThanOrEqual(width);
+    for (const [index, picture] of (await pictures.all()).entries()) {
+      const box = (await picture.boundingBox())!;
+      const natural = await picture.evaluate((element: HTMLImageElement) => element.naturalWidth / element.naturalHeight);
+      expect(box.width / box.height).toBeCloseTo(natural, 1);
+      expect(box.width).toBeGreaterThanOrEqual(600);
+      const numbers = await picture.locator("xpath=..").locator(".mark").all();
+      expect(numbers).toHaveLength(Object.keys(marks[index]!).length);
+      const words = page.locator(".help section").nth(index + 1).locator("dt:has(.mark)");
+      for (const [order, number] of numbers.entries()) {
+        // Its right edge is where the word begins in the picture, and its middle is that of the word.
+        const { x, y, width: size, height } = (await number.boundingBox())!;
+        const word = (await words.nth(order).textContent())!.replace(/^\d+/, "");
+        const [left, middle] = marks[index]![word]!;
+        expect(Math.abs(x + size - (box.x + (left! / 100) * box.width)), word).toBeLessThan(1);
+        expect(Math.abs(y + height / 2 - (box.y + (middle! / 100) * box.height)), word).toBeLessThan(1);
+        expect(x, word).toBeGreaterThanOrEqual(box.x);
+      }
+    }
+  }
 });
 
 test("F22-1, F22-5, F22-7, F22-8: the explanations of the metrics", async ({ page, backend }) => {

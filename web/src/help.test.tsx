@@ -9,6 +9,7 @@ import { KEPT_MS } from "./history.ts";
 import { LanguageProvider } from "./language.tsx";
 import { FALLING } from "./limits.ts";
 import { en, ja, type Messages } from "./messages.ts";
+import places from "./pictures/places.json";
 import { answers, at, BOOT, NOON, THREADS } from "./samples.ts";
 import { ThreadsScreen, warningsOf } from "./screens.tsx";
 
@@ -254,9 +255,12 @@ test("F21-10: the help can be read without a target, without zri serve, and link
     // Nothing of the help is dimmed, or says that it has values from before.
     expect(container.querySelector(".stale")).toBeNull();
     expect(screen.queryByText(/The values below are from/)).toBeNull();
-    const links = [...container.querySelectorAll(".help a, .help [src]")];
+    const links = [...container.querySelectorAll(".help a")];
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) expect(link.getAttribute("href")).toMatch(/^#\//);
+    const pictures = [...container.querySelectorAll(".help [src]")];
+    expect(pictures).toHaveLength(SCREENS.length);
+    for (const picture of pictures) expect(picture.getAttribute("src")).toMatch(/^\/src\/pictures\//);
     cleanup();
   }
 });
@@ -267,4 +271,61 @@ test("F21-11: the help is in the language of the page", () => {
   fireEvent.click(screen.getByRole("button", { name: "English" }));
   screen.getByRole("heading", { name: "How to read the screens" });
   expect(screen.queryByText("画面の見方")).toBeNull();
+});
+
+const LANGUAGES = [[en, "en"], [ja, "ja"]] as const;
+const marksOf = (name: (typeof SCREENS)[number], language: "en" | "ja") => Object.keys(places[name][language].marks);
+
+test("F21-12: each screen has its picture in the language of the page, which says what it is", () => {
+  for (const [t, language] of LANGUAGES) {
+    show("#/help", state(), language);
+    for (const name of SCREENS) {
+      const part = section(t.nav[name]);
+      const picture = part.getByRole("img");
+      expect(picture.getAttribute("src")).toMatch(new RegExp(`/${name}\\.${language}\\.webp$`));
+      expect(picture.getAttribute("alt")).toContain(t.nav[name]);
+      part.getByText(t.help(t).picture.caption);
+    }
+    cleanup();
+  }
+  expect(en.help(en).picture.caption).toContain("simulator QEMU, not the performance of real hardware");
+  expect(ja.help(ja).picture.caption).toContain("シミュレーターのQEMU");
+});
+
+test("F21-13: each number in a picture has its explanation, which has the same number", () => {
+  for (const [t, language] of LANGUAGES) {
+    show("#/help", state(), language);
+    for (const name of SCREENS) {
+      const part = screen.getByRole("region", { name: t.nav[name] });
+      const inPicture = [...part.querySelectorAll("figure .mark")].map((mark) => mark.textContent);
+      const explained = [...part.querySelectorAll("dt .mark")].map((mark) => [mark.textContent, mark.nextSibling!.textContent]);
+      expect(inPicture.length, name).toBeGreaterThan(0);
+      expect(inPicture).toEqual(inPicture.map((_, index) => String(index + 1)));
+      expect(explained.map(([number]) => number)).toEqual(inPicture);
+      // Fails when a word of a screen has changed, or is gone, but its picture is the old one: npm run screenshots
+      expect(explained.map(([, word]) => word).sort(), name).toEqual(marksOf(name, language).sort());
+    }
+    cleanup();
+  }
+});
+
+test("F21-13: the pictures of both languages have numbers at the same values", () => {
+  for (const name of SCREENS) {
+    const numbered = LANGUAGES.map(([t, language]) =>
+      t.help(t).screens[name].values.flatMap(([word], index) => (marksOf(name, language).includes(word) ? [index] : [])),
+    );
+    expect(numbered[0], name).toEqual(numbered[1]);
+  }
+});
+
+test("F21-14: without its picture, a screen is explained without numbers", () => {
+  show("#/help");
+  const part = screen.getByRole("region", { name: "Trace" });
+  fireEvent.error(within(part).getByRole("img"));
+  expect(part.querySelector("figure, .mark")).toBeNull();
+  within(part).getByRole("heading", { name: "Values" });
+  // The other pictures stay, and so do those of the other language.
+  expect(screen.getAllByRole("img")).toHaveLength(SCREENS.length - 1);
+  fireEvent.click(screen.getByRole("button", { name: "日本語" }));
+  expect(screen.getAllByRole("img")).toHaveLength(SCREENS.length);
 });

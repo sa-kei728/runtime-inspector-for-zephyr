@@ -1,6 +1,6 @@
 ---
 name: user-docs
-description: Keeps the README and the documents for users short, complete, and true. Use before you change README.md, docs/board.md, docs/host.md, their translations, the pictures in docs/images, or the diagrams in docs/architecture.md. Also use when a change adds, removes, or changes something that users do or see, such as a command, an option, a CONFIG_ZRI_ setting, a screen, a supported board or operating system, or a source file or protocol that the diagrams show.
+description: Keeps the README and the documents for users short, complete, and true. Use before you change README.md, docs/board.md, docs/host.md, their translations, the pictures in docs/images or in the help, or the diagrams in docs/architecture.md. Also use when a change adds, removes, or changes something that users do or see, such as a command, an option, a CONFIG_ZRI_ setting, a screen, a supported board or operating system, or a source file or protocol that the diagrams show.
 ---
 
 # Documents for users
@@ -38,7 +38,7 @@ Keep these sections, in this order. A new feature gets one row in a table, not a
 
 ## Pictures
 
-- Take them with `npm run screenshots`, as `web/README.md` says, from the demo `pipeline`. Do not edit them by hand. Take them again when a screen changes.
+- Take them with `npm run screenshots`, as `web/README.md` says, from the demo `pipeline`. It also takes those of the help in the dashboard. Do not edit them by hand. Take them again when a screen changes.
 - Look at every picture before you use it. It must not show a user name, a home folder, or an address of a real network.
 - A picture of a simulator must show the banner that says so, or the text next to it must say so.
 - When the tool runs on a real board, add a photo of it. Ask the user for the photo. Look for serial numbers, MAC addresses, labels, and faces in it. Until then, do not suggest that such a photo exists.

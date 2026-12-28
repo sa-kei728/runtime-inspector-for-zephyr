@@ -46,6 +46,7 @@ TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
+    ".webp": "image/webp",
 }
 # The pages use only their own files, and no other web site can show them in a frame.
 PAGE_POLICY = (
