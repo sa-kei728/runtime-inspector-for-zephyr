@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
+from typing import cast
 
 from .protocol import Boot, Hello, Init, Span
 
@@ -45,9 +46,10 @@ class Measurement:
         """Return when main or ready was reached, or None when that is not known."""
         if cycles is None or self.origin is None:
             return None
-        return self._ms(self.steps[self.origin].span.start, cycles)
+        span = cast(Span, self.steps[self.origin].span)  # origin is a step that has one
+        return self._ms(span.start, cycles)
 
-    def _ms(self, start, end):
+    def _ms(self, start: int, end: int) -> Fraction:
         ticks = end - start
         if ticks < 0:  # from a firmware that sends the 32-bit counter, which wrapped around
             ticks %= 2**32

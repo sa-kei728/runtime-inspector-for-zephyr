@@ -122,7 +122,7 @@ def warnings(old: Measurement, new: Measurement) -> list[str]:
             f"main() and ready are counted from {_show_origin(old)} of OLD, but from {_show_origin(new)} of NEW."
             " Do not rely on how much they differ."
         )
-        values = {
+        values: dict[str, str | int] = {
             "old_step": old.origin + 1,
             "old_name": old.steps[old.origin].name,
             "new_step": new.origin + 1,

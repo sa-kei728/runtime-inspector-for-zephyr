@@ -4,9 +4,10 @@ import contextlib
 import errno
 import socket
 import struct
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from typing import cast
 
-from .protocol import read_messages
+from .protocol import Hello, Messages, read_messages
 from .reason import Reason
 
 DEFAULT_PORT = 4243  # of CONFIG_ZRI_AGENT_TCP_PORT
@@ -14,7 +15,9 @@ UNREACHABLE = (errno.EHOSTUNREACH, errno.ENETUNREACH)
 
 
 @contextlib.contextmanager
-def open_target(host: str, port: int, timeout: float, opened: Callable[[socket.socket], None] = lambda _: None):
+def open_target(
+    host: str, port: int, timeout: float, opened: Callable[[socket.socket], None] = lambda _: None
+) -> Iterator[tuple[Hello, Messages, socket.socket]]:
     """Give the hello of the Target, the messages that follow, and the connection.
 
     opened() gets the connection before the Target has sent anything.
@@ -30,8 +33,8 @@ def open_target(host: str, port: int, timeout: float, opened: Callable[[socket.s
         opened(connection)
         messages = read_messages(stream)
         try:
-            hello, _ = next(messages)
-            yield hello, messages, connection
+            first, _ = next(messages)
+            yield cast(Hello, first), messages, connection  # read_messages() gives the hello first
         except TimeoutError as error:
             seconds = f"{connection.gettimeout():g}"
             reason = Reason(
@@ -44,7 +47,7 @@ def open_target(host: str, port: int, timeout: float, opened: Callable[[socket.s
             raise TimeoutError(reason) from error
 
 
-def _why_not_connected(error, host, port):
+def _why_not_connected(error: OSError | UnicodeError, host: str, port: int) -> Reason | str:
     """Say what is wrong and what to check, as far as the kind of the error tells."""
     if isinstance(error, ConnectionRefusedError):
         return Reason(

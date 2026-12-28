@@ -8,7 +8,7 @@ import math
 from collections import deque
 from collections.abc import Hashable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 # All of these are provisional, until F06 has checked them on hardware.
 PERIOD_S = 10  # The shortest periods last this long,
@@ -39,9 +39,9 @@ class Fall:
 class Watch:
     """Follows the memories of one run of a Target."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._followed: dict[Hashable, _Free] = {}
-        self._start = 0  # of the period that is not over yet
+        self._start: float = 0  # of the period that is not over yet
         self._looks = 0
 
     def look(self, time: float, memories: Mapping[Hashable, Space | None]) -> dict[Hashable, Fall]:
@@ -78,9 +78,9 @@ class PastFall:
 def past_falls(looks: Iterable[tuple[float, Mapping[Hashable, Space | None]]]) -> list[PastFall]:
     """Find what the memories of a whole run would have been warned about, the earliest first."""
     watch = Watch()
-    found = []
-    latest = {}
-    falls = {}
+    found: list[PastFall] = []
+    latest: dict[Hashable, PastFall] = {}
+    falls: dict[Hashable, Fall] = {}
     for time, memories in looks:
         falls = watch.look(time, memories)
         for key, fall in falls.items():
@@ -91,7 +91,7 @@ def past_falls(looks: Iterable[tuple[float, Mapping[Hashable, Space | None]]]) -
                 found.append(past)
             past.since = min(past.since, fall.since)
             past.until = time
-            past.free = memories[key].free
+            past.free = cast(Space, memories[key]).free  # look() gives a fall only for a measured memory
     for past in found:
         past.goes_on = past is latest[past.key] and past.key in falls
     return sorted(found, key=lambda past: past.since)
@@ -100,24 +100,24 @@ def past_falls(looks: Iterable[tuple[float, Mapping[Hashable, Space | None]]]) -
 class _Free:
     """Follows the free bytes of one memory."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.fall: Fall | None = None
-        self._most = None  # in the period that is not over yet. None: not measured
+        self._most: int | None = None  # in the period that is not over yet. None: not measured
         self._size = 0
         self._lengths = [_Length()]
 
-    def look(self, space):
+    def look(self, space: Space) -> None:
         free, self._size = space
         if self._most is None or free > self._most:
             self._most = free
 
-    def end_period(self, start):
+    def end_period(self, start: float) -> None:
         most, self._most = self._most, None
         if most is not None:
             self._add(start, most)
             self.fall = self._judge(most)
 
-    def _add(self, start, most):
+    def _add(self, start: float, most: int) -> None:
         for length in self._lengths:
             both = length.add(start, most, self._size)
             if both is None:
@@ -126,7 +126,7 @@ class _Free:
         self._lengths.append(_Length())
         self._lengths[-1].add(start, most, self._size)
 
-    def _judge(self, most):
+    def _judge(self, most: int) -> Fall | None:
         fall = next((length.fall for length in self._lengths if length.fall), None)
         if self.fall is None:
             return fall
@@ -138,13 +138,13 @@ class _Free:
 class _Length:
     """The last periods of one length, with the most free memory in each."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.fall: Fall | None = None
-        self._periods = deque()
+        self._periods: deque[tuple[float, int]] = deque()
         self._least_before = math.inf  # of the periods that are not kept
-        self._half = None  # of the next longer period
+        self._half: tuple[float, int] | None = None  # of the next longer period
 
-    def add(self, start, most, size):
+    def add(self, start: float, most: int, size: int) -> tuple[float, int] | None:
         """Add a period. Return the next longer one when this completes it."""
         self._periods.append((start, most))
         if len(self._periods) > PERIODS:
@@ -156,7 +156,7 @@ class _Length:
         (first, before), self._half = self._half, None
         return first, max(before, most)
 
-    def _judge(self, size):
+    def _judge(self, size: int) -> Fall | None:
         if len(self._periods) < PERIODS:
             return None
         starts, free = zip(*self._periods)

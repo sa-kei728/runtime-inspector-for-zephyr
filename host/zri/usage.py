@@ -1,14 +1,16 @@
 """How much CPU, stack, and heap a Target uses while it runs for some time."""
 
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
+from typing import cast
 
 from .boot import NOT_MEASURABLE
-from .metrics import NEEDS, compare_looks
-from .protocol import Beat, Hello, Metrics, Threads
+from .metrics import NEEDS, Memory, compare_looks
+from .metrics import Look as MetricsLook
+from .protocol import Beat, Hello, Message, Messages, Metrics, Threads
 from .threads import Sample, cycles_between
 
 IDLE = re.compile(r"idle( \d+)?")  # as Zephyr names the threads that run when no other can
@@ -80,12 +82,14 @@ class Look:
 
     uptime_ms: int
     threads: Sample | None
-    metrics: tuple | None
+    metrics: MetricsLook | None
 
 
-def looks(messages: Iterable) -> Iterator[Look]:
+def looks(messages: Messages) -> Iterator[Look]:
     """Give the look after each beat. The reports before the first beat tell which ones follow every beat."""
-    kinds, reports, beat = set(), {}, None
+    kinds: set[type[Message]] = set()
+    reports: dict[type[Message], tuple[Message, list[Message] | bytes]] = {}
+    beat = None
     for message, records in messages:
         if isinstance(message, Beat):
             if beat is None:
@@ -94,7 +98,9 @@ def looks(messages: Iterable) -> Iterator[Look]:
         elif isinstance(message, (Threads, Metrics)):
             reports[type(message)] = message, records
         if beat and set(reports) == kinds:
-            yield Look(beat.uptime_ms, reports.get(Threads), reports.get(Metrics))
+            # read_messages() gives each report with the records of its own kind, which the casts say.
+            threads = cast(Sample | None, reports.get(Threads))
+            yield Look(beat.uptime_ms, threads, cast(MetricsLook | None, reports.get(Metrics)))
 
 
 def wait_for(looks: Iterator[Look], seconds: float, from_seconds: float | None) -> tuple[Look, Look]:
@@ -116,7 +122,7 @@ def wait_for(looks: Iterator[Look], seconds: float, from_seconds: float | None) 
     return first, next(look for look in looks if look.uptime_ms >= first.uptime_ms + seconds * 1000)
 
 
-def _reports_heaps(look):
+def _reports_heaps(look: Look) -> bool:
     return look.metrics is not None and "heap" in look.metrics[0].sources
 
 
@@ -134,12 +140,13 @@ def from_looks(time: datetime, hello: Hello, start: Look, end: Look, names: Mapp
             ),
         )
     if _reports_heaps(end):
-        report = compare_looks(end.metrics, end.metrics, names)
+        metrics = cast(MetricsLook, end.metrics)  # there is one when it reports heaps
+        report = compare_looks(metrics, metrics, names)
         heaps = HeapsUse(
             report.heaps_full,
             tuple(
-                HeapUse(heap.name, heap.most_used, None if None in (heap.used, heap.free) else heap.used + heap.free)
-                for heap in report.items["heap"]
+                HeapUse(heap.name, heap.most_used, None if heap.space is None else heap.space.size)
+                for heap in cast(list[Memory], report.items["heap"])  # compare_looks() puts only Memory there
             ),
         )
     return Usage(time, hello.fw, hello.board, hello.zephyr, start.uptime_ms, end.uptime_ms, threads, heaps)
@@ -166,11 +173,11 @@ def report(usage: Usage) -> str:
     else:
         notes.append("Not collected: threads. They need CONFIG_ZRI_THREADS=y (not possible on native_sim).")
     if usage.heaps:
-        rows = [
+        heap_rows = [
             f"{_part(heap.most_used, heap.size):>16}  {show_bytes(heap.size):>14}  {heap.name}"
             for heap in usage.heaps.items
         ]
-        parts.append("\n".join([f"{'HEAP MOST USED':>16}  {'SIZE':>14}  NAME", *(rows or [f"{'none':>16}"])]))
+        parts.append("\n".join([f"{'HEAP MOST USED':>16}  {'SIZE':>14}  NAME", *(heap_rows or [f"{'none':>16}"])]))
         if usage.heaps.full:
             notes.append("There may be more heaps. Raise CONFIG_SYS_HEAP_ARRAY_SIZE until this note is gone.")
     else:
@@ -193,5 +200,5 @@ def show_bytes(value: int | None) -> str:
     return NOT_MEASURABLE if value is None else str(value)
 
 
-def _part(used, size):
+def _part(used: int | None, size: int | None) -> str:
     return f"{used} ({used * 100 / size:.1f}%)" if used is not None and size else show_bytes(used)
