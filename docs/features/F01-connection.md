@@ -14,19 +14,8 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
 
 - Targetは、ビルド設定[`CONFIG_ZRI_AGENT_TCP_PORT`](../ja/interfaces/target.md#agent)で指定したポートで接続を待つ。同時に処理する接続は1つで、次の接続は順番が来るまで待たせる。
 - メッセージは1行に1つのJSON(UTF-8、改行区切り)とする。中身を目で確認でき、土台の検証に向くため。トレースの中身だけは、CTFのバイナリのまま続けて送る([F05](F05-scheduling.md))。
-- 接続直後に、Targetが次の`hello`を送る。
-
-  ```json
-  {"type": "hello", "proto": 7, "fw": "0.1.0", "board": "native_sim", "zephyr": "4.5.1", "trace_buffer": null, "build": "24f544cc8e0c8f11fec2f0be214f471bcadd6535"}
-  ```
-
-- 続けて、一定間隔で`beat`を送る。`seq`は接続ごとに1から始まり、1ずつ増える。間隔は前の`beat`を送ってから数えるので、設定値より少し長くなる。
-
-  ```json
-  {"type": "beat", "seq": 1, "uptime_ms": 1000}
-  ```
-
-- `fw`には、アプリの`VERSION`ファイルの値を使う。ファイルがなければ`unversioned`とする([F13](F13-easy-setup.md))。`zephyr`は、ビルドに使ったZephyrの版(F03で追加し、`proto`を3に上げた)。`trace_buffer`は[F05](F05-scheduling.md)で加えた。`build`は、リンカーが付けるビルドID(20バイトを16進数にしたもの)で、[F11](F11-target-choice.md)で加えた。`proto`の現在の値は7で、同じくF11で決めた。
+- 接続直後にTargetが`hello`を送り、続けて一定間隔で`beat`を送る。メッセージの項目、順番、大きさの上限、版が違うときの動作は[通信の仕様](../ja/interfaces/protocol.md)にまとめる。
+- `proto`の現在の値は7([F11](F11-target-choice.md)で決めた)。`hello`の`zephyr`は[F03](F03-compare.md)、`trace_buffer`は[F05](F05-scheduling.md)、`build`はF11で加えた。
 - Hostは`python3 -m zri watch アドレス`で起動する(F02でコマンドを分け、`proto`を2に上げた)。`proto`が未対応の値なら、その旨を表示して終了する。形式の正しくないメッセージもエラーにする。
 - Hostは、10秒たっても接続できないとき、または接続した後に10秒間何も届かないとき、理由と、次に確かめること([F11](F11-target-choice.md#接続できない理由の案内))を表示して1で終了する。長さは`--timeout`で変えられる([D-022](../decisions.md))。`beat`の間隔が10秒以上のFWでは、間隔より長くする必要がある。
 - Targetがほかの接続を処理している間、待たされているHostには何も届かない。そのため、このHostも同じ時間で終了する。
@@ -36,20 +25,6 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
 - 切断されたら、Targetは次の接続を待つ。前の接続の後始末が終わる前に次の接続が来ても、拒否せずに待たせる。
 - TargetのAgentは`CONFIG_ZRI_AGENT`で無効にできる。
 - Agentは`transport.h`の関数だけで通信する。別の通信方式は、この関数を実装したファイルに差し替えて使う。
-
-### メッセージの一覧
-
-`proto` 7で使うすべてのメッセージ。1つの接続の中で、上から順に届く。
-
-| 種類 | 向き | いつ | 続くもの | 送らない場合 | 決めた文書 |
-|---|---|---|---|---|---|
-| `hello` | Target → Host | 接続の直後に1回 | - | - | この文書 |
-| `boot` | Target → Host | `hello`の直後に1回 | `init`が`records`件 | `CONFIG_ZRI_BOOT`が無効 | [F02](F02-boot-time.md) |
-| `threads` | Target → Host | 最初の`beat`の前と、`beat`のたび | `thread`が`records`件 | `CONFIG_ZRI_THREADS`が無効 | [F04](F04-thread-monitor.md) |
-| `metrics` | Target → Host | `threads`と同じ | `metric`が`records`件 | `CONFIG_ZRI_METRICS`が無効 | [F07](F07-standard-metrics.md) |
-| `beat` | Target → Host | 一定の間隔 | - | トレースの記録中 | この文書 |
-| `trace 時間` | Host → Target | Hostが記録を頼むとき | - | - | [F05](F05-scheduling.md) |
-| `trace` | Target → Host | 記録が終わったとき | CTFのデータが`bytes`バイト | `CONFIG_ZRI_TRACE`が無効 | [F05](F05-scheduling.md) |
 
 ### Agentの状態
 

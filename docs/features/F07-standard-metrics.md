@@ -37,21 +37,11 @@ Zephyrが標準で集めているメトリクスを、ほかの計測結果と�
 
 ### メッセージ
 
-`proto`を6に上げる。Agentは、`threads`と同じ時期に、その後に続けて次を送る。`CONFIG_ZRI_METRICS`が無効なら送らない。
+`proto`を6に上げる。Agentは、`threads`と同じ時期に、その後に続けて、`metrics`と`metric`を送る。`CONFIG_ZRI_METRICS`が無効なら送らない。項目、値の名前、1件に入れる値の数、名前の扱いは[通信の仕様](../ja/interfaces/protocol.md#metrics)にある。
 
-```json
-{"type": "metrics", "sources": ["heap", "cpu", "stats"], "records": 3, "lost": 0, "heaps_full": false}
-{"type": "metric", "source": "heap", "id": 1218700, "name": null, "values": {"free": 3816, "allocated": 200, "max": 512}}
-{"type": "metric", "source": "cpu", "id": 0, "name": null, "values": {"total": 200944347, "busy": 623925}}
-{"type": "metric", "source": "stats", "id": 1220044, "name": "sensor", "values": {"reads": 42, "errors": 0}}
-```
-
-- `sources`は、FWで有効な種類。ここにない種類は「取得していない」、あるのに`metric`がない種類は「対象が1つもない」と区別する(REQ-017)。
-- `lost`は、上限を超えたスラブの件数。
-- `heaps_full`は、ヒープの一覧が`CONFIG_SYS_HEAP_ARRAY_SIZE`個まで埋まっていること。ほかにもヒープがあるかもしれないが、Zephyrからは分からない。`heap`が無効なら`false`。
+- FWで有効な種類を送り、「取得していない」と「対象が1つもない」を区別できるようにする(REQ-017)。
+- 上限を超えたスラブの件数と、ヒープの一覧が埋まっていることを送る。
 - 測っていない値は`null`にする。たとえば、`CONFIG_MEM_SLAB_TRACE_MAX_UTILIZATION`が無効なときのスラブの最大使用量は、ZephyrのAPIでは0になるが、`null`として送る。
-- 1件に入れる値は16個まで。超える分は、同じ`source`と`id`の`metric`に分ける。Hostは1つにまとめて表示する。
-- 名前は64文字までに切り詰める。使えない文字の扱いは、`thread`([F04](F04-thread-monitor.md))と同じ。
 
 ### Host
 

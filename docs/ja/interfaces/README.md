@@ -8,7 +8,7 @@
 |---|---|
 | `cli.md` | `zri`のコマンド、引数、終了コード |
 | `http-api.md` | `zri serve`のHTTP API |
-| `protocol.md` | HostとFWが送り合うもの |
+| [protocol.md](protocol.md) | HostとFWが送り合うもの |
 | `files.md` | Hostが保存するファイル |
 | [target.md](target.md) | アプリが呼ぶCの関数と、`CONFIG_ZRI_`の設定 |
 

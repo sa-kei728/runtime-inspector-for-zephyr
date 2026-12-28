@@ -130,7 +130,7 @@ FRDM-MCXN947では、すべての機能を加えると、同じアプリよりRO
 
 ## ネットワークにつなぐ
 
-FWは、IPv4のTCPポート4243でHostを待ちます。ポートは`CONFIG_ZRI_AGENT_TCP_PORT`で変えられます。同時につなげるHostは1つです。
+FWは、IPv4のTCPポート4243でHostを待ちます。ポートは`CONFIG_ZRI_AGENT_TCP_PORT`で変えられます。同時につなげるHostは1つです。この接続で送るものは、すべて[通信の仕様](interfaces/protocol.md)にあります。
 
 | 動かす場所 | ネットワーク | Hostで指定するアドレス |
 |---|---|---|

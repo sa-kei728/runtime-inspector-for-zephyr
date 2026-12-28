@@ -23,17 +23,7 @@
 
 ### メッセージ
 
-`proto`を2に上げる(現在の値は[F01](F01-connection.md)を参照)。Agentは`hello`の直後、`beat`の前に次を送る。`CONFIG_ZRI_BOOT`が無効なら送らない。
-
-```json
-{"type": "boot", "hz": 12000000, "records": 13, "lost": 0, "main": 339419, "ready": null}
-{"type": "init", "level": "PRE_KERNEL_1", "fn": 8373, "dev": "uart@4000c000", "start": null, "end": null, "result": 0}
-```
-
-- `init`は、実行した順に`records`件続く。
-- `start`、`end`、`main`、`ready`は、起動からのサイクル数(64ビットの整数)。1秒あたりの数は`hz`。信頼できない場合や、まだ到達していない場合は`null`。
-- Hostは、`end`が`start`より小さいときは、32ビットのカウンターが一周したとみなす。D-079より前のFWは、32ビットの値をそのまま送るため。
-- `fn`は初期化関数のアドレス。`dev`はデバイス名で、デバイス以外の初期化では`null`。
+`proto`を2に上げる(現在の値は[F01](F01-connection.md)を参照)。Agentは`hello`の直後、`beat`の前に、起動の記録を`boot`と`init`で送る。`CONFIG_ZRI_BOOT`が無効なら送らない。項目と、時刻の数え方は[通信の仕様](../ja/interfaces/protocol.md#boot)にある。信頼できない時刻と、まだ到達していない時刻は`null`にする。
 
 ### Host
 
