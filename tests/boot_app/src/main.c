@@ -62,6 +62,20 @@ static int init_device(const struct device *dev)
 DEVICE_DEFINE(LONGEST_NAME, STRINGIFY(LONGEST_NAME), init_device, NULL, NULL, NULL, POST_KERNEL, 98,
 				      NULL);
 
+#ifdef ODD_NAMES
+/* Devices with names that cannot be in a JSON string as they are. The last one is not ASCII. */
+DEVICE_DEFINE(quoted, "a \"quoted\" name", init_device, NULL, NULL, NULL, POST_KERNEL, 98, NULL);
+DEVICE_DEFINE(backslashed, "a\\name", init_device, NULL, NULL, NULL, POST_KERNEL, 98, NULL);
+DEVICE_DEFINE(accented, "caf\xc3\xa9\t1", init_device, NULL, NULL, NULL, POST_KERNEL, 98, NULL);
+
+/*
+ * DEVICE_DEFINE() checks the length of what is written as the name, so a variable gets past it
+ * with more than 48 bytes. The cut then falls into the two bytes of the last character.
+ */
+static const char long_name[] = "a_name_that_is_cut_after_48_bytes_in_the_middle\xc3\xa9_tail";
+DEVICE_DEFINE(too_long, long_name, init_device, NULL, NULL, NULL, POST_KERNEL, 98, NULL);
+#endif
+
 #ifndef CONFIG_ZRI_AGENT
 static int print(const char *data, size_t len)
 {

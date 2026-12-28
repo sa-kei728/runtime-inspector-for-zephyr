@@ -201,7 +201,7 @@ def types_of(value):
     """Return the types that the documents may give a value that the C code writes in this way."""
     if re.match(r"%(u|d|zu)", value):
         return {"integer"}
-    if value.startswith(("%s%s%s", "%s%.48s%s")):
+    if value.startswith("%s%s%s"):
         return {"string?"}
     if value.startswith("%s"):
         return {"integer?", "boolean"}
