@@ -245,7 +245,7 @@ The longest ended at 34.751 ms. The thread was ready at 34.717 ms, and waited 0.
 curl http://127.0.0.1:8243/api/metrics
 ```
 
-`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が、最新のデータを返します。接続先の変更、2つの起動結果の比較、トレースの記録を含むすべての要求は、[F08の仕様](../features/F08-backend.md)にあります。保存した記録は`/api/history`が返します([F10の仕様](../features/F10-history.md))。
+`/api/target`、`/api/boot`、`/api/threads`、`/api/metrics`が最新のデータを、`/api/history`が保存した記録を返します。接続先の変更、2つの起動結果の比較、トレースの記録を含むすべての要求と応答は、[`zri serve`のHTTP API](interfaces/http-api.md)にあります。
 
 ## 何も表示されないとき
 

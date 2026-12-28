@@ -332,11 +332,13 @@ cd web && npm run lint
 - **コードとの食い違いは、テストで見つけます。** コマンド名、項目名、設定名のような、並べて比べられるものが対象です。意味の説明は、差分を読んで確かめます。
 - **互換性のない変更は、[版番号](#版番号)のルールに従います。** `format`か`proto`の番号があるものは、それも上げ、直し方をリリースノートに書きます。
 
-文書とテストは[#188](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/188)で作ります。まとめ終わるまでは、次の場所が正本です。変えるときは、「今の正本」の列をすべて見ます。
-
-| 種類 | まとめる先 | 今の正本 | コード |
-|---|---|---|---|
-| `zri serve`のHTTP API | `http-api.md` | [F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F11](features/F11-target-choice.md)、[F18](features/F18-compare-usage.md)、[F19](features/F19-memory-warning.md)、[F20](features/F20-language.md) | `host/zri/server.py`、`host/zri/api.py`、`web/src/api.ts` |
+| 種類 | 正本 | コード |
+|---|---|---|
+| `zri`のコマンド | [cli.md](interfaces/cli.md) | `host/zri/__main__.py` |
+| `zri serve`のHTTP API | [http-api.md](interfaces/http-api.md) | `host/zri/server.py`、`host/zri/api.py`、`web/src/api.ts` |
+| HostとTargetの通信 | [protocol.md](interfaces/protocol.md) | `host/zri/protocol.py`、`target/src/` |
+| Hostが保存するファイル | [files.md](interfaces/files.md) | `host/zri/` |
+| Cの関数と`CONFIG_ZRI_`の設定 | [target.md](interfaces/target.md) | `target/include/zri/`、`target/Kconfig` |
 
 ### 前からある例外
 

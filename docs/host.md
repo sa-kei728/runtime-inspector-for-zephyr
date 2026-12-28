@@ -245,7 +245,7 @@ While `serve` runs, your programs can get the same data in JSON, also without th
 curl http://127.0.0.1:8243/api/metrics
 ```
 
-`/api/target`, `/api/boot`, `/api/threads`, and `/api/metrics` return the latest data. The [specification](features/F08-backend.md) (Japanese) lists everything, including how to change the target, compare two boots, and record a trace. `/api/history` returns [what was saved](features/F10-history.md) (Japanese).
+`/api/target`, `/api/boot`, `/api/threads`, and `/api/metrics` return the latest data, and `/api/history` what was saved. [HTTP API of `zri serve`](interfaces/http-api.md) lists every request and answer, including how to change the target, compare two boots, and record a trace.
 
 ## When nothing is shown
 

@@ -51,7 +51,7 @@
 
 - バックエンドは、英語の文(`error`、`elf_error`、`cannot_start`、`needs`、`warnings`)を今までどおり返す。種類の分かるものは、`error_reason`、`elf_error_reason`、`cannot_start_reason`、`needs_reason`に`{"kind": 種類, "values": 値}`を加える。`warning_reasons`は、`warnings`と同じ順の配列で、種類の分からない警告は`null`にする。
 - 画面は、日本語のとき、知っている種類を日本語の文にする。種類がないものと、知らない種類は、英語の文をそのまま表示する。英語のときは、いつも英語の文を表示する。
-- 種類と値の一覧は、`host/zri/reason.py`の`KINDS`にある。日本語の文は、`web/src/reasons.ts`にある。
+- 種類と値の一覧は、[HTTP APIの仕様](../ja/interfaces/http-api.md#理由)にある。コードでは`host/zri/reason.py`の`KINDS`が持つ。日本語の文は、`web/src/reasons.ts`にある。
 - 2つの結果の一方についての理由には、`values`に`side`(`old`か`new`)を加える。
 - 値の`detail`は、OSやSQLiteなどの英語の文で、訳さない。
 - 次のものには種類がなく、英語で表示する。OSのエラー、履歴を保存できない理由、画面からは起きない要求の誤り。

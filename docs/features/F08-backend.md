@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 完了 |
 | 対応する要求 | REQ-018, REQ-019, REQ-020, REQ-021, REQ-036 |
-| テスト | `tests/test_f08_host.py`, `tests/test_f08_target.py`, `tests/test_api_types.py` |
+| テスト | `tests/test_f08_host.py`, `tests/test_f08_target.py`, `tests/test_api_types.py`, `tests/test_interfaces_http.py` |
 
 ## 目的
 
@@ -48,36 +48,12 @@
 
 ### HTTPのAPI
 
-| 要求 | 返すもの |
-|---|---|
-| `GET /api/target` | 接続先のアドレス、FW、ボード、Zephyrの版、接続の状態、途切れた期間 |
-| `POST /api/target` | 接続先を`host`と`port`に変え、`GET /api/target`と同じ内容を返す([F11](F11-target-choice.md#接続先の選択)) |
-| `GET /api/boot` | 起動時間の内訳。`--elf`のファイルから名前を求められれば、`boot --save`と同じ内容を`result`に入れる |
-| `GET /api/threads` | スレッドの状態 |
-| `GET /api/metrics` | 標準のメトリクス。集めていない種類は`collected`が`false`で、必要な設定名を`needs`に入れる。減り続けているヒープとメモリスラブは`falling`で分かる([F19](F19-memory-warning.md#api)) |
-| `POST /api/compare` | 起動時間の2つの保存結果(`old`、`new`)の比較。許容範囲は`limit_percent`と`limit_ms`で変えられる |
-| `POST /api/compare-usage` | 使用量の2つの保存結果の比較([F18](F18-compare-usage.md)、[D-069](../decisions.md))。許容範囲は`limit_percent`、`limit_bytes`、`limit_cpu`で変えられる |
-| `POST /api/trace` | `ms`の長さの記録を依頼し、その状態を返す |
-| `GET /api/trace` | 記録の状態。`none`、`requested`、`recording`、`converting`、`ready`、`failed`のどれか。今は記録できない場合、理由を`cannot_start`に入れる |
-| `GET /api/trace/file` | 最後の記録を変換した、Perfettoで開けるファイル |
+パスとメソッド、要求の引数、応答の項目と型、エラーの番号と理由は、[HTTP APIの仕様](../ja/interfaces/http-api.md)にある。過去の値を返す`/api/history`は、[F10](F10-history.md)で加えた。
 
-過去の値を返す`/api/history`は、[F10](F10-history.md)で決める。
-
-- 本文はJSON。`/api/trace/file`を除き、形式の版番号`format`(今は1)を含める。前の版の画面が誤って読むような変更をしたら、番号を上げ、`web/src/api.ts`の`FORMAT`も合わせる。画面は、番号が違う答えを使わない([F09](F09-dashboard.md)のF09-9)。
-- 応答の項目の名前と型は、`web/src/api.ts`にも書く。`tests/test_api_types.py`が、実際の応答と照らし合わせる([D-178](../decisions/D-178.md))。
-- 時間の単位は、名前の終わりの`_ms`で示す。メモリはバイト。計測できない値と、まだ分からない値は`null`にする。
+- 本文はJSON。形式の版番号`format`を含め、前の版の画面が誤って読むような変更をしたら、番号を上げ、`web/src/api.ts`の`FORMAT`も合わせる。画面は、番号が違う答えを使わない([F09](F09-dashboard.md)のF09-9)。
+- 応答の項目の名前と型は、`web/src/api.ts`にも書く。`tests/test_api_types.py`が実際の応答と、`tests/test_interfaces_http.py`が仕様の文書と照らし合わせる([D-178](../decisions/D-178.md))。
 - アドレスは16進数の文字列で返す。JavaScriptの数値は、64ビットの整数を正確に表せないため。ほかの値は数値で返すので、2の53乗を超えると画面では誤差が出る。
-- エラーは、理由を`error`に入れて返す。
 - 理由と警告の文は英語。画面がほかの言語で表示できるように、種類の分かるものは、種類`kind`と文に入る値`values`も返す([F20](F20-language.md#理由と警告))。
-
-| 番号 | 場合 |
-|---|---|
-| 400 | 本文の内容が正しくない |
-| 403 | `Host`か`Origin`が違う |
-| 404 | FWで機能が無効(有効にする設定名を返す)。または、その要求がない |
-| 409 | 今は記録できない。接続がない、前の記録が終わっていない、FWのZephyrのソースがない |
-| 411、413、415 | 本文の長さが書かれていない、16メガバイトを超える、`application/json`でない |
-| 503 | まだデータを受け取っていない。接続先が指定されていない |
 
 ### トレースの記録
 
