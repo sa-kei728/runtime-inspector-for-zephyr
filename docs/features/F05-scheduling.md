@@ -17,7 +17,7 @@
 - `CONFIG_ZRI_TRACE`で有効にする。ZephyrのCTFトレース(`CONFIG_TRACING_CTF`)の出力先として、Zephyrの選択肢に加わる。同期トレース(`CONFIG_TRACING_SYNC`)と時刻(`CONFIG_TRACING_CTF_TIMESTAMP`、既定で有効)が必要。複数のCPUを使うビルド(`CONFIG_SMP`)には対応しない。
 - HPETを使うx86(`qemu_x86`など)では、イベントの時刻を、ZephyrがTSCから作る値ではなく、カーネルのシステムタイマーの値にする。TSCの周波数は起動時の測定で決まり、混んだ計算機のQEMUでは間違うことがあるため([D-168](../decisions/D-168.md))。Zephyrのシェルの`tracing enable`など、Hostの頼みなしでトレースを始めても、Targetは動き続ける。
 - Hostに頼まれたときだけ記録する。指定された時間だけRAMに記録し、**記録を止めてから**送る([D-019](../decisions.md))。
-- バッファの大きさは`CONFIG_ZRI_TRACE_BUFFER_SIZE`(既定は16,384バイト)。満杯になったら以降のイベントを捨て、件数だけを数える。イベントの途中で切れることはない。
+- バッファの大きさは[`CONFIG_ZRI_TRACE_BUFFER_SIZE`](../ja/interfaces/target.md#トレースの記録)。満杯になったら以降のイベントを捨て、件数だけを数える。イベントの途中で切れることはない。
 - 記録を始める前に、送信済みのメッセージの受信確認を最大1秒待つ。待たないと、確認の処理が記録に混ざることがある。
 - `CONFIG_ZRI_TRACE`を有効にすると、アイドルスレッドとログ用スレッドのスタックの既定値を、足りない環境でだけ上げる([D-021](../decisions.md))。
 - 記録は256バイト以下に分けて送る。ネットワークのバッファが少ない機器では、大きな単位の送信が失敗するため。

@@ -14,23 +14,25 @@ Zephyrが標準で集めているメトリクスを、ほかの計測結果と�
 
 ### 対象
 
-| 種類(`source`) | 分かること | 使う公開API | FWに必要な設定 |
-|---|---|---|---|
-| `heap` | ヒープごとの使用量、空き、最大使用量 | `sys_heap_array_get`、`sys_heap_runtime_stats_get` | `CONFIG_SYS_HEAP_RUNTIME_STATS`、`CONFIG_SYS_HEAP_ARRAY_SIZE`を1以上 |
-| `slab` | メモリスラブごとの使用量、空き、最大使用量 | `k_obj_type_walk_locked`、`k_mem_slab_runtime_stats_get` | `CONFIG_OBJ_CORE`。最大使用量には`CONFIG_MEM_SLAB_TRACE_MAX_UTILIZATION` |
-| `cpu` | CPUごとの負荷 | `k_thread_runtime_stats_cpu_get` | `CONFIG_THREAD_RUNTIME_STATS`。`native_sim`では選べない |
-| `stats` | アプリやドライバーがSTATSに登録した値 | `stats_group_walk`、`stats_walk` | `CONFIG_STATS`。値の名前には`CONFIG_STATS_NAMES` |
-| `net` | インターフェースごとの送受信量、エラー、IP、ICMP、TCP、UDPの件数 | `net_mgmt(NET_REQUEST_STATS_GET_ALL)` | `CONFIG_NET_STATISTICS_USER_API`、`CONFIG_NET_STATISTICS_PER_INTERFACE` |
+| 種類(`source`) | 分かること | 使う公開API |
+|---|---|---|
+| `heap` | ヒープごとの使用量、空き、最大使用量 | `sys_heap_array_get`、`sys_heap_runtime_stats_get` |
+| `slab` | メモリスラブごとの使用量、空き、最大使用量 | `k_obj_type_walk_locked`、`k_mem_slab_runtime_stats_get` |
+| `cpu` | CPUごとの負荷 | `k_thread_runtime_stats_cpu_get` |
+| `stats` | アプリやドライバーがSTATSに登録した値 | `stats_group_walk`、`stats_walk` |
+| `net` | インターフェースごとの送受信量、エラー、IP、ICMP、TCP、UDPの件数 | `net_mgmt(NET_REQUEST_STATS_GET_ALL)` |
+
+種類ごとにFWに必要な設定は、[設定の一覧](../ja/interfaces/target.md#メトリクス)にある。
 
 ### Target
 
-- `CONFIG_ZRI_METRICS`で有効にする。その下に種類ごとの設定を置き、上の設定がそろっている種類だけを選べるようにする。Zephyr側の設定は、利用者が選ぶ。
+- `CONFIG_ZRI_METRICS`で有効にする。その下に種類ごとの設定を置き、必要な設定がそろっている種類だけを選べるようにする。Zephyr側の設定は、利用者が選ぶ。
 - `cpu`は`native_sim`では選べない。コードを実行しても時間が進まず、いつも0%になるため。
 - 読んだ値をそのまま送る。差分、割合、単位の変換はHostで行う。
 - 値を0に戻すAPIは呼ばない。アプリも同じ値を使っている可能性があるため。
 - Hostが接続している間だけ読む。
 - スラブの値は、一覧をたどり終えてから送る。通信を待つ間に、後から作られたスラブが消えることがあるため。
-- スラブの件数の上限は`CONFIG_ZRI_METRICS_SLABS_MAX`(既定は32)。超えた分は件数だけを数える。ほかの種類には上限を設けない。
+- スラブの件数の上限は[`CONFIG_ZRI_METRICS_SLABS_MAX`](../ja/interfaces/target.md#メトリクス)。超えた分は件数だけを数える。ほかの種類には上限を設けない。
 - 1行をためずに、256バイト以下に分けて送る。Agentのスタックを増やさないため。
 
 ### メッセージ

@@ -6,6 +6,7 @@ export default {
     "docs/board",
     "docs/host",
     "docs/demos",
+    folder("Interfaces", "docs/interfaces"),
     folder("Guide to existing tools", "docs/guide"),
     { type: "category", label: "Development", items: ["docs/tools", "docs/harness", "web/README", "site/README"] },
   ],

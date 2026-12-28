@@ -16,7 +16,7 @@
 
 - `CONFIG_ZRI_THREADS`で有効にする。通信を担うAgentとは独立した部品にする。`ARCH_POSIX`(native_simなど)では、スタックの使用量に意味がないため使えない。
 - カーネルの公開APIで、スレッドごとにID(アドレス)、名前、優先度、CPUを使った累計サイクル数、スタックの割り当て量と最大使用量を集める([D-016](../decisions.md))。
-- 件数の上限は`CONFIG_ZRI_THREADS_MAX`(既定は32)。超えた分は件数だけを数える。
+- 件数の上限は[`CONFIG_ZRI_THREADS_MAX`](../ja/interfaces/target.md#スレッドの監視)。超えた分は件数だけを数える。
 - 集め終えてから送る。通信を待つ間に、スレッドの一覧をたどり続けないようにするため。
 - Hostが接続している間だけ集める。スタックの検査には時間がかかるため。
 - Agentの優先度は、既定では最も低い。CPUを使い続けるスレッドを調べるときは、`CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE`と`CONFIG_ZRI_AGENT_PRIORITY`で上げる。上げないと、そのスレッドがAgentの実行を妨げ、何も表示されない。

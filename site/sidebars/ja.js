@@ -8,6 +8,7 @@ export default {
     "docs/ja/board",
     "docs/ja/host",
     "docs/ja/demos",
+    folder("インターフェイスの仕様", "docs/ja/interfaces"),
     folder("既存ツールの手引き", "docs/ja/guide"),
     {
       type: "category",

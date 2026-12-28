@@ -57,7 +57,7 @@ west build -d ~/zri-try -t run
 ```
 
 - **ボードには、ネットワークとメモリが必要です。** `qemu_x86`と`native_sim`では、ネットワークの設定もスニペットが加えます。ほかのボードでは、アプリがIPv4で通信できるようになっているか、[ネットワークの設定](#ネットワークにつなぐ)を書いたファイルを`-DEXTRA_CONF_FILE=<ファイル>`で加える必要があります。Zephyrのネットワークには、乱数の供給元も要ります。メモリの量は[FWに加わる負荷](#fwに加わる負荷)を見てください。
-- **要らないものを外すには、** `prj.conf`で`CONFIG_ZRI_THREADS=n`のように`n`にします。トレースは、ビルドコマンドに`-DCONFIG_ZRI_TRACE=n`を加えて外します。
+- **要らないものを外すには、** `prj.conf`で`CONFIG_ZRI_THREADS=n`のように`n`にします。トレースは、代わりにビルドコマンドに`-DCONFIG_TRACING_BACKEND_RAM=y`を加えて外します。[`=n`では無効になりません](interfaces/target.md#一部を外す)。
 - スニペットは、Zephyrのトレースの形式にCTFを選びます。アプリがSystemViewなどの別の形式を使っていると、このビルドではそちらが無効になります。
 
 ### さらに詳しく知らせる
@@ -112,7 +112,7 @@ west build -d ~/zri-try -t run
 | 自分やドライバーのカウンター | `CONFIG_STATS=y`。名前も見るなら`CONFIG_STATS_NAMES=y`。値は、Zephyrの[統計モジュール](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.1/include/zephyr/stats/stats.h)に登録する |
 | ネットワーク | `CONFIG_NET_STATISTICS=y`、`CONFIG_NET_STATISTICS_USER_API=y` |
 
-デモの[prj.conf](../../target/app/prj.conf)では、すべて有効にしています。モジュールの全設定の説明は、[Kconfig](../../target/Kconfig)にあります。
+デモの[prj.conf](../../target/app/prj.conf)では、すべて有効にしています。モジュールの全設定は、既定値と範囲と一緒に[設定の一覧](interfaces/target.md#設定)にあります。
 
 ### CPUを使い続けるスレッドがある場合
 
