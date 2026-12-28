@@ -53,39 +53,43 @@ export function Overview({ dashboard }: { dashboard: Dashboard }) {
         {fullest.length > 0 && (
           <section className="card">
             <h2>{t.overview.fullest}</h2>
-            <table>
-              <tbody>
-                {fullest.map(({ source, memory }) => (
-                  <tr key={source + memory.id}>
-                    <th scope="row">
-                      {memory.name} <small>{t.memory[source]}</small>
-                    </th>
-                    <td className="number">{percent(shareOf(memory.used, sizeOf(memory)))}</td>
-                    <td>
-                      <Meter share={shareOf(memory.used, sizeOf(memory))} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="scroll-x">
+              <table>
+                <tbody>
+                  {fullest.map(({ source, memory }) => (
+                    <tr key={source + memory.id}>
+                      <th scope="row">
+                        {memory.name} <small>{t.memory[source]}</small>
+                      </th>
+                      <td className="number">{percent(shareOf(memory.used, sizeOf(memory)))}</td>
+                      <td>
+                        <Meter share={shareOf(memory.used, sizeOf(memory))} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         )}
         {busiest.length > 0 && (
           <section className="card">
             <h2>{t.overview.busiest}</h2>
-            <table>
-              <tbody>
-                {busiest.map((thread) => (
-                  <tr key={thread.id + thread.name}>
-                    <th scope="row">{thread.name}</th>
-                    <td className="number">{percent(thread.cpu_percent)}</td>
-                    <td>
-                      <Meter share={thread.cpu_percent} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="scroll-x">
+              <table>
+                <tbody>
+                  {busiest.map((thread) => (
+                    <tr key={thread.id + thread.name}>
+                      <th scope="row">{thread.name}</th>
+                      <td className="number">{percent(thread.cpu_percent)}</td>
+                      <td>
+                        <Meter share={thread.cpu_percent} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         )}
       </div>
