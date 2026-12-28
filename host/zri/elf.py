@@ -1,6 +1,7 @@
 """Finds the names of functions and variables in an ELF file, and tells which build it is from."""
 
 import struct
+from collections.abc import Callable, Iterator
 
 from .reason import Reason
 
@@ -24,6 +25,9 @@ BUILD_ID = "zri_build_id"  # as in target/src/build_id.ld
 BUILD_ID_SIZE = 20
 
 
+Symbol = tuple[str, int, int, int]  # name, address, info, and section index
+
+
 class ElfError(Exception):
     """The file does not give the names."""
 
@@ -31,7 +35,7 @@ class ElfError(Exception):
 class OtherBuild(ElfError):
     """The names in the file are not those of the running firmware."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         text = (
             "the ELF file is from another build than the running firmware. "
             "Give --elf the file from the build that is running."
@@ -64,7 +68,7 @@ def build_id(data: bytes) -> str | None:
     return _read(data, _build_id)
 
 
-def _names(data, kind, description, missing):
+def _names(data: bytes, kind: int, description: str, missing: str) -> dict[int, str]:
     names = _read(
         data,
         lambda _, symbols: {
@@ -78,7 +82,7 @@ def _names(data, kind, description, missing):
     return names
 
 
-def _build_id(data, symbols):
+def _build_id(data: bytes, symbols: Iterator[Symbol]) -> str | None:
     sections = _sections(data)
     for name, address, _, section in symbols:
         if name == BUILD_ID:
@@ -88,7 +92,7 @@ def _build_id(data, symbols):
     return None
 
 
-def _read(data, find):
+def _read[T](data: bytes, find: Callable[[bytes, Iterator[Symbol]], T]) -> T:
     """Return what find() finds in the file and its symbols."""
     if data[:4] != b"\x7fELF":
         raise ElfError(Reason("not an ELF file", "elf_not_elf"))
@@ -100,7 +104,7 @@ def _read(data, find):
         raise ElfError(Reason("the ELF file is damaged", "elf_damaged")) from error
 
 
-def _sections(data):
+def _sections(data: bytes) -> list[tuple[int, ...]]:
     header_layout, section_layout, _ = LAYOUTS[data[4:6]]
     file_type, offset, entry_size, count = struct.unpack_from(header_layout, data)
     if file_type == RELOCATABLE:
@@ -109,7 +113,7 @@ def _sections(data):
     return [struct.unpack_from(section_layout, data, offset + i * entry_size) for i in range(count)]
 
 
-def _symbols(data):
+def _symbols(data: bytes) -> Iterator[Symbol]:
     """Give the name, address, info, and section index of each symbol."""
     file_class = data[4:6]
     symbol_layout = LAYOUTS[file_class][2]

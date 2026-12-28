@@ -1,8 +1,10 @@
 """Finds how regularly a thread starts to run, and what delayed it most."""
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import pairwise
+from typing import cast
 
 from .zephyr_tree import Event
 
@@ -44,7 +46,12 @@ class Intervals:
 
 def analyze(events: list[Event], wanted: str) -> Intervals:
     """Look at the thread with this name, or with this ID when it starts with 0x."""
-    names = {e.fields["thread_id"]: e.fields["name"] for e in events if {"thread_id", "name"} <= e.fields.keys()}
+    # The decoder of Zephyr gives a number for thread_id and a string for name.
+    names = {
+        cast(int, e.fields["thread_id"]): cast(str, e.fields["name"])
+        for e in events
+        if {"thread_id", "name"} <= e.fields.keys()
+    }
     thread = _find(names, wanted)
     beginning = events[0].time
 
@@ -61,11 +68,11 @@ def analyze(events: list[Event], wanted: str) -> Intervals:
 
     pairs = pairwise(starts)
     _, late = max(pairs, key=lambda pair: pair[1].time - pair[0].time, default=(None, None))
-    ran = _who_ran(events, late.ready + beginning, late.time + beginning) if late else Counter()
+    ran: Counter[int | str] = _who_ran(events, late.ready + beginning, late.time + beginning) if late else Counter()
     same_names = Counter(names.values())
 
-    def label(who):
-        if who == INTERRUPTS:
+    def label(who: int | str) -> str:
+        if isinstance(who, str):  # INTERRUPTS, as a thread is its ID
             return who
         return names[who] if same_names[names[who]] == 1 else _name_and_id(names, who)
 
@@ -78,7 +85,7 @@ def analyze(events: list[Event], wanted: str) -> Intervals:
     )
 
 
-def _find(names, wanted):
+def _find(names: Mapping[int, str], wanted: str) -> int:
     try:
         wanted_id = int(wanted, 16) if wanted.startswith("0x") else None
     except ValueError:
@@ -93,18 +100,18 @@ def _find(names, wanted):
     return found[0]
 
 
-def _name_and_id(names, thread):
+def _name_and_id(names: Mapping[int, str], thread: int) -> str:
     return f"{names[thread]} ({thread:#x})"
 
 
-def _who_ran(events, start, end):
+def _who_ran(events: list[Event], start: int, end: int) -> Counter[int | str]:
     """Return how long each thread, and all interrupts together, had the CPU between two events."""
-    ran = Counter()
+    ran: Counter[int | str] = Counter()
     thread = None
     interrupts = 0
     for event, following in pairwise(events):
         if event.name == SWITCHED_IN:
-            thread = event.fields["thread_id"]
+            thread = cast(int, event.fields["thread_id"])  # a number, as in analyze()
         elif event.name == SWITCHED_OUT:
             thread = None
         elif event.name == ISR_ENTER:
@@ -137,5 +144,5 @@ def render(intervals: Intervals) -> str:
     )
 
 
-def _ms(ns):
+def _ms(ns: float) -> str:
     return f"{ns / 1e6:.3f} ms"

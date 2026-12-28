@@ -4,6 +4,7 @@ Everything read from a file is checked here.
 """
 
 import json
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 
 from .measurement import Measurement, Step
@@ -78,11 +79,11 @@ def usage_to_json(usage: Usage) -> str:
 
 def from_json(data: bytes) -> Measurement | Usage:
     try:
-        saved = json.loads(data)
+        parsed: object = json.loads(data)
     except (ValueError, RecursionError) as error:
         raise ResultFileError(Reason("not JSON, or damaged", "result_not_json")) from error
     try:
-        _check_object(saved)
+        saved = _check_object(parsed)
         version = field(saved, "format", int)
         if version not in READERS:
             supported = " and ".join(map(str, READERS))
@@ -96,7 +97,7 @@ def from_json(data: bytes) -> Measurement | Usage:
         raise ResultFileError(reason) from error
 
 
-def _measurement(saved):
+def _measurement(saved: dict[str, object]) -> Measurement:
     return Measurement(
         time=_utc_time(saved),
         fw=field(saved, "fw", str),
@@ -110,8 +111,8 @@ def _measurement(saved):
     )
 
 
-def _step(saved):
-    _check_object(saved)
+def _step(item: object) -> Step:
+    saved = _check_object(item)
     return Step(
         level=init_level(saved),
         function=field(saved, "function", str),
@@ -121,21 +122,21 @@ def _step(saved):
     )
 
 
-def _usage(saved):
+def _usage(saved: dict[str, object]) -> Usage:
     return Usage(
         time=_utc_time(saved),
         fw=field(saved, "fw", str),
         board=field(saved, "board", str),
         zephyr=field(saved, "zephyr", str),
-        start_ms=number(saved, "start_ms", UINT64),
-        end_ms=number(saved, "end_ms", range(saved["start_ms"], UINT64.stop)),
+        start_ms=(start_ms := number(saved, "start_ms", UINT64)),
+        end_ms=number(saved, "end_ms", range(start_ms, UINT64.stop)),
         threads=or_none(_threads, saved, "threads", dict),
         heaps=or_none(_heaps, saved, "heaps", dict),
     )
 
 
-def _threads(saved, key, kind):
-    threads = field(saved, key, kind)
+def _threads(saved: Mapping[str, object], key: str, kind: type[object]) -> ThreadsUse:
+    threads = _check_object(field(saved, key, kind))  # kind is dict, so this only tells the type
     return ThreadsUse(
         number(threads, "cycles", UINT64),
         number(threads, "lost", UINT32),
@@ -143,8 +144,8 @@ def _threads(saved, key, kind):
     )
 
 
-def _thread(saved):
-    _check_object(saved)
+def _thread(item: object) -> ThreadUse:
+    saved = _check_object(item)
     stack = number(saved, "stack", STACK)
     return ThreadUse(
         name=field(saved, "name", str),
@@ -154,13 +155,13 @@ def _thread(saved):
     )
 
 
-def _heaps(saved, key, kind):
-    heaps = field(saved, key, kind)
+def _heaps(saved: Mapping[str, object], key: str, kind: type[object]) -> HeapsUse:
+    heaps = _check_object(field(saved, key, kind))  # kind is dict, so this only tells the type
     return HeapsUse(field(heaps, "full", bool), tuple(_heap(heap) for heap in field(heaps, "items", list)))
 
 
-def _heap(saved):
-    _check_object(saved)
+def _heap(item: object) -> HeapUse:
+    saved = _check_object(item)
     return HeapUse(
         name=field(saved, "name", str),
         most_used=or_none(number, saved, "most_used", UINT64),
@@ -168,10 +169,13 @@ def _heap(saved):
     )
 
 
-READERS = {BOOT_FORMAT: _measurement, USAGE_FORMAT: _usage}
+READERS: dict[int, Callable[[dict[str, object]], Measurement | Usage]] = {
+    BOOT_FORMAT: _measurement,
+    USAGE_FORMAT: _usage,
+}
 
 
-def _utc_time(saved):
+def _utc_time(saved: dict[str, object]) -> datetime:
     text = field(saved, "time", str)
     try:
         time = datetime.fromisoformat(text)
@@ -183,7 +187,8 @@ def _utc_time(saved):
     return time
 
 
-def _check_object(saved):
+def _check_object(saved: object) -> dict[str, object]:
     if type(saved) is not dict:
         got = f"{saved!r:.80}"
         raise ResultFileError(Reason(f"expected an object, got {got}", "result_not_object", got=got))
+    return saved

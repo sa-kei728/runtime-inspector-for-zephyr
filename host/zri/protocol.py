@@ -5,9 +5,9 @@ Everything received from the network is checked here.
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 from .reason import Reason
 
@@ -131,6 +131,9 @@ class Trace:
 
 Message = Hello | Beat | Boot | Init | Threads | Thread | Metrics | Metric | Trace
 
+# What follows a message: the records that it announces, the data of a trace, or nothing.
+Messages = Iterator[tuple[Message, list[Message] | bytes]]
+
 # The order of the messages: what may come next, after the records that a message announces.
 NEXT = {
     Hello: ("boot", "threads", "metrics", "beat", "trace"),
@@ -143,20 +146,23 @@ NEXT = {
 RECORDS = {Boot: "init", Threads: "thread", Metrics: "metric"}
 
 
-def read_messages(stream: BinaryIO) -> Iterator[tuple[Message, list[Message] | bytes]]:
+def read_messages(stream: BinaryIO) -> Messages:
     """Give each message, from the hello on, with the records or the data that it announces."""
-    message = hello = parse(_read_line(stream), "hello")
+    hello = cast(Hello, parse(_read_line(stream), "hello"))  # parse() gives only a message of an expected type
+    message: Message = hello
     yield hello, []
     while True:
         message = parse(_read_line(stream), *NEXT[type(message)])
         if isinstance(message, Trace):
             yield message, _read_data(stream, message.bytes, hello.trace_buffer or 0)
+        elif isinstance(message, Boot | Threads | Metrics):
+            record = RECORDS[type(message)]
+            yield message, [parse(_read_line(stream), record) for _ in range(message.records)]
         else:
-            record = RECORDS.get(type(message))
-            yield message, [parse(_read_line(stream), record) for _ in range(message.records)] if record else []
+            yield message, []
 
 
-def _read_data(stream, size, limit):
+def _read_data(stream: BinaryIO, size: int, limit: int) -> bytes:
     if size > limit:
         raise ProtocolError(f"the trace has {size} bytes, but the Target has a buffer of only {limit}")
     data = stream.read(size)
@@ -165,11 +171,11 @@ def _read_data(stream, size, limit):
     return data
 
 
-def _closed():
+def _closed() -> Reason:
     return Reason("the Target closed the connection", "target_closed")
 
 
-def _read_line(stream):
+def _read_line(stream: BinaryIO) -> bytes:
     line = stream.readline(MAX_LINE)
     if not line:
         raise ConnectionError(_closed())
@@ -181,16 +187,17 @@ def parse(line: bytes, *expected: str) -> Message:
         raise ProtocolError(f"message is cut off or longer than {MAX_LINE} bytes")
     try:
         # A dict would drop all but the last value of the same name.
-        message = json.loads(line, object_pairs_hook=tuple)
+        pairs = json.loads(line, object_pairs_hook=tuple)
     except (ValueError, RecursionError) as error:
         raise ProtocolError(f"message is not JSON: {line[:80]!r}") from error
-    message = dict(message) if isinstance(message, tuple) else {}
-    if message.get("type") not in expected:
+    message: dict[str, object] = dict(pairs) if isinstance(pairs, tuple) else {}
+    kind = message.get("type")
+    if kind not in expected:
         raise ProtocolError(f"expected a message of type {' or '.join(expected)}, got {line[:80]!r}")
-    return PARSERS[message["type"]](message)
+    return PARSERS[kind](message)
 
 
-def _hello(message):
+def _hello(message: Mapping[str, object]) -> Hello:
     proto = field(message, "proto", int)
     if proto != PROTO:
         text = f"the Target uses protocol {proto}, but this Host supports only {PROTO}"
@@ -204,11 +211,11 @@ def _hello(message):
     )
 
 
-def _beat(message):
+def _beat(message: Mapping[str, object]) -> Beat:
     return Beat(seq=field(message, "seq", int), uptime_ms=number(message, "uptime_ms", UINT64))
 
 
-def _boot(message):
+def _boot(message: Mapping[str, object]) -> Boot:
     return Boot(
         hz=number(message, "hz", HZ),
         records=number(message, "records", UINT32),
@@ -218,7 +225,7 @@ def _boot(message):
     )
 
 
-def _init(message):
+def _init(message: Mapping[str, object]) -> Init:
     return Init(
         level=init_level(message),
         fn=number(message, "fn", ADDRESS),
@@ -228,7 +235,7 @@ def _init(message):
     )
 
 
-def _threads(message):
+def _threads(message: Mapping[str, object]) -> Threads:
     return Threads(
         cycles=number(message, "cycles", UINT64),
         records=number(message, "records", UINT32),
@@ -236,7 +243,7 @@ def _threads(message):
     )
 
 
-def _thread(message):
+def _thread(message: Mapping[str, object]) -> Thread:
     stack = number(message, "stack", STACK)
     return Thread(
         id=number(message, "id", ADDRESS),
@@ -248,7 +255,7 @@ def _thread(message):
     )
 
 
-def _metrics(message):
+def _metrics(message: Mapping[str, object]) -> Metrics:
     return Metrics(
         sources=tuple(source(name) for name in field(message, "sources", list)),
         records=number(message, "records", UINT32),
@@ -257,8 +264,9 @@ def _metrics(message):
     )
 
 
-def _metric(message):
-    values = field(message, "values", tuple)
+def _metric(message: Mapping[str, object]) -> Metric:
+    # A JSON object, which object_pairs_hook has made into pairs.
+    values: tuple[tuple[str, object], ...] = field(message, "values", tuple)
     if not all(key.isprintable() for key, _ in values):
         raise ProtocolError(f"the name of a value has control characters: {[key for key, _ in values]!r}")
     return Metric(
@@ -269,7 +277,7 @@ def _metric(message):
     )
 
 
-def _trace(message):
+def _trace(message: Mapping[str, object]) -> Trace:
     return Trace(
         bytes=number(message, "bytes", UINT32),
         lost=number(message, "lost", UINT32),
@@ -277,7 +285,7 @@ def _trace(message):
     )
 
 
-PARSERS = {
+PARSERS: dict[str, Callable[[Mapping[str, object]], Message]] = {
     "hello": _hello,
     "boot": _boot,
     "init": _init,
@@ -290,52 +298,54 @@ PARSERS = {
 }
 
 
-def build_id(message):
+def build_id(message: Mapping[str, object]) -> str:
     build = field(message, "build", str)
     if not BUILD_ID.fullmatch(build):
         raise ProtocolError(f"not a build ID: {build!r}")
     return build
 
 
-def source(name):
+def source(name: object) -> str:
     if name not in SOURCES:
         raise ProtocolError(f"unknown source of metrics: {name!r}")
     return name
 
 
-def init_level(message):
+def init_level(message: Mapping[str, object]) -> str:
     level = field(message, "level", str)
     if level not in INIT_LEVELS:
         raise ProtocolError(f"unknown initialization level: {level!r}")
     return level
 
 
-def span(message):
+def span(message: Mapping[str, object]) -> Span | None:
     start = or_none(number, message, "start", UINT64)
     end = or_none(number, message, "end", UINT64)
     if (start is None) != (end is None):
         raise ProtocolError(f"only one of start and end is null: {start}, {end}")
-    return None if start is None else Span(start, end)
+    return None if start is None or end is None else Span(start, end)
 
 
-def field(message, key, kind):
+def field[T](message: Mapping[str, object], key: str, kind: type[T]) -> T:
     value = message.get(key)
     # type() and not isinstance(), because True is an int in Python.
     if type(value) is not kind:
         raise ProtocolError(f"{key} must be {kind.__name__}, got {value!r}")
-    if kind is str and not value.isprintable():
+    if isinstance(value, str) and not value.isprintable():
         raise ProtocolError(f"{key} has control characters: {value!r}")
     return value
 
 
-def number(message, key, allowed):
+def number(message: Mapping[str, object], key: str, allowed: range) -> int:
     value = field(message, key, int)
     if value not in allowed:
         raise ProtocolError(f"{key} is out of range: {value}")
     return value
 
 
-def or_none(parse, message, key, expected):
+def or_none[E, T](
+    parse: Callable[[Mapping[str, object], str, E], T], message: Mapping[str, object], key: str, expected: E
+) -> T | None:
     if key in message and message[key] is None:
         return None
     return parse(message, key, expected)

@@ -1,12 +1,14 @@
 """Turns the boot of a Target into the report for the user."""
 
-from .measurement import Measurement
+from fractions import Fraction
+
+from .measurement import Measurement, Step
 
 NOT_MEASURABLE = "not measurable"
 
 
 def report(boot: Measurement, by_time: bool) -> str:
-    def reached(cycles, otherwise):
+    def reached(cycles: int | None, otherwise: str) -> str:
         return otherwise if cycles is None else show_ms(boot.reached_ms(cycles))
 
     steps = [(number, step, boot.step_ms(step)) for number, step in enumerate(boot.steps, 1)]
@@ -27,10 +29,10 @@ def report(boot: Measurement, by_time: bool) -> str:
     return "\n".join(lines)
 
 
-def show_ms(ms):
+def show_ms(ms: Fraction | None) -> str:
     return NOT_MEASURABLE if ms is None else f"{float(ms):.3f} ms"
 
 
-def show_step(step):
+def show_step(step: Step) -> str:
     failed = f"  FAILED ({step.result})" if step.result else ""
     return f"{step.name}{failed}"

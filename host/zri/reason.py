@@ -3,6 +3,8 @@
 A Reason is the English text itself, so that the CLI and everything else use it like any other string (D-143).
 """
 
+from typing import Self, TypedDict
+
 # The names of the values of each kind. web/src/reasons.ts has a Japanese sentence for each, and a test compares both.
 KINDS = {
     # why there is no connection
@@ -65,10 +67,20 @@ KINDS = {
 }
 
 
+class Code(TypedDict):
+    """The kind of a reason and its values, as the dashboard gets them."""
+
+    kind: str
+    values: dict[str, str | int]
+
+
 class Reason(str):
     """The English text. Without a kind, the dashboard shows it as it is."""
 
-    def __new__(cls, text: str, kind: str | None = None, /, **values):
+    kind: str | None
+    values: dict[str, str | int]
+
+    def __new__(cls, text: str, kind: str | None = None, /, **values: str | int) -> Self:
         assert set(values) == set(KINDS[kind] if kind else ()), (kind, values)
         reason = super().__new__(cls, text)
         reason.kind = kind
@@ -84,7 +96,7 @@ class Reason(str):
         return reason
 
     @property
-    def code(self) -> dict | None:
+    def code(self) -> Code | None:
         return {"kind": self.kind, "values": self.values} if self.kind else None
 
 

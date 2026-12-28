@@ -42,7 +42,7 @@ def cycles_between(before: Sample, after: Sample) -> list[tuple[Thread, int]]:
     """Return the threads of the later sample, each with the cycles that it ran between the samples."""
     cycles = {(thread.id, thread.name): thread.cycles for thread in before[1]}
 
-    def ran(thread):
+    def ran(thread: Thread) -> int:
         earlier = cycles.get((thread.id, thread.name), 0)
         if earlier > thread.cycles:  # created again, so it has counted from 0
             earlier = 0
@@ -66,7 +66,7 @@ def thread_table(
     return text
 
 
-def _table(rows, shown, lost, stack_limit):
+def _table(rows: list[Row], shown: int, lost: int, stack_limit: Fraction) -> str:
     low = [row for row in rows if row.stack is not None and row.stack > stack_limit]
 
     lines = [f"{'CPU':>7}  {'PRIORITY':>8}  {'STACK USED':>16}  {'STACK SIZE':>10}  NAME"]
@@ -87,5 +87,5 @@ def _table(rows, shown, lost, stack_limit):
     return "\n".join(lines + ["", *notes] if notes else lines)
 
 
-def _percent(value):
+def _percent(value: Fraction) -> str:
     return f"{float(value):.1f}%"
