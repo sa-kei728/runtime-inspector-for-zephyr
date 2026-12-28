@@ -39,6 +39,7 @@ IPV4_ADDRESS_SIZE = 20
 FITS_MS, TOO_LONG_MS = 500, 2000  # recordings that fit into the buffer, and that do not
 TRIES = 10  # recordings in QEMU, until one shows the times without a delay from the computer
 APP_SENDS_TO = "127.0.0.1"
+QUIET_MS = 150  # a recording that is too short for the next beat
 
 
 class Target(NamedTuple):
@@ -80,6 +81,64 @@ class Peer:
     def leave(self):
         self.stream.close()
         self.connection.close()
+
+
+def check_agent_sleeps(test, events, ms):
+    """The agent sleeps once, until the recording of ms ends. Return the threads that run meanwhile.
+
+    It has the lowest priority, so others may interrupt it before it goes to sleep, and after it
+    has woken up to stop the recording (D-153).
+    """
+    names = [(event.name, event.fields.get("name")) for event in events]
+    pend = names.index(("thread_sched_pend", "zri_agent"))
+    switches = [i for i in range(pend, len(names)) if names[i][0].startswith("thread_switched_")]
+    out = switches[0]
+    test.assertEqual(names[out], ("thread_switched_out", "zri_agent"))
+    woken = next((i for i in switches if names[i] == ("thread_switched_in", "zri_agent")), None)
+    test.assertIsNotNone(woken, "the agent did not wake up")
+    # The end of the recording wakes it, not something earlier. The clock of the agent has steps of 10 ms.
+    test.assertGreater((events[woken].time - events[0].time) / 1e6, ms - 20)
+    test.assertEqual(names[switches[-1]], ("thread_switched_in", "zri_agent"))
+    return {names[i][1] for i in switches if out < i < woken}
+
+
+class SleepingAgentTest(unittest.TestCase):
+    """How F05-4 judges a recording, with events written by hand."""
+
+    class Event(NamedTuple):
+        time: int
+        name: str
+        fields: dict
+
+    def check(self, *switches):
+        events = [self.Event(0, "syscall_enter", {})]
+        for ms, kind, thread in switches:
+            events.append(self.Event(int(ms * 1e6), f"thread_{kind}", {"name": thread}))
+        return check_agent_sleeps(self, events, QUIET_MS)
+
+    def sleep(self, woken_ms, *meanwhile):
+        start = (1, "sched_pend", "zri_agent"), (1, "switched_out", "zri_agent")
+        return *start, *meanwhile, (woken_ms, "switched_in", "zri_agent")
+
+    def test_f05_4_interrupted_after_waking_up(self):
+        others = self.check(
+            (0.5, "switched_out", "zri_agent"),  # before it goes to sleep
+            (0.6, "switched_in", "zri_agent"),
+            *self.sleep(160, (2, "switched_in", "main"), (3, "switched_out", "main")),
+            (161, "switched_out", "zri_agent"),
+            (161, "switched_in", "worker"),
+            (162, "switched_out", "worker"),
+            (162, "switched_in", "zri_agent"),
+        )
+        self.assertEqual(others, {"main"})
+
+    def test_f05_4_woken_during_the_recording(self):
+        with self.assertRaises(AssertionError):
+            self.check(*self.sleep(50), (51, "switched_out", "zri_agent"), *self.sleep(160))
+
+    def test_f05_4_never_woken(self):
+        with self.assertRaisesRegex(AssertionError, "did not wake up"):
+            self.check(*self.sleep(160)[:-1])
 
 
 @needs_zephyr
@@ -195,16 +254,9 @@ class TraceTest(unittest.TestCase):
         for target in self.targets:
             for i in range(10):
                 with self.subTest(target.board, i=i):
-                    _, folder = self.record(target, f"quiet{i}", ms=150)
+                    _, folder = self.record(target, f"quiet{i}", ms=QUIET_MS)
                     events = ZephyrTree(ZEPHYR).decode(folder)
-                    # Another thread may interrupt the agent before it goes to sleep.
-                    names = [(e.name, e.fields.get("name")) for e in events]
-                    asleep = names[names.index(("thread_sched_pend", "zri_agent")) :]
-                    switches = [(kind, name) for kind, name in asleep if kind.startswith("thread_switched_")]
-                    # Nobody follows the agent after it wakes up.
-                    self.assertEqual(switches[0], ("thread_switched_out", "zri_agent"))
-                    self.assertEqual(switches[-1], ("thread_switched_in", "zri_agent"))
-                    others = {name for _, name in switches[1:-1]}
+                    others = check_agent_sleeps(self, events, QUIET_MS)
                     self.assertIn("main", others)
                     # rx_q[0] delivers what main() sends.
                     self.assertLessEqual(others, {"worker", "hog", "main", "logging", "rx_q[0]", "idle"})
