@@ -2,7 +2,7 @@
 
 このプロジェクトのルールの一覧です。作り始めてから、公開した後の保守までを扱います。
 
-- 1から7は、すでにほかの文書で決めたルールの要約です。詳しい手順は「正本」の列の文書にあり、食い違ったら正本に従います。
+- 1から7は、すでにほかの文書で決めたルールの要約です。詳しい手順は「正本」の列の文書にあり、食い違ったら正本に従います。ただし、[変更の記録](#変更の記録)、[Agent Dispatcherのissue](#agent-dispatcherのissue)、[誰が何をしているか](#誰が何をしているか)、[`main`の保護](#mainの保護)は、この文書が正本です。
 - 8から12の保守のルールと、14のコードの保守は、この文書が正本です。
 - AIエージェントは[AGENTS.md](../AGENTS.md)を毎回読みます。AIに守らせるルールは、そこにも短く書きます。
 
@@ -73,11 +73,14 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 | `agent:ready` | Agent Dispatcherの担当 | 利用者が許可したときだけ | [上の節](#agent-dispatcherのissue)を参照 |
 | `agent:chat` | チャットのセッションのAIが作業中 | 作業を始める前 | マージした後、または作業をやめるとき |
 | `needs:user` | 利用者の返事を待っている | 質問するとき | 返事をもらったとき |
+| `user:todo` | 利用者にしかできず、急がない | 人の作業が要ると分かったとき | 利用者が終えたとき |
 
 - 始める前に、issueのラベルと最新のコメント、開いているプルリクエストの一覧を読みます。ほかのAIが担当していれば手を付けず、利用者に伝えます。同じ関数を変えるプルリクエストがあれば、その担当のAIと順番を決めるか、利用者に聞きます。
 - `agent:chat` を付けるときは、どのセッションか、何をするか、ブランチの名前をコメントに書きます。書いた後にコメントを読み直し、ほかのセッションが先に書いていれば、そちらに任せます。
 - issueのない作業は、最初のコミットができたらすぐに下書きのプルリクエストを作り、ラベルを付けます。
 - `needs:user` は、プルリクエストがあればプルリクエストに、なければissueに付けます。質問を1行でそこに書きます。
+- `user:todo` は、人にしかできない作業のissueに付けます。たとえば、買い物、実機での確認、今は誰も止めていない判断です。作業が返事を待っているときは、代わりに `needs:user` を使います。人の作業が一部だけなら、そこを別のissueに分けます。
+- `user:todo` を付けるときは、`人の作業:` で始まるコメントを書きます。最初の行に、まず何をするかと、いつできるようになるかを書きます。変わったら、新しいコメントを書きます。AIはこのissueに手を付けず、`agent:ready` も付けません。
 - プルリクエストをマージしたら、どのセッションがマージしたか、利用者が何を了承したかを、そのコメントに書きます。会話は写しません。
 - リポジトリは公開されていることがあります。これらのコメントに、個人情報と、非公開のプロジェクトの名前を書きません。セッションの名前に入っているときも同じです。
 - セッションが終わっても、ラベルが残ることがあります。24時間動きがないときは、利用者に聞いてから引き継ぎます。
@@ -87,6 +90,7 @@ Agent Dispatcherは、利用者がラベル`agent:ready`で許可したissueご�
 
 ```text
 is:open user:OWNER label:"needs:user"
+is:open user:OWNER label:"user:todo"
 is:open user:OWNER label:"agent:chat","agent:ready"
 ```
 
@@ -95,7 +99,10 @@ is:open user:OWNER label:"agent:chat","agent:ready"
 ```sh
 gh label create "agent:chat" --color 1D76DB --description "An agent in a chat session works on it"
 gh label create "needs:user" --color D93F0B --description "Waits for an answer of the user"
+gh label create "user:todo" --color FBCA04 --description "Only the user can do it, and it can wait"
 ```
+
+毎週金曜の18時23分ごろに、GitHub Actionsが、`user:todo` の付いた開いているissueを、issue「人の作業の一覧」にコメントします。それぞれに、`人の作業:` のコメントの最初の行を添えます。1件もなければ書きません。リポジトリの所有者がこのissueの担当になるので、GitHubから通知が届きます。GitHubのアプリがあれば、スマートフォンにも届きます([D-NNN](decisions/D-NNN.md))。この定期実行も、[定期点検](#11-定期点検)と同じように止まることがあります。
 
 ## 4. プルリクエストと`main`
 
@@ -260,10 +267,10 @@ done
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。AIは、作業を始めるときと、次のタスクに入る前に、新しいものがないかを確かめます。
 
-取り込みが済んでいるテンプレートのコミット: `c118630c2e`
+取り込みが済んでいるテンプレートのコミット: `50cb0b6`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/c118630c2e...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/50cb0b6...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの`main`にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。
