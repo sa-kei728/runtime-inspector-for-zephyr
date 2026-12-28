@@ -101,6 +101,15 @@ class WhatToTestTest(unittest.TestCase):
         self.git("merge", "-q", "--no-ff", "-m", "merge", "second")
         self.assertEqual(self.ask("push", MAIN), "none")
 
+    def test_documents_on_top_of_a_merge_that_only_main_tests(self):
+        """So the run of the first merge has to finish. The concurrency in test.yml sees to that."""
+        self.merge("target/src/agent.c", main_moves=True)
+        self.assertEqual(self.ask("push", MAIN), "all")
+        self.git("branch", "-q", "-D", "work")
+        self.merge("docs/a.md")
+        self.assertEqual(self.ask("pull_request", "refs/pull/2/merge"), "documents")
+        self.assertEqual(self.ask("push", MAIN), "none")
+
     def test_main_with_a_conflict_on_the_way(self):
         self.git("switch", "-q", "-c", "work")
         self.commit("target/src/agent.c", text="changed")
