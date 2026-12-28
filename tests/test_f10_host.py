@@ -179,6 +179,9 @@ class HistoryTest(ServeTest):
         client.sendall(line(TRACE_MESSAGE) + TRACE + beat(3000) + report(4000))
         details = backend.wait_for("history/run?run=1", lambda details: details["gaps"])
         self.assertEqual([gap["reason"] for gap in details["gaps"]], ["recording"])
+        # The converter is a child process that the end of zri serve does not stop. Windows cannot remove
+        # the files of the Zephyr tree while it runs.
+        backend.wait_for("trace", lambda trace: trace["state"] == "ready")
 
     def test_two_hosts_share_one_file(self):
         backend, _ = self.start(HELLO + report(1000))
