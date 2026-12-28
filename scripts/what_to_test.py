@@ -14,13 +14,14 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDERS_OF_DOCUMENTS = ("docs/", "site/", ".claude/skills/", ".github/ISSUE_TEMPLATE/")
 
 
-def what_to_test(root, event, ref, has_passed):
+def what_to_test(root: Path, event: str, ref: str, has_passed: Callable[[str], bool]) -> str:
     """has_passed tells whether all checks of a commit have passed."""
     _, *parents = _git(root, "rev-list", "--parents", "-n", "1", "HEAD").split()
     if len(parents) != 2:
@@ -34,29 +35,29 @@ def what_to_test(root, event, ref, has_passed):
     return "all"
 
 
-def _is_document(path):
+def _is_document(path: str) -> bool:
     return path.endswith(".md") or path.startswith(FOLDERS_OF_DOCUMENTS)
 
 
-def _same_files_were_tested(root, base, head):
+def _same_files_were_tested(root: Path, base: str, head: str) -> bool:
     """GitHub tested head together with main as it was then, so every main since head left it must add nothing."""
     files = _git(root, "rev-parse", f"{head}^{{tree}}")
     mains = _git(root, "rev-list", "--first-parent", base, f"^{head}").split()
     return files == _git(root, "rev-parse", "HEAD^{tree}") and all(_merged(root, main, head) == files for main in mains)
 
 
-def _merged(root, main, head):
+def _merged(root: Path, main: str, head: str) -> str:
     # After a conflict, git reports an error, and files with marks that no commit has.
     command = ["git", "merge-tree", "--write-tree", main, head]
     answer = subprocess.run(command, cwd=root, capture_output=True, encoding="utf-8").stdout
     return answer.partition("\n")[0] + "\n"
 
 
-def _git(root, *arguments):
+def _git(root: Path, *arguments: str) -> str:
     return subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True, encoding="utf-8").stdout
 
 
-def _has_passed(commit):
+def _has_passed(commit: str) -> bool:
     path = f"repos/{os.environ['GITHUB_REPOSITORY']}/commits/{commit}/check-runs?check_name=All%20checks"
     answer = subprocess.run(["gh", "api", path], check=True, capture_output=True, encoding="utf-8").stdout
     runs = json.loads(answer)["check_runs"]

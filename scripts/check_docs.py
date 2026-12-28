@@ -9,6 +9,7 @@ Exits with 0 when everything agrees, and with 1 after listing the problems.
 import re
 import sys
 from pathlib import Path
+from typing import TypedDict, TypeGuard, cast
 
 STATES = ("未着手", "作業中", "完了")
 GUIDE = "手引き"  # requirements covered by the guide instead of a feature
@@ -37,8 +38,20 @@ SHAPE = {  # what a document and its translation have in the same number
 NAMED_SECTION = re.compile(r"`docs/rules\.md`[^.\n]* under (?:\"([^\"\n]+)\"|`([^`\n]+)`)")  # in AGENTS.md
 IGNORED_DIRS = {".git", ".venv", "build", "node_modules"}
 
+type Requirements = dict[str, set[str] | None]  # ID: its features, or None if withdrawn
 
-def table_rows(text):
+
+class Feature(TypedDict):
+    state: str
+    reqs: set[str]
+    conditions: dict[str, set[str]]  # ID: its requirements
+    tests: list[str]
+
+
+type Features = dict[str, Feature]
+
+
+def table_rows(text: str) -> list[list[str]]:
     """Return the cells of every Markdown table row."""
     return [
         [cell.strip() for cell in line.strip().strip("|").split("|")]
@@ -47,15 +60,15 @@ def table_rows(text):
     ]
 
 
-def markdown_lines(text):
+def markdown_lines(text: str) -> list[tuple[int, str | None]]:
     """Return (quote depth, text without indentation) of every line, with None as the text of code blocks."""
-    lines = []
+    lines: list[tuple[int, str | None]] = []
     fence = ""  # the opening of the fenced code block that we are in
     container = (0, 0)  # the quote depth and the list column of that block
-    items = []  # the columns where the contents of the open list items start
+    items: list[int] = []  # the columns where the contents of the open list items start
     after_blank = True  # an indented code block cannot interrupt a paragraph or a table
     for line in text.splitlines():
-        quote = QUOTE.match(line).group()
+        quote = cast(re.Match[str], QUOTE.match(line)).group()  # it can be empty, so it always matches
         rest = line[len(quote) :].expandtabs(4)
         body = rest.strip()
         depth = quote.count(">")
@@ -88,11 +101,11 @@ def markdown_lines(text):
     return lines
 
 
-def is_delimiter_row(line):
+def is_delimiter_row(line: str | None) -> TypeGuard[str]:
     return line is not None and "|" in line and DELIMITER_ROW.fullmatch(line) is not None
 
 
-def count_columns(row):
+def count_columns(row: str) -> int:
     """Count the cells as GitHub does: every | separates two, also in code, unless it is written as \\|."""
     row = row.removeprefix("|")
     if row.endswith("|") and not row.endswith("\\|"):
@@ -100,9 +113,9 @@ def count_columns(row):
     return len(re.split(r"(?<!\\)\|", row))
 
 
-def table_problems(text):
+def table_problems(text: str) -> list[tuple[int, str]]:
     """Return (line number, problem) for every broken table."""
-    problems = []
+    problems: list[tuple[int, str]] = []
     lines = markdown_lines(text)
     columns = None  # of the header of the table that we are in, or 0 if its delimiter row is wrong
     table_depth = 0
@@ -135,9 +148,9 @@ def table_problems(text):
     return problems
 
 
-def read_requirements(root, problems):
+def read_requirements(root: Path, problems: list[str]) -> Requirements:
     """Return {requirement ID: set of features, or None if withdrawn}."""
-    requirements = {}
+    requirements: Requirements = {}
     for row in table_rows((root / "docs/requirements.md").read_text(encoding="utf-8")):
         if not REQ_ID.fullmatch(row[0]):
             continue
@@ -161,9 +174,9 @@ def read_requirements(root, problems):
     return requirements
 
 
-def read_features(root, problems):  # noqa: C901
+def read_features(root: Path, problems: list[str]) -> Features:  # noqa: C901
     """Return {feature ID: {"state": str, "reqs": set, "conditions": {ID: set of requirements}, "tests": list}}, checking each file."""
-    features = {}
+    features: Features = {}
     for path in sorted((root / "docs/features").glob("F*.md")):
         match = FEATURE_ID.match(path.name)
         if not match:
@@ -204,7 +217,7 @@ def read_features(root, problems):  # noqa: C901
     return features
 
 
-def check_traceability(requirements, features, problems):
+def check_traceability(requirements: Requirements, features: Features, problems: list[str]) -> None:
     for req, targets in requirements.items():
         for feature in sorted(targets or ()):
             if feature not in features:
@@ -217,11 +230,11 @@ def check_traceability(requirements, features, problems):
                 problems.append(f"{feature}: {req} is not defined in requirements.md")
             elif requirements[req] is None:
                 problems.append(f"{feature}: {req} has been withdrawn")
-            elif feature not in requirements[req]:
+            elif feature not in cast(set[str], requirements[req]):  # None has been handled above
                 problems.append(f"requirements.md: {req} does not list {feature}")
 
 
-def check_conditions(root, features, problems):  # noqa: C901
+def check_conditions(root: Path, features: Features, problems: list[str]) -> None:  # noqa: C901
     """Check that conditions and requirements belong together, and that the tests of finished features name each condition."""
     defined = {condition for spec in features.values() for condition in spec["conditions"]}
     for feature, spec in features.items():
@@ -247,7 +260,7 @@ def check_conditions(root, features, problems):  # noqa: C901
                     problems.append(f"{feature}: no test of this feature names {condition}")
 
 
-def check_status(root, features, problems):
+def check_status(root: Path, features: Features, problems: list[str]) -> None:
     """Check the feature table in STATUS.md against the specifications."""
     listed = {}
     for row in table_rows((root / "docs/STATUS.md").read_text(encoding="utf-8")):
@@ -266,7 +279,7 @@ def check_status(root, features, problems):
             )
 
 
-def check_plan(root, requirements, features, problems):
+def check_plan(root: Path, requirements: Requirements, features: Features, problems: list[str]) -> None:
     """Check that the plan of the end-to-end tests says for each requirement that must be met how it is tested."""
     rows = table_rows((root / "docs/e2e.md").read_text(encoding="utf-8"))
     planned = [row[0] for row in rows if PLANNED_ID.fullmatch(row[0])]
@@ -285,7 +298,7 @@ def check_plan(root, requirements, features, problems):
         problems.append(f"e2e.md: {condition} is not defined in any specification")
 
 
-def check_architecture(root, problems):
+def check_architecture(root: Path, problems: list[str]) -> None:
     """Check that the overall specification names every source file, so that its diagrams stay complete."""
     text = (root / "docs/architecture.md").read_text(encoding="utf-8")
     for path in sorted([*root.glob("host/zri/*.py"), *root.glob("target/src/*.c")]):
@@ -293,12 +306,12 @@ def check_architecture(root, problems):
             problems.append(f"architecture.md: {path.relative_to(root).as_posix()} is not in the diagrams")
 
 
-def documents(root):
+def documents(root: Path) -> list[Path]:
     """Return every Markdown file of the repository."""
     return [path for path in sorted(root.rglob("*.md")) if not IGNORED_DIRS & set(path.relative_to(root).parts)]
 
 
-def check_tables(root, problems):
+def check_tables(root: Path, problems: list[str]) -> None:
     for path in documents(root):
         for number, problem in table_problems(path.read_text(encoding="utf-8")):
             problems.append(f"{path.relative_to(root).as_posix()}:{number}: {problem}")
@@ -370,7 +383,7 @@ def check_named_sections(root: Path, problems: list[str]) -> None:
             problems.append(f"AGENTS.md: docs/rules.md has no section {quoted or code}")
 
 
-def check_links(root, problems):
+def check_links(root: Path, problems: list[str]) -> None:
     """Check that relative links point to existing files and headings."""
     for path in documents(root):
         for target in LINK.findall(CODE.sub("", path.read_text(encoding="utf-8"))):
@@ -378,9 +391,9 @@ def check_links(root, problems):
                 problems.append(f"{path.relative_to(root).as_posix()}: broken link {target}")
 
 
-def check(root):
+def check(root: Path) -> list[str]:
     """Return a list of problems. An empty list means everything agrees."""
-    problems = []
+    problems: list[str] = []
     requirements = read_requirements(root, problems)
     features = read_features(root, problems)
     check_traceability(requirements, features, problems)
@@ -395,7 +408,7 @@ def check(root):
     return problems
 
 
-def main():
+def main() -> int:
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
     problems = check(root)
     for problem in problems:

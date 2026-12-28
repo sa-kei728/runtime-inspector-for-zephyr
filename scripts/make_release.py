@@ -36,7 +36,7 @@ def pack(root: Path, version: str, output: Path) -> Path:
     return archive
 
 
-def main():
+def main() -> int:
     if len(sys.argv) not in (2, 3):
         print(__doc__, file=sys.stderr)
         return 2

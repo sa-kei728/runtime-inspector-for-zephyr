@@ -9,7 +9,10 @@ Needs only the repository with its tags and its history, so that the same versio
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
+from io import TextIOWrapper
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 MERGE = re.compile(r"Merge pull request (#\d+) from ")
@@ -29,7 +32,7 @@ def notes(root: Path, version: str) -> str:
     return f"{text.read_text(encoding='utf-8').strip()}\n\n{title}\n\n{changes}\n"
 
 
-def _tag_before(root, version):
+def _tag_before(root: Path, version: str) -> str | None:
     """Return the nearest release in the history before this one, or None for the first."""
     if not _git(root, "tag", "--list", version):
         raise ValueError(f"there is no tag {version}. Run git fetch --tags, or git tag {version}")
@@ -40,7 +43,7 @@ def _tag_before(root, version):
         return None
 
 
-def _changes(root, before, version):
+def _changes(root: Path, before: str | None, version: str) -> Iterator[str]:
     """Give each pull request with its title, and each commit that came without one. The newest comes first."""
     commits = f"refs/tags/{before}..refs/tags/{version}" if before else f"refs/tags/{version}"
     for commit in _git(root, "log", "--first-parent", "-z", "--format=%s%n%b", commits).split("\0")[:-1]:
@@ -49,14 +52,14 @@ def _changes(root, before, version):
         yield f"{body.strip().partition('\n')[0]} ({merge[1]})" if merge and body.strip() else subject
 
 
-def _git(root, *arguments):
+def _git(root: Path, *arguments: str) -> str:
     result = subprocess.run(["git", *arguments], cwd=root, capture_output=True, encoding="utf-8")
     if result.returncode != 0:
         raise ValueError(f"git {arguments[0]}: {result.stderr.strip()}")
     return result.stdout.strip()
 
 
-def main():
+def main() -> int:
     if len(sys.argv) not in (2, 3):
         print(__doc__, file=sys.stderr)
         return 2
@@ -67,7 +70,8 @@ def main():
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(text, encoding="utf-8", newline="\n")
         else:
-            sys.stdout.reconfigure(encoding="utf-8")
+            # sys.stdout is typed as TextIO, which has no reconfigure.
+            cast(TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")
             print(text, end="")
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
