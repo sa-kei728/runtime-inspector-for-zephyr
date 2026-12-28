@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Page } from "./App.tsx";
 import { CompareCard } from "./boot.tsx";
@@ -19,8 +19,10 @@ const scrolled: string[] = [];
 beforeEach(() => {
   window.location.hash = "";
   scrolled.length = 0;
+  // A new browser returns a promise here, and jsdom has no scrollIntoView of its own.
   Element.prototype.scrollIntoView = function () {
     scrolled.push(this.id);
+    return Promise.resolve();
   };
   // Nothing comes from zri serve, or from anywhere else.
   vi.stubGlobal("fetch", () => new Promise(() => {}));
@@ -83,6 +85,26 @@ test("F21-3: each screen leads to its own part of the help", () => {
     expect(scrolled.at(-1)).toBe(`help-${name}`);
     cleanup();
   }
+});
+
+/** Go to an address in the page that is shown, as a link does. */
+function go(path: string) {
+  act(() => {
+    window.location.hash = path;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+}
+
+test("F21-3: the help stays when its topic changes, and can be left for a screen", () => {
+  show("#/help/metrics");
+  go("#/help/boot");
+  expect(scrolled.at(-1)).toBe("help-boot");
+  screen.getByRole("heading", { name: "How to read the screens" });
+
+  go("#/threads");
+  within(screen.getByRole("banner")).getByRole("link", { name: "Help" });
+  screen.getByRole("link", { name: "How to read this screen" });
+  expect(screen.queryByRole("heading", { name: "How to read the screens" })).toBeNull();
 });
 
 test("F21-4: the help of the metrics has all five kinds, with the short text of each", () => {

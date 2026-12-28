@@ -18,14 +18,19 @@ const SOURCES = ["cpu", "heap", "slab", "stats", "net"] as const;
 
 const idOf = (topic: string) => `help-${topic}`;
 
-// jsdom has no scrollIntoView.
-const show = (id: string) => document.getElementById(id)?.scrollIntoView?.();
+// jsdom has no scrollIntoView. A new browser returns a promise from it, which must not leave this function: React
+// calls what an effect returns as its cleanup.
+const show = (id: string): void => {
+  document.getElementById(id)?.scrollIntoView?.();
+};
 
 /** topic: the screen to scroll to, such as "metrics". Another one shows the top. */
 export function Help({ topic }: { topic: string }) {
   const t = useText();
   const help = t.help(t);
-  useEffect(() => show(SCREENS.some(([name]) => name === topic) ? idOf(topic) : "help"), [topic]);
+  useEffect(() => {
+    show(SCREENS.some(([name]) => name === topic) ? idOf(topic) : "help");
+  }, [topic]);
 
   return (
     <div className="help" id="help">
