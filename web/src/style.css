@@ -67,6 +67,7 @@ main {
   max-width: 1200px;
   margin: 0 auto;
   padding: 16px 24px 48px;
+  overflow-wrap: break-word; /* a long name in a text does not make the page wider */
 }
 
 .banner {
@@ -126,6 +127,11 @@ small {
   grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: 0 16px;
   align-items: start;
+}
+
+/* A wide table scrolls in its card, and does not make the column wider. */
+.columns > * {
+  min-width: 0;
 }
 
 .warnings {
@@ -516,4 +522,24 @@ button:disabled {
 
 .hint-text p + p {
   margin-top: 8px;
+}
+
+/*
+ * Narrower than a computer screen: names and headings stay whole, and a table that is too wide scrolls in its card.
+ * The menu takes a line of its own and its items stay side by side.
+ */
+@media (width < 1100px) {
+  nav {
+    flex: 1 1 auto;
+  }
+
+  nav a,
+  thead th,
+  tbody th small {
+    white-space: nowrap;
+  }
+
+  tbody th {
+    overflow-wrap: break-word;
+  }
 }
