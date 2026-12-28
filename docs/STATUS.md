@@ -30,7 +30,8 @@
 | [F18](features/F18-compare-usage.md) | 使用量の比較 | 完了 |
 | [F19](features/F19-memory-warning.md) | 減り続けるメモリの警告 | 完了 |
 | [F20](features/F20-language.md) | WebUIの日本語と英語 | 完了 |
-| [F21](features/F21-help.md) | WebUIのヘルプのページ | 作業中 |
+| [F21](features/F21-help.md) | WebUIのヘルプのページ | 完了 |
+| [F22](features/F22-metric-hints.md) | メトリクスの見出しの説明 | 完了 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -51,6 +52,8 @@
 [F20](features/F20-language.md)(WebUIを日本語と英語で使う)は、まだ公開していない。READMEなどの画面の画像は、言語の切り替えが加わる前のものなので、次のリリースまでに撮り直す。
 
 [F21](features/F21-help.md)(WebUIのヘルプのページ)も、まだ公開していない。画面の画像には、メニューの**Help**と、各画面のヘルプへのリンクがないので、撮り直すときに合わせる。
+
+[F22](features/F22-metric-hints.md)(メトリクスの見出しに、初学者向けの説明を表示する)も、まだ公開していない。画面の画像の見出しには、まだ`?`の印がない。
 
 残りは、次のとおり。
 

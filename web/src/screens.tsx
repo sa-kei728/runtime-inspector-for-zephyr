@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { Counter, Falling, Group, Memory, Metrics, Source, Thread, Why } from "./api.ts";
 import { Meter, Sparkline, Trend } from "./charts.tsx";
 import type { Dashboard } from "./dashboard.ts";
+import { HintedHeading, type MetricKind } from "./hint.tsx";
 import { bytes, change, clock, moment, number, percent, shareOf, sizeOf } from "./format.ts";
 import { keyOf, pointsOf } from "./history.ts";
 import { useText } from "./language.tsx";
@@ -142,7 +143,7 @@ export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
       <section className="card" aria-label={t.metrics.trend}>
         <ChosenTrend metrics={metrics.data} choice={choice} />
       </section>
-      <SourceCard title={t.sources.cpu} source={sources.cpu} headings={[t.metrics.cpu, t.metrics.load]}>
+      <SourceCard kind="cpu" source={sources.cpu} headings={[t.metrics.cpu, t.metrics.load]}>
         {(items) =>
           items.map(({ cpu, percent: load }) => (
             <Row key={cpu} name={`CPU ${cpu}`} trendKey={keyOf.load(cpu)} range={PERCENT} choice={choice}>
@@ -154,7 +155,7 @@ export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
       {(["heap", "slab"] as const).map((source) => (
         <SourceCard
           key={source}
-          title={t.sources[source]}
+          kind={source}
           source={sources[source] as Source<Memory>}
           headings={[t.metrics.name, t.metrics.used, "", t.metrics.free, t.metrics.mostUsed, ""]}
           note={
@@ -186,8 +187,8 @@ export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
           }
         </SourceCard>
       ))}
-      <CountersCard title={t.sources.stats} kind="stats" metrics={metrics.data} choice={choice} />
-      <CountersCard title={t.sources.net} kind="net" metrics={metrics.data} choice={choice} hidesZero />
+      <CountersCard kind="stats" metrics={metrics.data} choice={choice} />
+      <CountersCard kind="net" metrics={metrics.data} choice={choice} hidesZero />
     </>
   );
 }
@@ -241,18 +242,19 @@ function ChosenTrend({ metrics, choice }: { metrics: Metrics; choice: Choice }) 
 }
 
 interface SourceCardProps<Item> {
-  title: string;
+  kind: MetricKind;
   source: Source<Item>;
   headings: string[];
   note?: ReactNode;
   children: (items: Item[]) => ReactNode;
 }
 
-function SourceCard<Item>({ title, source, headings, note, children }: SourceCardProps<Item>) {
+function SourceCard<Item>({ kind, source, headings, note, children }: SourceCardProps<Item>) {
   const t = useText();
+  const title = t.sources[kind];
   return (
     <section className="card" aria-label={title}>
-      <h2>{title}</h2>
+      <HintedHeading kind={kind} />
       {!source.collected ? (
         <p>{t.metrics.notCollected(say(t, source.needs ?? "", source.needs_reason))}</p>
       ) : source.items.length === 0 ? (
@@ -305,14 +307,13 @@ function Row({ name, trendKey, range, choice, children }: RowProps) {
 }
 
 interface CountersCardProps {
-  title: string;
   kind: "stats" | "net";
   metrics: Metrics;
   choice: Choice;
   hidesZero?: boolean;
 }
 
-function CountersCard({ title, kind, metrics, choice, hidesZero = false }: CountersCardProps) {
+function CountersCard({ kind, metrics, choice, hidesZero = false }: CountersCardProps) {
   const t = useText();
   const [showsAll, setShowsAll] = useState(!hidesZero);
   const source = metrics.sources[kind];
@@ -320,7 +321,7 @@ function CountersCard({ title, kind, metrics, choice, hidesZero = false }: Count
   const hidden = source.items.flatMap((group: Group) => group.values).filter((counter) => counter.value === 0).length;
   return (
     <SourceCard
-      title={title}
+      kind={kind}
       source={source}
       headings={[t.metrics.name, t.metrics.value, t.metrics.change]}
       note={
