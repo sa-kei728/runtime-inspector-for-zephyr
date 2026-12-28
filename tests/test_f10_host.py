@@ -10,7 +10,7 @@ import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from unittest import mock
 from urllib.parse import urlencode
 
@@ -23,7 +23,7 @@ from test_f08_host import HELLO_WITH_TRACE, TRACE, TRACE_MESSAGE, ServeTest, bea
 
 sys.path.insert(0, str(HOST_DIR))
 
-from zri.history import History, HistoryError, Name, Origin, default_file, reading  # noqa: E402
+from zri.history import History, HistoryError, Name, Origin, _uri, default_file, reading  # noqa: E402
 from zri.protocol import Hello  # noqa: E402
 
 SAVED_BEFORE = Path(__file__).resolve().parent / "saved"  # by the released versions in their names
@@ -46,6 +46,17 @@ history.connected(Origin(str(os.getpid()), Hello("0.1.0", "board", "4.5.1", None
 now = datetime.now(timezone.utc)
 history.add("metrics", now, {Name("stats", "0x1", "s", "v"): 1})
 history.save(now, 1000, None)
+"""
+
+# It ends while it writes more than its cache holds, so that the -journal file is needed to undo it.
+STOP_WHILE_WRITING = """
+import os, sqlite3, sys
+
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("PRAGMA cache_size = 1")
+db.execute("BEGIN IMMEDIATE")
+db.execute("INSERT INTO notes VALUES (zeroblob(2000000))")
+os._exit(0)
 """
 
 
@@ -319,6 +330,26 @@ class HistoryTest(ServeTest):
         self.refused(file)
         self.assertEqual(Path(f"{file}-wal").read_bytes(), wal)
 
+    def test_database_of_another_program_that_was_stopped_while_writing(self):
+        """Only a connection that can write can undo what is half written."""
+        file = self.database("other.sqlite", "CREATE TABLE notes (text)")
+        subprocess.run([sys.executable, "-c", STOP_WHILE_WRITING, str(file)], check=True, timeout=30)
+        journal = Path(f"{file}-journal")
+        left = journal.read_bytes()
+        err = self.refused(file)
+        self.assertIn("stopped while it was writing to the file, and left other.sqlite-journal.", err)
+        self.assertIn("with the program that made it, or give another file to --history", err)
+        self.assertEqual(journal.read_bytes(), left)
+
+    def test_history_with_an_empty_journal(self):
+        backend, _ = self.start(HELLO + report(1000))
+        self.runs(backend)
+        backend.process.kill()
+        backend.process.wait()
+        Path(f"{self.file}-journal").touch()
+        later = Backend(self, self.port, "--history", self.file)  # its Target does not answer
+        self.assertEqual(len(later.get("history")[1]["runs"]), 1)
+
     def test_empty_file(self):
         self.file = self.folder / "empty.sqlite"
         self.file.touch()
@@ -533,6 +564,18 @@ class FileTest(unittest.TestCase):
             self.open()
         # Nobody has it open any more: SQLite deletes this file at the last close.
         self.assertFalse(self.file.with_name(f"{self.file.name}-wal").exists())
+
+    def test_uri_of_a_file(self):
+        for path, uri in (
+            (PurePosixPath("/home/me/a b?#%.sqlite"), "file:///home/me/a%20b%3F%23%25.sqlite"),
+            (PureWindowsPath(r"C:\Users\me\history.sqlite"), "file:///C:/Users/me/history.sqlite"),
+            (PureWindowsPath(r"C:\a b\?#%.sqlite"), "file:///C:/a%20b/%3F%23%25.sqlite"),
+            # With the server as the host of the URI, SQLite says "invalid uri authority".
+            (PureWindowsPath(r"\\server\share\history.sqlite"), "file:////server/share/history.sqlite"),
+            (PureWindowsPath(r"\\server\my share\?#%.sqlite"), "file:////server/my%20share/%3F%23%25.sqlite"),
+        ):
+            with self.subTest(str(path)):
+                self.assertEqual(_uri(path), uri)
 
     def test_default_file(self):
         self.assertTrue(default_file().is_absolute())

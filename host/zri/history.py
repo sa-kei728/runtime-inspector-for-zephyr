@@ -13,9 +13,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
 from operator import itemgetter
-from pathlib import Path
+from pathlib import Path, PurePath
 from time import monotonic, sleep
 from typing import NamedTuple
+from urllib.parse import quote_from_bytes
 
 from .falling import Space
 from .metrics import Group, Load, Report
@@ -301,16 +302,31 @@ def _use_wal(db: sqlite3.Connection) -> None:
         sleep(0.01)
 
 
+def _uri(file: PurePath) -> str:
+    """The URI of an absolute path, for SQLite."""
+    # Path.as_uri() puts the server of a UNC path where a URI has its host, and SQLite refuses such a URI.
+    path = quote_from_bytes(os.fsencode(file.as_posix()), safe="/:")
+    return f"file://{path}" if path.startswith("/") else f"file:///{path}"  # the second is for a drive
+
+
 def _refuse_other_file(file: Path) -> None:
     """Raise if the file is neither empty nor a history, and leave every byte of it as it is."""
     # When the last connection that can write closes, SQLite moves what is in the -wal file into the file. A program
     # that was stopped may have left one, or a journal to roll back. Without them, such a connection changes nothing,
     # and removes the files that it has made itself.
     unfinished = any(Path(f"{file.resolve()}{suffix}").exists() for suffix in ("-wal", "-journal"))
-    uri = f"{file.as_uri()}?mode={'ro' if unfinished else 'rw'}"
+    uri = f"{_uri(file)}?mode={'ro' if unfinished else 'rw'}"
     with contextlib.closing(sqlite3.connect(uri, BUSY_S, isolation_level=None, uri=True)) as db:
-        db.execute("BEGIN")  # another zri serve may be making the tables just now
-        _is_empty_or_history(db)
+        try:
+            db.execute("BEGIN")  # another zri serve may be making the tables just now
+            _is_empty_or_history(db)
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode != sqlite3.SQLITE_READONLY_ROLLBACK:
+                raise
+            raise sqlite3.OperationalError(
+                f"a program was stopped while it was writing to the file, and left {file.name}-journal. "
+                "Open the file once with the program that made it, or give another file to --history"
+            ) from error
 
 
 def _is_empty_or_history(db: sqlite3.Connection) -> bool:
