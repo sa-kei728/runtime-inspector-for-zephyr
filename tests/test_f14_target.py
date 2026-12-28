@@ -30,7 +30,7 @@ LEAK_LOOKS = 45
 LATE_LOOKS = 5
 TRACE_MS = 300  # In this time, save_thread has work three times. A second does not fit into the buffer.
 TRIES = 10  # recordings, until one shows the times without a delay from the computer
-BOOTS = 3
+BOOTS = 8  # With 3, a step that only varies, such as net_init, came out as slower each time (D-142).
 # As in the demo, but it is over sooner.
 SMALL = "-DCONFIG_LEAK_HEAP_SIZE=3072", "-DCONFIG_LEAK_SECONDS_PER_LEVEL=1"
 
