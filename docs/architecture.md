@@ -57,6 +57,7 @@ flowchart TB
     cli["CLI<br>__main__.py<br>シェルの補完<br>completion.py"]
     analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py、<br>usage.py、compare_usage.py、<br>falling.py"]
     store["保存と名前の検索<br>history.py(SQLite)、<br>result_file.py、elf.py"]
+    reason["失敗と警告の理由の種類<br>reason.py"]
   end
   subgraph l7["第7層 アプリケーション"]
     http["HTTPのAPIと画面の配信<br>server.py、api.py"]
@@ -97,11 +98,12 @@ flowchart TB
   loop2 === browser(["ブラウザーの画面<br>web/(React)"])
   classDef ours fill:#dbeafe,stroke:#2563eb,color:#111827
   classDef os fill:#f3f4f6,stroke:#9ca3af,color:#111827
-  class cli,analysis,store,msg,keep,http,ctf,json,apijson,session,browser ours
+  class cli,analysis,store,reason,msg,keep,http,ctf,json,apijson,session,browser ours
   class none,client,server,ip,loop3,nic,loop2,target os
 ```
 
 - CLIと`zri serve`は、同じ処理でTargetとつながります。`backend.py`、`server.py`、`api.py`を通るのは`zri serve`だけです。
+- `reason.py`は、失敗と警告の理由に、画面がほかの言語で表示するための種類を付けます([F20](features/F20-language.md))。CLIの文は変わりません。どの層からも使います。
 - `server.py`は、`Host`と`Origin`のヘッダーを第7層で検査し、ほかのWebサイトからの要求を断ります。
 
 ### Target側

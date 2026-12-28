@@ -1,15 +1,18 @@
 import { useState, type ReactNode } from "react";
-import type { Counter, Falling, Group, Memory, Metrics, Source, Thread } from "./api.ts";
+import type { Counter, Falling, Group, Memory, Metrics, Source, Thread, Why } from "./api.ts";
 import { Meter, Sparkline, Trend } from "./charts.tsx";
 import type { Dashboard } from "./dashboard.ts";
-import { about, bytes, change, clock, moment, number, percent, shareOf, sizeOf } from "./format.ts";
+import { bytes, change, clock, moment, number, percent, shareOf, sizeOf } from "./format.ts";
 import { keyOf, pointsOf } from "./history.ts";
+import { useText } from "./language.tsx";
+import { en, say, type Messages } from "./messages.ts";
 import type { Range } from "./plot.ts";
 
 const STACK_LIMIT = 80; // percent, as in the threads command
 const PERCENT: Range = [0, 100];
 
 export function Overview({ dashboard }: { dashboard: Dashboard }) {
+  const t = useText();
   const { target, threads, metrics, history, answeredAt } = dashboard;
   const cpus = metrics.data?.sources.cpu.items ?? [];
   const memories = (["heap", "slab"] as const).flatMap((source) =>
@@ -19,13 +22,13 @@ export function Overview({ dashboard }: { dashboard: Dashboard }) {
     .toSorted((a, b) => (shareOf(b.memory.used, sizeOf(b.memory)) ?? -1) - (shareOf(a.memory.used, sizeOf(a.memory)) ?? -1))
     .slice(0, 3);
   const busiest = threads.data?.threads.slice(0, 5) ?? [];
-  const warnings = warningsOf(dashboard);
+  const warnings = warningsOf(dashboard, t);
 
   return (
     <>
       {warnings.length > 0 && (
-        <section aria-label="Warnings" className="card">
-          <h2>Warnings</h2>
+        <section aria-label={t.warnings.title} className="card">
+          <h2>{t.warnings.title}</h2>
           <ul className="warnings">
             {warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -33,11 +36,11 @@ export function Overview({ dashboard }: { dashboard: Dashboard }) {
           </ul>
         </section>
       )}
-      {target && metrics.missing && <Missing title="Metrics" reason={metrics.missing} />}
+      {target && metrics.missing && <Missing title={t.nav.metrics} reason={metrics.missing} why={metrics.why} />}
       {cpus.map(({ cpu }) => (
         <section className="card" key={cpu}>
           <Trend
-            title={`Load of CPU ${cpu}`}
+            title={t.overview.load(cpu)}
             points={pointsOf(history, keyOf.load(cpu))}
             now={answeredAt}
             show={percent}
@@ -48,13 +51,13 @@ export function Overview({ dashboard }: { dashboard: Dashboard }) {
       <div className="columns">
         {fullest.length > 0 && (
           <section className="card">
-            <h2>Fullest memory</h2>
+            <h2>{t.overview.fullest}</h2>
             <table>
               <tbody>
                 {fullest.map(({ source, memory }) => (
                   <tr key={source + memory.id}>
                     <th scope="row">
-                      {memory.name} <small>{source}</small>
+                      {memory.name} <small>{t.memory[source]}</small>
                     </th>
                     <td className="number">{percent(shareOf(memory.used, sizeOf(memory)))}</td>
                     <td>
@@ -68,7 +71,7 @@ export function Overview({ dashboard }: { dashboard: Dashboard }) {
         )}
         {busiest.length > 0 && (
           <section className="card">
-            <h2>Busiest threads</h2>
+            <h2>{t.overview.busiest}</h2>
             <table>
               <tbody>
                 {busiest.map((thread) => (
@@ -85,41 +88,40 @@ export function Overview({ dashboard }: { dashboard: Dashboard }) {
           </section>
         )}
       </div>
-      {target && threads.missing && <Missing title="Threads" reason={threads.missing} />}
+      {target && threads.missing && <Missing title={t.nav.threads} reason={threads.missing} why={threads.why} />}
     </>
   );
 }
 
-export function warningsOf({ target, threads, metrics }: Dashboard): string[] {
+export function warningsOf({ target, threads, metrics }: Dashboard, t: Messages = en): string[] {
   const warnings = (threads.data?.threads ?? [])
     .filter(isStackLow)
     .map(
       (thread) =>
-        `${thread.name} has used ${percent(shareOf(thread.stack_used, thread.stack_size))} of its stack ` +
-        `(${number(thread.stack_used)} of ${bytes(thread.stack_size)}).`,
+        t.warnings.stack(
+          thread.name,
+          percent(shareOf(thread.stack_used, thread.stack_size)),
+          number(thread.stack_used),
+          bytes(thread.stack_size),
+        ),
     );
   const sources = metrics.data?.sources;
   for (const memory of [...(sources?.heap.items ?? []), ...(sources?.slab.items ?? [])]) {
-    if (memory.falling) warnings.push(fallingText(memory, memory.falling));
+    if (memory.falling) warnings.push(fallingText(memory, memory.falling, t));
   }
   const restarts = target?.gaps.filter((gap) => gap.restarted) ?? [];
   const last = restarts.at(-1);
   if (last) {
-    warnings.push(
-      `The target has started again ${restarts.length === 1 ? "once" : `${restarts.length} times`}. ` +
-        `Last time, there was no data from ${clock(last.start)} to ${last.end ? clock(last.end) : "now"}.`,
-    );
+    warnings.push(t.warnings.restarted(restarts.length, clock(last.start), last.end ? clock(last.end) : null));
   }
-  if (target?.elf_error) warnings.push(`Names are not shown, because of the ELF file: ${target.elf_error}`);
+  if (target?.elf_error) warnings.push(t.warnings.noNames(say(t, target.elf_error, target.elf_error_reason)));
   return warnings;
 }
 
-function fallingText({ name, free }: Memory, { since, left_ms }: Falling): string {
+function fallingText({ name, free }: Memory, { since, left_ms }: Falling, t: Messages): string {
   return left_ms === null
-    ? `${name} is nearly used up: its free memory has been falling since ${moment(since)}, and does not come back. ` +
-        `${bytes(free)} are free.`
-    : `${name} is running out: its free memory has been falling since ${moment(since)}. ` +
-        `At this rate, it will be used up in ${about(left_ms)}.`;
+    ? t.warnings.nearlyFull(name, moment(since), bytes(free))
+    : t.warnings.runningOut(name, moment(since), left_ms);
 }
 
 function isStackLow(thread: Thread): boolean {
@@ -127,19 +129,20 @@ function isStackLow(thread: Thread): boolean {
 }
 
 export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
+  const t = useText();
   const { metrics, history, answeredAt } = dashboard;
   const [chosen, setChosen] = useState<string | null>(null);
-  if (!metrics.data) return <Missing title="Metrics" reason={metrics.missing} />;
+  if (!metrics.data) return <Missing title={t.nav.metrics} reason={metrics.missing} why={metrics.why} />;
   const { sources, lost_slabs, heaps_full } = metrics.data;
   const key = chosen ?? firstKey(metrics.data);
   const choice = { key, choose: setChosen, history, now: answeredAt };
 
   return (
     <>
-      <section className="card" aria-label="Trend">
+      <section className="card" aria-label={t.metrics.trend}>
         <ChosenTrend metrics={metrics.data} choice={choice} />
       </section>
-      <SourceCard title="CPU load" source={sources.cpu} headings={["CPU", "Load"]}>
+      <SourceCard title={t.sources.cpu} source={sources.cpu} headings={[t.metrics.cpu, t.metrics.load]}>
         {(items) =>
           items.map(({ cpu, percent: load }) => (
             <Row key={cpu} name={`CPU ${cpu}`} trendKey={keyOf.load(cpu)} range={PERCENT} choice={choice}>
@@ -151,14 +154,13 @@ export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
       {(["heap", "slab"] as const).map((source) => (
         <SourceCard
           key={source}
-          title={source === "heap" ? "Heaps" : "Memory slabs"}
+          title={t.sources[source]}
           source={sources[source] as Source<Memory>}
-          headings={["Name", "Used", "", "Free", "Most used", ""]}
+          headings={[t.metrics.name, t.metrics.used, "", t.metrics.free, t.metrics.mostUsed, ""]}
           note={
             source === "heap"
-              ? heaps_full && "There may be more heaps. Raise CONFIG_SYS_HEAP_ARRAY_SIZE until this note is gone."
-              : lost_slabs > 0 &&
-                `Not recorded: ${lost_slabs} more slabs. Raise CONFIG_ZRI_METRICS_SLABS_MAX to record them.`
+              ? heaps_full && t.metrics.moreHeaps
+              : lost_slabs > 0 && t.metrics.moreSlabs(lost_slabs)
           }
         >
           {(items) =>
@@ -171,11 +173,11 @@ export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
                   <Meter share={shareOf(memory.used, sizeOf(memory))} />
                 </td>
                 <td className="number">{bytes(memory.free)}</td>
-                <td className="number">{memory.most_used === null ? "not measured" : bytes(memory.most_used)}</td>
+                <td className="number">{memory.most_used === null ? t.notMeasured : bytes(memory.most_used)}</td>
                 <td>
                   {memory.falling && (
                     <span className="badge warning">
-                      {memory.falling.left_ms === null ? "Nearly used up" : `Full in ${about(memory.falling.left_ms)}`}
+                      {memory.falling.left_ms === null ? t.metrics.nearlyUsedUp : t.metrics.fullIn(memory.falling.left_ms)}
                     </span>
                   )}
                 </td>
@@ -184,8 +186,8 @@ export function MetricsScreen({ dashboard }: { dashboard: Dashboard }) {
           }
         </SourceCard>
       ))}
-      <CountersCard title="Statistics of the application and drivers" kind="stats" metrics={metrics.data} choice={choice} />
-      <CountersCard title="Network" kind="net" metrics={metrics.data} choice={choice} hidesZero />
+      <CountersCard title={t.sources.stats} kind="stats" metrics={metrics.data} choice={choice} />
+      <CountersCard title={t.sources.net} kind="net" metrics={metrics.data} choice={choice} hidesZero />
     </>
   );
 }
@@ -206,18 +208,19 @@ function firstKey({ sources }: Metrics): string | null {
 }
 
 function ChosenTrend({ metrics, choice }: { metrics: Metrics; choice: Choice }) {
+  const t = useText();
   const { key, history, now } = choice;
   const draw = (title: string, trendKey: string, show: (value: number) => string, range?: Range) => (
     <Trend key={trendKey} title={title} points={pointsOf(history, trendKey)} now={now} show={show} range={range} />
   );
   const { sources } = metrics;
   for (const { cpu } of sources.cpu.items) {
-    if (keyOf.load(cpu) === key) return draw(`Load of CPU ${cpu}`, key, percent, PERCENT);
+    if (keyOf.load(cpu) === key) return draw(t.overview.load(cpu), key, percent, PERCENT);
   }
   for (const source of ["heap", "slab"] as const) {
     for (const memory of sources[source].items) {
       if (keyOf.used(source, memory.id) === key) {
-        return draw(`Used in ${memory.name}`, key, bytes, [0, sizeOf(memory) || 1]);
+        return draw(t.metrics.usedIn(memory.name), key, bytes, [0, sizeOf(memory) || 1]);
       }
     }
   }
@@ -228,13 +231,13 @@ function ChosenTrend({ metrics, choice }: { metrics: Metrics; choice: Choice }) 
         return (
           <div className="columns">
             {draw(`${group.name}: ${name}`, key, number)}
-            {draw("Change since the report before", keyOf.change(source, group.id, group.name, name), change)}
+            {draw(t.metrics.changeSince, keyOf.change(source, group.id, group.name, name), change)}
           </div>
         );
       }
     }
   }
-  return <p>Choose a value below to see how it changes.</p>;
+  return <p>{t.metrics.choose}</p>;
 }
 
 interface SourceCardProps<Item> {
@@ -246,13 +249,14 @@ interface SourceCardProps<Item> {
 }
 
 function SourceCard<Item>({ title, source, headings, note, children }: SourceCardProps<Item>) {
+  const t = useText();
   return (
     <section className="card" aria-label={title}>
       <h2>{title}</h2>
       {!source.collected ? (
-        <p>Not collected. The firmware needs {source.needs}.</p>
+        <p>{t.metrics.notCollected(say(t, source.needs ?? "", source.needs_reason))}</p>
       ) : source.items.length === 0 ? (
-        <p>The firmware has none.</p>
+        <p>{t.metrics.none}</p>
       ) : (
         <div className="scroll-x">
           <table>
@@ -263,7 +267,7 @@ function SourceCard<Item>({ title, source, headings, note, children }: SourceCar
                     {heading}
                   </th>
                 ))}
-                <th>Trend</th>
+                <th>{t.metrics.trend}</th>
               </tr>
             </thead>
             <tbody>{children(source.items)}</tbody>
@@ -309,6 +313,7 @@ interface CountersCardProps {
 }
 
 function CountersCard({ title, kind, metrics, choice, hidesZero = false }: CountersCardProps) {
+  const t = useText();
   const [showsAll, setShowsAll] = useState(!hidesZero);
   const source = metrics.sources[kind];
   const isShown = (counter: Counter) => showsAll || counter.value !== 0;
@@ -317,13 +322,13 @@ function CountersCard({ title, kind, metrics, choice, hidesZero = false }: Count
     <SourceCard
       title={title}
       source={source}
-      headings={["Name", "Value", "Change"]}
+      headings={[t.metrics.name, t.metrics.value, t.metrics.change]}
       note={
         hidesZero &&
         hidden > 0 && (
           <label>
-            <input type="checkbox" checked={showsAll} onChange={(event) => setShowsAll(event.target.checked)} /> Show
-            the {hidden} values that are 0
+            <input type="checkbox" checked={showsAll} onChange={(event) => setShowsAll(event.target.checked)} />{" "}
+            {t.metrics.showZeros(hidden)}
           </label>
         )
       }
@@ -346,22 +351,23 @@ function CountersCard({ title, kind, metrics, choice, hidesZero = false }: Count
 }
 
 export function ThreadsScreen({ dashboard }: { dashboard: Dashboard }) {
+  const t = useText();
   const { threads, history, answeredAt } = dashboard;
-  if (!threads.data) return <Missing title="Threads" reason={threads.missing} />;
+  if (!threads.data) return <Missing title={t.nav.threads} reason={threads.missing} why={threads.why} />;
   return (
-    <section className="card" aria-label="Threads">
-      <h2>Threads</h2>
+    <section className="card" aria-label={t.threads.title}>
+      <h2>{t.threads.title}</h2>
       <div className="scroll-x">
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th className="number">CPU</th>
-              <th>Trend</th>
-              <th className="number">Priority</th>
-              <th className="number">Stack used</th>
+              <th>{t.threads.name}</th>
+              <th className="number">{t.threads.cpu}</th>
+              <th>{t.metrics.trend}</th>
+              <th className="number">{t.threads.priority}</th>
+              <th className="number">{t.threads.stackUsed}</th>
               <th />
-              <th className="number">Stack size</th>
+              <th className="number">{t.threads.stackSize}</th>
               <th />
             </tr>
           </thead>
@@ -377,32 +383,33 @@ export function ThreadsScreen({ dashboard }: { dashboard: Dashboard }) {
                   </td>
                   <td className="number">{thread.priority}</td>
                   <td className="number">
-                    {thread.stack_used === null ? "not measured" : `${bytes(thread.stack_used)} (${percent(share)})`}
+                    {thread.stack_used === null ? t.notMeasured : `${bytes(thread.stack_used)} (${percent(share)})`}
                   </td>
                   <td>
                     <Meter share={share} isHigh={isStackLow(thread)} />
                   </td>
                   <td className="number">{bytes(thread.stack_size)}</td>
-                  <td>{isStackLow(thread) && <span className="badge warning">Stack low</span>}</td>
+                  <td>{isStackLow(thread) && <span className="badge warning">{t.threads.stackLow}</span>}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="note">Stack low: the thread has used more than {STACK_LIMIT}% of its stack at some time.</p>
+      <p className="note">{t.threads.stackLowNote(STACK_LIMIT)}</p>
       {threads.data.lost > 0 && (
-        <p className="note">Not recorded: {threads.data.lost} more. Raise CONFIG_ZRI_THREADS_MAX to record them.</p>
+        <p className="note">{t.threads.lost(threads.data.lost)}</p>
       )}
     </section>
   );
 }
 
-export function Missing({ title, reason }: { title: string; reason: string | null }) {
+export function Missing({ title, reason, why }: { title: string; reason: string | null; why?: Why }) {
+  const t = useText();
   return (
     <section className="card" aria-label={title}>
       <h2>{title}</h2>
-      <p>No data: {reason}</p>
+      <p>{t.noData(reason === null ? "" : say(t, reason, why))}</p>
     </section>
   );
 }

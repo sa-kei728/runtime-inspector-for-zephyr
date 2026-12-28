@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { clock, compact, moment } from "./format.ts";
 import type { Point } from "./history.ts";
+import { useText } from "./language.tsx";
 import { bandPath, linePath, nearest, rangeOf, scale, ticks, type Range } from "./plot.ts";
 
 const HEIGHT = 200;
@@ -21,6 +22,7 @@ interface TrendProps {
 }
 
 export function Trend({ title, points, now = 0, show, range, past }: TrendProps) {
+  const t = useText();
   const [width, setWidth] = useState(640);
   const [chosen, setChosen] = useState<number | null>(null); // time of a point
   const [showsTable, setShowsTable] = useState(false);
@@ -40,7 +42,7 @@ export function Trend({ title, points, now = 0, show, range, past }: TrendProps)
   const when = past ? moment : clock;
   const [lowest, highest] = rangeOf(points);
   const text = ({ value, extent }: Point) =>
-    extent && extent[0] !== extent[1] ? `${show(extent[0])} to ${show(extent[1])}, ${show(value)} on average` : show(value);
+    extent && extent[0] !== extent[1] ? t.chart.average(show(extent[0]), show(extent[1]), show(value)) : show(value);
   const marks = ticks(range ?? rangeOf(points));
   const x = scale([start, end], [LEFT, width - RIGHT]);
   const y = scale([marks[0]!, marks.at(-1)!], [HEIGHT - BOTTOM, TOP]);
@@ -78,7 +80,13 @@ export function Trend({ title, points, now = 0, show, range, past }: TrendProps)
       <figcaption>
         <span>{title}</span>
         <strong>
-          {!last ? "no data" : !past ? show(last.value) : lowest === highest ? show(lowest) : `${show(lowest)} to ${show(highest)}`}
+          {!last
+            ? t.chart.noData
+            : !past
+              ? show(last.value)
+              : lowest === highest
+                ? show(lowest)
+                : t.chart.range(show(lowest), show(highest))}
         </strong>
       </figcaption>
       <div className="plot" ref={box}>
@@ -87,7 +95,7 @@ export function Trend({ title, points, now = 0, show, range, past }: TrendProps)
           height={HEIGHT}
           role="img"
           tabIndex={0}
-          aria-label={`${title} over time. Use the left and right arrow keys to read the values.`}
+          aria-label={t.chart.label(title)}
           onPointerMove={follow}
           onPointerLeave={() => setChosen(null)}
           onPointerDown={startDrag}
@@ -140,13 +148,13 @@ export function Trend({ title, points, now = 0, show, range, past }: TrendProps)
         )}
       </div>
       <details onToggle={(event) => setShowsTable(event.currentTarget.open)}>
-        <summary>Show as a table</summary>
+        <summary>{t.chart.table}</summary>
         {showsTable && (
           <div className="scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Time</th>
+                  <th>{t.chart.time}</th>
                   <th className="number">{title}</th>
                 </tr>
               </thead>

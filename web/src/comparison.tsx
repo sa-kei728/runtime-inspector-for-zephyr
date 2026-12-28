@@ -1,7 +1,9 @@
 // The parts that the comparisons of two results share.
 
 import type { ReactNode } from "react";
-import type { Origin } from "./api.ts";
+import type { Origin, Why } from "./api.ts";
+import { useText } from "./language.tsx";
+import { say, type Messages } from "./messages.ts";
 import { isSimulator } from "./simulator.ts";
 
 export function Verdict({ bad, children }: { bad: boolean; children: ReactNode }) {
@@ -16,20 +18,22 @@ interface OriginsProps {
   old: Origin;
   now: Origin;
   warnings: string[];
+  reasons?: (Why | null)[]; // of the warnings, in the same order
   simulator: string; // what to say when one of them is from a simulator
 }
 
 /** Where both results are from, and why the comparison may mislead. */
-export function Origins({ old, now, warnings, simulator }: OriginsProps) {
+export function Origins({ old, now, warnings, reasons, simulator }: OriginsProps) {
+  const t = useText();
   return (
     <>
-      <p className="note">Old: {describe(old)}</p>
-      <p className="note">New: {describe(now)}</p>
+      <p className="note">{t.comparison.oldOrigin(describe(old, t))}</p>
+      <p className="note">{t.comparison.newOrigin(describe(now, t))}</p>
       {[old, now].some(({ board }) => isSimulator(board)) && <p>{simulator}</p>}
       {warnings.length > 0 && (
         <ul className="warnings">
-          {warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
+          {warnings.map((warning, i) => (
+            <li key={warning}>{say(t, warning, reasons?.[i])}</li>
           ))}
         </ul>
       )}
@@ -37,8 +41,8 @@ export function Origins({ old, now, warnings, simulator }: OriginsProps) {
   );
 }
 
-const describe = ({ fw, board, zephyr, time }: Origin) =>
-  `firmware ${fw} on ${board}, Zephyr ${zephyr}, taken ${new Date(time).toLocaleString("sv-SE")}`;
+const describe = ({ fw, board, zephyr, time }: Origin, t: Messages) =>
+  t.comparison.origin(fw, board, zephyr, new Date(time).toLocaleString("sv-SE"));
 
 export interface ChangeRow {
   name: string;
@@ -49,6 +53,7 @@ export interface ChangeRow {
 }
 
 export function ChangeTable({ title, rows }: { title: string; rows: ChangeRow[] }) {
+  const t = useText();
   if (rows.length === 0) return null;
   return (
     <>
@@ -57,10 +62,10 @@ export function ChangeTable({ title, rows }: { title: string; rows: ChangeRow[] 
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th className="number">Old</th>
-              <th className="number">New</th>
-              <th className="number">Difference</th>
+              <th>{t.comparison.name}</th>
+              <th className="number">{t.comparison.old}</th>
+              <th className="number">{t.comparison.new}</th>
+              <th className="number">{t.comparison.difference}</th>
               <th />
             </tr>
           </thead>

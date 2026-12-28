@@ -3,15 +3,19 @@ import { post, type Answer, type Boot, type Comparison, type Step, type TimeChan
 import { Meter } from "./charts.tsx";
 import { ChangeTable, Names, Origins, Verdict } from "./comparison.tsx";
 import { useAnswer } from "./dashboard.ts";
+import { FileField } from "./file.tsx";
 import { ms, number, UNKNOWN } from "./format.ts";
+import { useText } from "./language.tsx";
+import { say, type Messages } from "./messages.ts";
 import { Missing } from "./screens.tsx";
 import { isUsage, UsageView } from "./usage.tsx";
 
 export function BootScreen() {
+  const t = useText();
   const boot = useAnswer<Boot>("boot");
   return (
     <>
-      {boot.data ? <BootCard boot={boot.data} /> : <Missing title="Boot" reason={boot.missing} />}
+      {boot.data ? <BootCard boot={boot.data} /> : <Missing title={t.boot.title} reason={boot.missing} why={boot.why} />}
       <CompareCard running={boot.data} />
     </>
   );
@@ -20,38 +24,40 @@ export function BootScreen() {
 const nameOf = (step: Step) => (step.device ? `${step.function} (${step.device})` : step.function);
 
 export function BootCard({ boot }: { boot: Boot }) {
+  const t = useText();
   const [byTime, setByTime] = useState(false);
   const numbered = boot.steps.map((step, i) => ({ step, position: i + 1 }));
   const rows = byTime ? numbered.toSorted((a, b) => (b.step.ms ?? -1) - (a.step.ms ?? -1)) : numbered;
   const longest = Math.max(...boot.steps.map((step) => step.ms ?? 0));
   const from = boot.counted_from_step;
   const reached = (time: number | null, otherwise: string) =>
-    time !== null ? ms(time) : from === null ? "unknown" : otherwise;
+    time !== null ? ms(time) : from === null ? t.boot.unknown : otherwise;
 
   return (
-    <section className="card" aria-label="Boot">
-      <h2>Boot of the running firmware</h2>
+    <section className="card" aria-label={t.boot.title}>
+      <h2>{t.boot.running}</h2>
       <dl>
-        <dt>main() reached after</dt>
-        <dd>{reached(boot.main_ms, "not reached yet")}</dd>
-        <dt>Ready after</dt>
-        <dd>{reached(boot.ready_ms, "zri_app_ready() has not been called")}</dd>
+        <dt>{t.boot.main}</dt>
+        <dd>{reached(boot.main_ms, t.boot.notReached)}</dd>
+        <dt>{t.boot.ready}</dt>
+        <dd>{reached(boot.ready_ms, t.boot.notCalled)}</dd>
       </dl>
       {from !== null && (
         <p className="note">
-          Counted from the start of step {from} ({boot.steps[from - 1]!.function}), not from power-on.
+          {t.boot.countedFrom(from, boot.steps[from - 1]!.function)}
         </p>
       )}
       <p className="controls">
         <label>
-          <input type="checkbox" checked={byTime} onChange={(event) => setByTime(event.target.checked)} /> Slowest first
+          <input type="checkbox" checked={byTime} onChange={(event) => setByTime(event.target.checked)} />{" "}
+          {t.boot.slowestFirst}
         </label>
         <button type="button" disabled={!boot.result} onClick={() => save(boot)}>
-          Save this result
+          {t.boot.save}
         </button>
         {!boot.result && (
           <span className="note">
-            To save and compare it, start zri serve with --elf and the file from the build that is running.
+            {t.boot.needsElf}
           </span>
         )}
       </p>
@@ -60,10 +66,10 @@ export function BootCard({ boot }: { boot: Boot }) {
           <thead>
             <tr>
               <th className="number">#</th>
-              <th>Level</th>
-              <th className="number">Time</th>
+              <th>{t.boot.level}</th>
+              <th className="number">{t.boot.time}</th>
               <th />
-              <th>Function</th>
+              <th>{t.boot.function}</th>
               <th />
             </tr>
           </thead>
@@ -72,19 +78,19 @@ export function BootCard({ boot }: { boot: Boot }) {
               <tr key={position}>
                 <td className="number">{position}</td>
                 <td>{step.level}</td>
-                <td className="number">{ms(step.ms)}</td>
+                <td className="number">{ms(step.ms, t.notMeasurable)}</td>
                 <td>
                   <Meter share={step.ms === null || longest === 0 ? null : (step.ms * 100) / longest} />
                 </td>
                 <th scope="row">{nameOf(step)}</th>
-                <td>{step.result !== 0 && <span className="badge critical">Failed ({step.result})</span>}</td>
+                <td>{step.result !== 0 && <span className="badge critical">{t.boot.failed(step.result)}</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {boot.lost > 0 && (
-        <p className="note">Not recorded: {boot.lost} more. Raise CONFIG_ZRI_BOOT_RECORDS to record them.</p>
+        <p className="note">{t.boot.lost(boot.lost)}</p>
       )}
     </section>
   );
@@ -100,22 +106,31 @@ function save(boot: Boot) {
   URL.revokeObjectURL(url);
 }
 
-async function read(form: FormData, field: string): Promise<object> {
+/** Why the page itself does not send a comparison. */
+class Refusal extends Error {
+  constructor(readonly why: (t: Messages) => string) {
+    super();
+  }
+}
+
+async function read(form: FormData, field: "old" | "new"): Promise<object> {
   const file = form.get(field) as File;
-  if (!file.name) throw new Error(`Choose the ${field} result.`);
+  if (!file.name) throw new Refusal((t) => t.compare.chooseResult(field));
   try {
     return JSON.parse(await file.text());
   } catch {
-    throw new Error(`${file.name} is not a saved result: it is not JSON.`);
+    throw new Refusal((t) => t.compare.notJson(file.name));
   }
 }
 
 type Shown = { boots: Answer<Comparison> } | { usages: Answer<UsageComparison> };
 
 export function CompareCard({ running }: { running: Boot | null }) {
+  const t = useText();
   const [usesFile, setUsesFile] = useState(false);
   const [ofUsage, setOfUsage] = useState(false); // whether the old result is one of zri usage
-  const [missing, setMissing] = useState<string | null>(null);
+  // What to say is kept as a function, so that it follows the language.
+  const [missing, setMissing] = useState<{ why: (t: Messages) => string } | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const result = running?.result ?? null;
   const canUseRunning = result !== null && !ofUsage;
@@ -140,24 +155,22 @@ export function CompareCard({ running }: { running: Boot | null }) {
       setMissing(null);
     } catch (error) {
       setShown(null);
-      setMissing((error as Error).message);
+      setMissing({ why: error instanceof Refusal ? error.why : () => (error as Error).message });
     }
   };
-  const problem = missing ?? (shown && ("boots" in shown ? shown.boots : shown.usages).missing);
+  const answered = shown && ("boots" in shown ? shown.boots : shown.usages);
+  const problem =
+    missing?.why(t) ?? (answered && answered.missing !== null ? say(t, answered.missing, answered.why) : null);
 
   return (
-    <section className="card" aria-label="Compare">
-      <h2>{ofUsage ? "What uses more?" : "What got slower?"}</h2>
+    <section className="card" aria-label={t.compare.title}>
+      <h2>{ofUsage ? t.compare.more : t.compare.slower}</h2>
       <form onSubmit={submit}>
-        <label>
-          Old result{" "}
-          <input
-            type="file"
-            name="old"
-            accept=".json"
-            onChange={async (event) => setOfUsage(await isUsage(event.target.files?.[0]))}
-          />
-        </label>
+        <FileField
+          label={t.compare.old}
+          name="old"
+          onChange={async (event) => setOfUsage(await isUsage(event.target.files?.[0]))}
+        />
         <label>
           <input
             type="checkbox"
@@ -165,38 +178,36 @@ export function CompareCard({ running }: { running: Boot | null }) {
             disabled={!canUseRunning}
             onChange={(event) => setUsesFile(!event.target.checked)}
           />{" "}
-          Compare it with the running firmware
+          {t.compare.withRunning}
         </label>
-        {needsFile && (
-          <label>
-            New result <input type="file" name="new" accept=".json" />
-          </label>
-        )}
+        {needsFile && <FileField label={t.compare.new} name="new" />}
         <label>
-          Allow {ofUsage ? "memory" : "a time"} to grow by{" "}
-          <input type="number" name="percent" min="0" step="any" defaultValue="10" required />% or
+          {ofUsage ? t.compare.allowMemory : t.compare.allowTime}{" "}
+          <input type="number" name="percent" min="0" step="any" defaultValue="10" required />
+          {t.compare.or}
         </label>
         {ofUsage ? (
           <>
             <label>
-              <input type="number" name="bytes" aria-label="Allowed bytes" min="0" step="any" defaultValue="128" required />{" "}
-              bytes, and
+              <input type="number" name="bytes" aria-label={t.compare.bytes} min="0" step="any" defaultValue="128" required />{" "}
+              {t.compare.bytesAnd}
             </label>
             <label>
-              CPU use by <input type="number" name="cpu" min="0" step="any" defaultValue="1" required /> points
+              {t.compare.cpuBy} <input type="number" name="cpu" min="0" step="any" defaultValue="1" required />{" "}
+              {t.compare.points}
             </label>
           </>
         ) : (
           <label>
-            <input type="number" name="ms" aria-label="Allowed ms" min="0" step="any" defaultValue="1" required /> ms
+            <input type="number" name="ms" aria-label={t.compare.ms} min="0" step="any" defaultValue="1" required /> ms
           </label>
         )}
-        <button type="submit">Compare</button>
+        <button type="submit">{t.compare.compare}</button>
       </form>
       {ofUsage && (
-        <p className="note">This is a result of zri usage. To compare it, choose a second one as the new result.</p>
+        <p className="note">{t.compare.usageNote}</p>
       )}
-      {problem && <p role="alert">Cannot compare: {problem}</p>}
+      {problem && <p role="alert">{t.compare.cannot(problem)}</p>}
       {shown && "boots" in shown && shown.boots.data && <ComparisonView comparison={shown.boots.data} />}
       {shown && "usages" in shown && shown.usages.data && <UsageView comparison={shown.usages.data} />}
     </section>
@@ -204,53 +215,58 @@ export function CompareCard({ running }: { running: Boot | null }) {
 }
 
 export function ComparisonView({ comparison }: { comparison: Comparison }) {
-  const { old, new: now, changed, reached, not_comparable, added, removed, results, same_time } = comparison;
+  const t = useText();
+  const { old, new: now, changed, not_comparable, added, removed, results, same_time } = comparison;
+  const reached = comparison.reached.map((change) =>
+    change.name === "ready" ? { ...change, name: t.comparison.ready } : change,
+  );
   const slower = [...changed, ...reached].filter((change) => change.slower);
   return (
     <div className="comparison">
       <Verdict bad={comparison.worse}>
         {comparison.no_longer_ready
-          ? "Not ready: the new result was saved before zri_app_ready() was called, or it is never called."
+          ? t.comparison.notReady
           : slower.length > 0
-            ? `Slower: ${slower.map((change) => change.name).join(", ")}`
-            : "Nothing got slower by more than allowed."}
+            ? t.comparison.slower(slower.map((change) => change.name).join(", "))
+            : t.comparison.nothingSlower}
       </Verdict>
       <Origins
-        {...{ old, now, warnings: comparison.warnings }}
-        simulator="A simulator took at least one of them. Its times do not represent the performance of real hardware."
+        {...{ old, now, warnings: comparison.warnings, reasons: comparison.warning_reasons }}
+        simulator={t.comparison.simulatorTimes}
       />
-      <Changes title="Steps with another time" changes={changed} />
-      <Changes title="Reached after" changes={reached} />
-      <Changes title="Cannot be compared" changes={not_comparable} />
-      <Names title="Added" names={added.map(timeOf)} />
-      <Names title="Removed" names={removed.map(timeOf)} />
+      <Changes title={t.comparison.changed} changes={changed} />
+      <Changes title={t.comparison.reached} changes={reached} />
+      <Changes title={t.comparison.notComparable} changes={not_comparable} />
+      <Names title={t.comparison.added} names={added.map((step) => timeOf(step, t))} />
+      <Names title={t.comparison.removed} names={removed.map((step) => timeOf(step, t))} />
       {results.length > 0 && (
         <>
-          <h3>Another result</h3>
+          <h3>{t.comparison.anotherResult}</h3>
           <ul>
             {results.map((result, i) => (
               <li key={i}>
-                {result.name}: {result.old} → {result.new} {result.new !== 0 && result.old === 0 && <strong>newly failed</strong>}
+                {result.name}: {result.old} → {result.new} {result.new !== 0 && result.old === 0 && <strong>{t.comparison.newlyFailed}</strong>}
               </li>
             ))}
           </ul>
         </>
       )}
-      <p className="note">Steps with the same time: {same_time}</p>
+      <p className="note">{t.comparison.sameTime(same_time)}</p>
     </div>
   );
 }
 
-const timeOf = (step: Step) => `${nameOf(step)}: ${ms(step.ms)}`;
+const timeOf = (step: Step, t: Messages) => `${nameOf(step)}: ${ms(step.ms, t.notMeasurable)}`;
 
 function Changes({ title, changes }: { title: string; changes: TimeChange[] }) {
+  const t = useText();
   const time = (value: number | null) => (value === null ? UNKNOWN : ms(value));
   const rows = changes.map((change) => ({
     name: change.name,
     old: time(change.old_ms),
     now: time(change.new_ms),
     difference: difference(change),
-    mark: change.slower && "Slower",
+    mark: change.slower && t.comparison.slowerMark,
   }));
   return <ChangeTable title={title} rows={rows} />;
 }

@@ -11,6 +11,7 @@ from urllib.parse import parse_qsl
 from . import api
 from .api import ApiError
 from .backend import Backend
+from .reason import Reason, reason_of
 
 FORMAT = 1
 ADDRESS = "127.0.0.1"
@@ -107,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
             status, kind, body = answer()
         except ApiError as error:
             self.close_connection = True  # a part of the request may not have been read
-            status, kind, body = error.status, "application/json", _json({"error": str(error)})
+            status, kind, body = error.status, "application/json", _json(api.said("error", reason_of(error)))
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
@@ -153,7 +154,9 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as error:
             raise ApiError(HTTPStatus.LENGTH_REQUIRED, "the request must tell its length") from error
         if size not in range(MOST_BYTES + 1):
-            raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, f"the request is larger than {MOST_BYTES} bytes")
+            text = f"the request is larger than {MOST_BYTES} bytes"
+            reason = Reason(text, "request_too_large", bytes=MOST_BYTES)
+            raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, reason)
         try:
             request = json.loads(self.rfile.read(size))
         except (ValueError, RecursionError) as error:

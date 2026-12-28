@@ -9,6 +9,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import BinaryIO
 
+from .reason import Reason
+
 PROTO = 7
 MAX_LINE = 4096
 
@@ -159,14 +161,18 @@ def _read_data(stream, size, limit):
         raise ProtocolError(f"the trace has {size} bytes, but the Target has a buffer of only {limit}")
     data = stream.read(size)
     if len(data) < size:
-        raise ConnectionError("the Target closed the connection")
+        raise ConnectionError(_closed())
     return data
+
+
+def _closed():
+    return Reason("the Target closed the connection", "target_closed")
 
 
 def _read_line(stream):
     line = stream.readline(MAX_LINE)
     if not line:
-        raise ConnectionError("the Target closed the connection")
+        raise ConnectionError(_closed())
     return line
 
 
@@ -187,7 +193,8 @@ def parse(line: bytes, *expected: str) -> Message:
 def _hello(message):
     proto = field(message, "proto", int)
     if proto != PROTO:
-        raise UnsupportedProtocol(f"the Target uses protocol {proto}, but this Host supports only {PROTO}")
+        text = f"the Target uses protocol {proto}, but this Host supports only {PROTO}"
+        raise UnsupportedProtocol(Reason(text, "unsupported_protocol", got=proto, supported=PROTO))
     return Hello(
         fw=field(message, "fw", str),
         board=field(message, "board", str),

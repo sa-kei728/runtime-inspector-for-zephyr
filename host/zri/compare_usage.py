@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from .compare import show_number
+from .reason import Reason
 from .usage import Usage, show_bytes, show_percent, show_period
 
 LOAD = "(all but idle)"
@@ -105,17 +106,25 @@ def usage_warnings(old: Usage, new: Usage) -> list[str]:
     """Return why the comparison may mislead."""
     found = []
     if old.board != new.board:
-        found.append(f"the boards differ: {old.board} and {new.board}")
+        text = f"the boards differ: {old.board} and {new.board}"
+        found.append(Reason(text, "boards_differ", old=old.board, new=new.board))
     if _differs(old.end_ms - old.start_ms, new.end_ms - new.start_ms) or _differs(old.start_ms, new.start_ms):
-        found.append(
+        text = (
             f"OLD was measured for {show_period(old)}, but NEW for {show_period(new)}. "
             "Use the same --from and --seconds for both."
         )
+        values = {}
+        for title, usage in (("old", old), ("new", new)):
+            values[f"{title}_seconds"] = f"{(usage.end_ms - usage.start_ms) / 1000:.1f}"
+            values[f"{title}_start"] = f"{usage.start_ms / 1000:.1f}"
+        found.append(Reason(text, "periods_differ", **values))
     for title, usage in (("OLD", old), ("NEW", new)):
         if usage.threads and usage.threads.lost:
-            found.append(f"{title} lacks threads: {usage.threads.lost}. Raise CONFIG_ZRI_THREADS_MAX.")
+            text = f"{title} lacks threads: {usage.threads.lost}. Raise CONFIG_ZRI_THREADS_MAX."
+            found.append(Reason(text, "threads_lost", title=title, count=usage.threads.lost))
         if usage.heaps and usage.heaps.full:
-            found.append(f"{title} may lack heaps. Raise CONFIG_SYS_HEAP_ARRAY_SIZE.")
+            text = f"{title} may lack heaps. Raise CONFIG_SYS_HEAP_ARRAY_SIZE."
+            found.append(Reason(text, "heaps_lacking", title=title))
     return found
 
 

@@ -6,6 +6,7 @@ from fractions import Fraction
 
 from .boot import show_ms, show_step
 from .measurement import Measurement, Step
+from .reason import Reason
 
 
 @dataclass(frozen=True)
@@ -106,15 +107,24 @@ def warnings(old: Measurement, new: Measurement) -> list[str]:
     """Return why the comparison may mislead."""
     found = []
     if old.board != new.board:
-        found.append(f"the boards differ: {old.board} and {new.board}")
+        text = f"the boards differ: {old.board} and {new.board}"
+        found.append(Reason(text, "boards_differ", old=old.board, new=new.board))
     for title, boot in (("OLD", old), ("NEW", new)):
         if boot.lost:
-            found.append(f"{title} lacks steps that were not recorded: {boot.lost}. Raise CONFIG_ZRI_BOOT_RECORDS.")
+            text = f"{title} lacks steps that were not recorded: {boot.lost}. Raise CONFIG_ZRI_BOOT_RECORDS."
+            found.append(Reason(text, "steps_lost", title=title, count=boot.lost))
     if old.origin is not None and new.origin is not None and _origin_identity(old) != _origin_identity(new):
-        found.append(
+        text = (
             f"main() and ready are counted from {_show_origin(old)} of OLD, but from {_show_origin(new)} of NEW."
             " Do not rely on how much they differ."
         )
+        values = {
+            "old_step": old.origin + 1,
+            "old_name": old.steps[old.origin].name,
+            "new_step": new.origin + 1,
+            "new_name": new.steps[new.origin].name,
+        }
+        found.append(Reason(text, "origins_differ", **values))
     return found
 
 

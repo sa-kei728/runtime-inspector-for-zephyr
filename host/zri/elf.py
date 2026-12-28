@@ -2,6 +2,8 @@
 
 import struct
 
+from .reason import Reason
+
 # The layouts of the fields that are needed, by the class and byte order of the file:
 # - header: file type, then offset, entry size, and count of the section headers
 # - section header: type, address, offset, size, and index of the linked section
@@ -30,10 +32,11 @@ class OtherBuild(ElfError):
     """The names in the file are not those of the running firmware."""
 
     def __init__(self):
-        super().__init__(
+        text = (
             "the ELF file is from another build than the running firmware. "
             "Give --elf the file from the build that is running."
         )
+        super().__init__(Reason(text, "elf_other_build"))
 
 
 def function_names(data: bytes) -> dict[int, str]:
@@ -42,12 +45,12 @@ def function_names(data: bytes) -> dict[int, str]:
     On Arm, the address of a Thumb function has bit 0 set here, as it has in a
     pointer to the function.
     """
-    return _names(data, FUNCTION, "function")
+    return _names(data, FUNCTION, "function", "elf_no_functions")
 
 
 def variable_names(data: bytes) -> dict[int, str]:
     """Return the names of the variables that start at each address."""
-    return _names(data, VARIABLE, "variable")
+    return _names(data, VARIABLE, "variable", "elf_no_variables")
 
 
 def check_build(data: bytes, build: str) -> None:
@@ -61,7 +64,7 @@ def build_id(data: bytes) -> str | None:
     return _read(data, _build_id)
 
 
-def _names(data, kind, description):
+def _names(data, kind, description, missing):
     names = _read(
         data,
         lambda _, symbols: {
@@ -71,7 +74,7 @@ def _names(data, kind, description):
         },
     )
     if not names:
-        raise ElfError(f"the ELF file has no {description} symbols")
+        raise ElfError(Reason(f"the ELF file has no {description} symbols", missing))
     return names
 
 
@@ -88,20 +91,21 @@ def _build_id(data, symbols):
 def _read(data, find):
     """Return what find() finds in the file and its symbols."""
     if data[:4] != b"\x7fELF":
-        raise ElfError("not an ELF file")
+        raise ElfError(Reason("not an ELF file", "elf_not_elf"))
     if data[4:6] not in LAYOUTS:
-        raise ElfError("not a little endian ELF file of 32 or 64 bits")
+        raise ElfError(Reason("not a little endian ELF file of 32 or 64 bits", "elf_unsupported_layout"))
     try:
         return find(data, _symbols(data))
     except (struct.error, IndexError, ValueError) as error:
-        raise ElfError("the ELF file is damaged") from error
+        raise ElfError(Reason("the ELF file is damaged", "elf_damaged")) from error
 
 
 def _sections(data):
     header_layout, section_layout, _ = LAYOUTS[data[4:6]]
     file_type, offset, entry_size, count = struct.unpack_from(header_layout, data)
     if file_type == RELOCATABLE:
-        raise ElfError("the ELF file is not linked yet (for native_sim, use zephyr.exe)")
+        text = "the ELF file is not linked yet (for native_sim, use zephyr.exe)"
+        raise ElfError(Reason(text, "elf_not_linked"))
     return [struct.unpack_from(section_layout, data, offset + i * entry_size) for i in range(count)]
 
 

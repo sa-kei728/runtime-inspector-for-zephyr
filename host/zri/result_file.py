@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 from .measurement import Measurement, Step
 from .protocol import HZ, INT32, STACK, UINT32, UINT64, ProtocolError, field, init_level, number, or_none, span
+from .reason import Reason, reason_of
 from .usage import HeapsUse, HeapUse, ThreadsUse, ThreadUse, Usage
 
 # When a format changes, give it a new number, and keep reading the files with the ones before (D-062).
@@ -79,16 +80,20 @@ def from_json(data: bytes) -> Measurement | Usage:
     try:
         saved = json.loads(data)
     except (ValueError, RecursionError) as error:
-        raise ResultFileError("not JSON, or damaged") from error
+        raise ResultFileError(Reason("not JSON, or damaged", "result_not_json")) from error
     try:
         _check_object(saved)
         version = field(saved, "format", int)
         if version not in READERS:
             supported = " and ".join(map(str, READERS))
-            raise ResultFileError(f"the file has format {version}, but this Host supports only {supported}")
+            text = f"the file has format {version}, but this Host supports only {supported}"
+            raise ResultFileError(Reason(text, "result_format", version=version, supported=supported))
         return READERS[version](saved)
     except ProtocolError as error:
-        raise ResultFileError(str(error)) from error
+        reason = reason_of(error)
+        if not reason.kind:
+            reason = Reason(reason, "result_damaged", detail=str(reason))
+        raise ResultFileError(reason) from error
 
 
 def _measurement(saved):
@@ -171,12 +176,14 @@ def _utc_time(saved):
     try:
         time = datetime.fromisoformat(text)
     except ValueError as error:
-        raise ResultFileError(f"time is not in ISO 8601: {text!r}") from error
+        reason = Reason(f"time is not in ISO 8601: {text!r}", "result_time_format", time=text)
+        raise ResultFileError(reason) from error
     if time.utcoffset() != timedelta(0):
-        raise ResultFileError(f"time is not in UTC: {text!r}")
+        raise ResultFileError(Reason(f"time is not in UTC: {text!r}", "result_time_zone", time=text))
     return time
 
 
 def _check_object(saved):
     if type(saved) is not dict:
-        raise ResultFileError(f"expected an object, got {saved!r:.80}")
+        got = f"{saved!r:.80}"
+        raise ResultFileError(Reason(f"expected an object, got {got}", "result_not_object", got=got))

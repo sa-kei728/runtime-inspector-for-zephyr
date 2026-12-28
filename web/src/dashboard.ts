@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ask, get, OtherVersion, type Answer, type Answers, type Metrics, type Target, type Threads } from "./api.ts";
 import { addSample, valuesOf, type Sample } from "./history.ts";
+import { pageSays } from "./messages.ts";
 
 const INTERVAL_MS = 1000;
 const TIMEOUT_MS = 5000;
@@ -20,7 +21,7 @@ export interface Dashboard {
   changes: number; // how often another target was chosen
 }
 
-const NOTHING_YET = { data: null, missing: "Waiting for the first data." };
+const NOTHING_YET = pageSays("waiting");
 
 export const START: Dashboard = {
   backend: "starting",
@@ -108,7 +109,7 @@ export function useDashboard(): Dashboard {
 
 /** Load something once, and again when the name or the number of looks changes. Until then, the last answer stays. */
 export function useLoaded<Data>(name: string, looks = 0): { answer: Answer<Data>; isLoading: boolean } {
-  const [answer, setAnswer] = useState<Answer<Data>>({ data: null, missing: "Loading." });
+  const [answer, setAnswer] = useState<Answer<Data>>(pageSays("loading"));
   const [loaded, setLoaded] = useState<string | null>(null);
   const wanted = `${looks} ${name}`;
   useEffect(() => {
@@ -119,7 +120,7 @@ export function useLoaded<Data>(name: string, looks = 0): { answer: Answer<Data>
       setLoaded(wanted);
     };
     const fail = (error: unknown) =>
-      take({ data: null, missing: error instanceof OtherVersion ? error.message : "zri serve does not answer." });
+      take(pageSays(error instanceof OtherVersion ? "otherVersion" : "silentSentence"));
     get<Data>(name, closed.signal).then(take, fail);
     return () => closed.abort();
   }, [name, wanted]);
