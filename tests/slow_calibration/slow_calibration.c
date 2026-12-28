@@ -8,9 +8,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <zephyr/init.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/printk.h>
+#include <zephyr/timing/timing.h>
 
 #define PAUSE_US 2000
+#define COMPARE_US 100000
 
 static bool pause_in_the_next_read;
 
@@ -33,3 +37,25 @@ uint32_t __wrap_sys_clock_cycle_get_32(void)
 	}
 	return cycles;
 }
+
+/*
+ * Says how long a time of the TSC is for Zephyr, so that the test sees when the pause has no effect
+ * any more. It runs after Zephyr has set up tracing.
+ */
+static int report_the_rate(void)
+{
+	const uint64_t clock_start = k_cycle_get_64();
+	const timing_t start = timing_counter_get();
+
+	k_busy_wait(COMPARE_US);
+
+	const timing_t end = timing_counter_get();
+	const uint64_t clock_ns = k_cyc_to_ns_floor64(k_cycle_get_64() - clock_start);
+	timing_t from = start, to = end;
+	const uint64_t tsc_ns = timing_cycles_to_ns(timing_cycles_get(&from, &to));
+
+	printk("time of the TSC: %u %%\n", (unsigned int)(tsc_ns * 100 / clock_ns));
+	return 0;
+}
+
+SYS_INIT(report_the_rate, APPLICATION, 99);

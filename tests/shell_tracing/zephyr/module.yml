@@ -1,0 +1,4 @@
+# Only for the tests: see ../shell_tracing.c.
+name: shell_tracing
+build:
+  cmake: .

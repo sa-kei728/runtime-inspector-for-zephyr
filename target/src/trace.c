@@ -28,7 +28,10 @@ static uint32_t lost;
  */
 #if defined(CONFIG_X86) && defined(CONFIG_HPET_TIMER)
 #define TIME_FROM_KERNEL_CLOCK 1
-/* Read before the recording: reading it is a system call, which would be traced. */
+/*
+ * Read at boot: reading it is a system call, which would be traced, so set_time() cannot. Tracing
+ * can also start without zri_trace_start(), as with the shell command "tracing enable".
+ */
 static uint32_t cycles_per_sec;
 #else
 #define TIME_FROM_KERNEL_CLOCK 0
@@ -61,7 +64,14 @@ static void record_event(const struct tracing_backend *backend, uint8_t *data, u
 	used += length;
 }
 
-static const struct tracing_backend_api api = {.output = record_event};
+static void init(void)
+{
+#if TIME_FROM_KERNEL_CLOCK
+	cycles_per_sec = sys_clock_hw_cycles_per_sec();
+#endif
+}
+
+static const struct tracing_backend_api api = {.init = init, .output = record_event};
 
 TRACING_BACKEND_DEFINE(zri_trace, api);
 
@@ -69,9 +79,6 @@ void zri_trace_start(void)
 {
 	used = 0;
 	lost = 0;
-#if TIME_FROM_KERNEL_CLOCK
-	cycles_per_sec = sys_clock_hw_cycles_per_sec();
-#endif
 	tracing_set_enabled(true);
 }
 
