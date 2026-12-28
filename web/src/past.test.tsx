@@ -177,7 +177,7 @@ test("without data, the screen says why", () => {
 
 test("the names of the values", () => {
   expect(
-    [LOAD, value("heap", "demo_heap", "most_used"), READS, value("net", "eth0", "percent")].map(labelOf),
+    [LOAD, value("heap", "demo_heap", "most_used"), READS, value("net", "eth0", "percent")].map((value) => labelOf(value)),
   ).toEqual(["CPU 0: load", "demo_heap: most used", "sensor: reads", "eth0: percent"]);
   const [one, two] = [value("threads", "worker", "cpu_percent", "0x1"), value("threads", "worker", "cpu_percent", "0x2")];
   expect(findSame([one, two], { ...two })).toBe(two);

@@ -1,8 +1,16 @@
 // What zri serve answers. docs/features/F08-backend.md describes it.
 
+import { en, pageSays } from "./messages.ts";
+
 const FORMAT = 1; // of these answers. The same number is in host/zri/server.py.
 
-export const OTHER_VERSION = "zri serve is now another version. Reload this page.";
+export const OTHER_VERSION = en.page.otherVersion;
+
+/** Why something failed or may mislead, so that the page can say it in its language (D-143). */
+export interface Why {
+  kind: string;
+  values: Record<string, string | number>;
+}
 
 /** The answers are of another version than this page. It may misread them. */
 export class OtherVersion extends Error {
@@ -19,7 +27,9 @@ export interface Target {
   address: string | null; // null: none has been chosen
   state: "no_target" | "disconnected" | "connected" | "recording";
   error: string | null;
+  error_reason?: Why;
   elf_error: string | null;
+  elf_error_reason?: Why;
   firmware: { fw: string; board: string; zephyr: string; can_trace: boolean } | null;
   updated: string | null;
   uptime_ms: number | null;
@@ -76,6 +86,7 @@ export interface Group {
 export interface Source<Item> {
   collected: boolean;
   needs: string | null; // the options that turn it on
+  needs_reason?: Why;
   items: Item[];
 }
 
@@ -93,7 +104,7 @@ export interface Metrics {
 }
 
 // Either the data, or why there is none.
-export type Answer<Data> = { data: Data; missing: null } | { data: null; missing: string };
+export type Answer<Data> = { data: Data; missing: null; why?: undefined } | { data: null; missing: string; why?: Why };
 
 export interface Answers {
   target: Target;
@@ -137,6 +148,7 @@ export interface Comparison {
   old: Origin;
   new: Origin;
   warnings: string[];
+  warning_reasons?: (Why | null)[];
   worse: boolean;
   no_longer_ready: boolean;
   reached: TimeChange[];
@@ -163,6 +175,7 @@ export interface UsageComparison {
   old: UsageOrigin;
   new: UsageOrigin;
   warnings: string[];
+  warning_reasons?: (Why | null)[];
   worse: boolean;
   lacking: string[]; // "threads" or "heaps", when only the old result has them
   cpu: UsageChange[];
@@ -176,10 +189,12 @@ export interface UsageComparison {
 export interface Trace {
   state: "none" | "requested" | "recording" | "converting" | "ready" | "failed";
   cannot_start: string | null; // why no trace can be recorded now
+  cannot_start_reason?: Why;
   ms?: number;
   events?: number;
   lost?: number;
   error?: string | null;
+  error_reason?: Why;
 }
 
 // What zri serve has kept. docs/features/F10-history.md describes it.
@@ -200,6 +215,7 @@ export interface Kept {
   size_bytes: number;
   limit_bytes: number;
   error: string | null; // why nothing can be saved now
+  error_reason?: Why;
   runs: PastRun[]; // the latest first
 }
 
@@ -238,7 +254,7 @@ async function request<Data>(name: string, options: RequestInit): Promise<Answer
   const response = await fetch(`/api/${name}`, options);
   const answer = await response.json();
   if (answer.format !== FORMAT) throw new OtherVersion();
-  return response.ok ? { data: answer, missing: null } : { data: null, missing: answer.error };
+  return response.ok ? { data: answer, missing: null } : { data: null, missing: answer.error, why: answer.error_reason };
 }
 
 export function get<Data>(name: string, signal: AbortSignal): Promise<Answer<Data>> {
@@ -253,7 +269,7 @@ export async function post<Data>(name: string, body: object): Promise<Answer<Dat
       body: JSON.stringify(body),
     });
   } catch (error) {
-    return { data: null, missing: error instanceof OtherVersion ? error.message : "zri serve does not answer" };
+    return pageSays(error instanceof OtherVersion ? "otherVersion" : "silent");
   }
 }
 

@@ -10,16 +10,17 @@ from itertools import count
 from .boot import NOT_MEASURABLE
 from .falling import Space
 from .protocol import Metric, Metrics
+from .reason import Reason
 
 Look = tuple[Metrics, list[Metric]]
 
 # What the firmware must be built with. CONFIG_ZRI_METRICS turns on the rest.
 NEEDS = {
-    "cpu": "CONFIG_THREAD_RUNTIME_STATS=y (not possible on native_sim)",
-    "heap": "CONFIG_SYS_HEAP_RUNTIME_STATS=y and CONFIG_SYS_HEAP_ARRAY_SIZE above 0",
+    "cpu": Reason("CONFIG_THREAD_RUNTIME_STATS=y (not possible on native_sim)", "needs_cpu"),
+    "heap": Reason("CONFIG_SYS_HEAP_RUNTIME_STATS=y and CONFIG_SYS_HEAP_ARRAY_SIZE above 0", "needs_heap"),
     "slab": "CONFIG_OBJ_CORE=y",
     "stats": "CONFIG_STATS=y",
-    "net": "CONFIG_NET_STATISTICS=y and CONFIG_NET_STATISTICS_USER_API=y",
+    "net": Reason("CONFIG_NET_STATISTICS=y and CONFIG_NET_STATISTICS_USER_API=y", "needs_net"),
 }
 
 

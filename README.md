@@ -47,6 +47,7 @@ To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1. To rem
 | Memory warning | Is a heap running out, because something does not give memory back? | Overview, Metrics, History | `serve` |
 | Scheduling analysis | Why does my periodic thread run late? | Trace | `trace`, `intervals` |
 | History | How did the metrics change before I looked? | History | `serve` |
+| Japanese and English | Can I read the dashboard in my language? | All | `serve` |
 
 | Threads | Boot | History |
 |---|---|---|

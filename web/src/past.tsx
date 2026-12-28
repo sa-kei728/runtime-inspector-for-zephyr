@@ -6,6 +6,8 @@ import { Trend } from "./charts.tsx";
 import { useAnswer, useLoaded } from "./dashboard.ts";
 import { bytes, change, megabytes, moment, number, percent, uptime } from "./format.ts";
 import type { Point } from "./history.ts";
+import { useText } from "./language.tsx";
+import { en, say, type Messages } from "./messages.ts";
 import type { Range } from "./plot.ts";
 import { Missing } from "./screens.tsx";
 import { isSimulator } from "./simulator.ts";
@@ -13,51 +15,34 @@ import { isSimulator } from "./simulator.ts";
 const HOUR_MS = 3_600_000;
 const POINTS = 600; // about one for each pixel of a line
 
-const SOURCES: Record<PastValue["source"], string> = {
-  cpu: "CPU load",
-  threads: "Threads",
-  heap: "Heaps",
-  slab: "Memory slabs",
-  stats: "Statistics of the application and drivers",
-  net: "Network",
-};
-
-const FIELDS: Record<string, string> = {
-  percent: "load",
-  cpu_percent: "CPU",
-  stack_used: "stack used",
-  stack_size: "stack size",
-  most_used: "most used",
-};
-
-const REASONS: Record<string, string> = {
-  disconnected: "There was no connection to the target.",
-  stopped: "zri serve was not running.",
-  recording: "The target recorded a trace.",
-  not_saved: "The history could not be saved.",
-};
+const SOURCES = ["cpu", "threads", "heap", "slab", "stats", "net"] as const; // in the order of the choice
 
 export function HistoryScreen() {
+  const t = useText();
   const kept = useAnswer<Kept>("history");
-  return kept.data ? <HistoryView kept={kept.data} /> : <Missing title="History" reason={kept.missing} />;
+  return kept.data ? (
+    <HistoryView kept={kept.data} />
+  ) : (
+    <Missing title={t.history.title} reason={kept.missing} why={kept.why} />
+  );
 }
 
 export function HistoryView({ kept }: { kept: Kept }) {
+  const t = useText();
   const [chosen, setChosen] = useState<number | null>(null);
   const run = kept.runs.find((run) => run.run === chosen) ?? kept.runs[0];
   return (
     <>
-      <section className="card" aria-label="Runs">
-        <h2>Runs of the target</h2>
-        {kept.error && <p role="alert">Nothing is saved at the moment: {kept.error}</p>}
+      <section className="card" aria-label={t.history.runs}>
+        <h2>{t.history.heading}</h2>
+        {kept.error && <p role="alert">{t.history.notSaving(say(t, kept.error, kept.error_reason))}</p>}
         {run ? (
           <RunTable runs={kept.runs} chosen={run} choose={setChosen} />
         ) : (
-          <p>Nothing has been saved yet. The first data of a target starts a run.</p>
+          <p>{t.history.empty}</p>
         )}
         <p className="note">
-          A run lasts until the target starts again. {megabytes(kept.size_bytes)} of {megabytes(kept.limit_bytes)} are used
-          in {kept.file}. Beyond that, the oldest data is deleted.
+          {t.history.note(megabytes(kept.size_bytes), megabytes(kept.limit_bytes), kept.file)}
         </p>
       </section>
       {run && <RunView run={run} choose={setChosen} />}
@@ -72,17 +57,18 @@ interface RunTableProps {
 }
 
 function RunTable({ runs, chosen, choose }: RunTableProps) {
+  const t = useText();
   return (
     <div className="scroll scroll-x">
       <table>
         <thead>
           <tr>
-            <th>Start</th>
-            <th>End</th>
-            <th className="number">Length</th>
-            <th>Firmware</th>
-            <th>Board</th>
-            <th>Address</th>
+            <th>{t.history.start}</th>
+            <th>{t.history.end}</th>
+            <th className="number">{t.history.length}</th>
+            <th>{t.history.firmware}</th>
+            <th>{t.history.board}</th>
+            <th>{t.history.address}</th>
           </tr>
         </thead>
         <tbody>
@@ -93,7 +79,7 @@ function RunTable({ runs, chosen, choose }: RunTableProps) {
                   {moment(run.start)}
                 </button>
               </th>
-              <td className="when">{run.goes_on ? "goes on" : moment(run.end)}</td>
+              <td className="when">{run.goes_on ? t.history.goesOn : moment(run.end)}</td>
               <td className="number">{uptime(Date.parse(run.end) - Date.parse(run.start))}</td>
               <td>{run.fw}</td>
               <td>{run.board}</td>
@@ -108,43 +94,42 @@ function RunTable({ runs, chosen, choose }: RunTableProps) {
 
 /** Follow the choices of the user from run to run, where possible. */
 function RunView({ run, choose }: { run: PastRun; choose: (run: number) => void }) {
+  const t = useText();
   const [looks, setLooks] = useState(0);
   const { answer, isLoading } = useLoaded<PastRunDetails>(`history/run?run=${run.run}`, looks);
   const [value, setValue] = useState<PastValue | null>(null);
   const [zoom, setZoom] = useState<{ run: number; span: Range } | null>(null);
   const details = answer.data;
-  if (!details) return <Missing title="Run" reason={answer.missing} />;
+  if (!details) return <Missing title={t.history.run} reason={answer.missing} why={answer.why} />;
 
   const whole: Range = [Date.parse(details.start), Date.parse(details.end)];
   const span = zoom?.run === details.run ? zoom.span : whole;
   const setSpan = (span: Range) => setZoom({ run: details.run, span });
   const shown = findSame(details.values, value) ?? details.values[0];
-  if (!shown) return <Missing title="Run" reason="the target reported no values" />;
+  if (!shown) return <Missing title={t.history.run} reason={t.page.noValues} />;
   const last = (length: number): Range => [Math.max(whole[0], whole[1] - length), whole[1]];
   return (
-    <section className="card" aria-label="Run">
-      <h2>
-        Firmware {details.fw} on {details.board}
-      </h2>
+    <section className="card" aria-label={t.history.run}>
+      <h2>{t.history.heading2(details.fw, details.board)}</h2>
       <p className="note">
-        Zephyr {details.zephyr} at {details.address}
-        {details.interval_ms !== null && `, a report about every ${number(Math.round(details.interval_ms))} ms`}
+        {t.history.at(details.zephyr, details.address)}
+        {details.interval_ms !== null && t.history.interval(number(Math.round(details.interval_ms)))}
       </p>
       {isSimulator(details.board) && (
-        <p>A simulator took these values. They do not represent the performance of real hardware.</p>
+        <p>{t.history.simulator}</p>
       )}
       <p className="controls">
         <label>
-          Value <ValueChoice values={details.values} chosen={shown} choose={setValue} />
+          {t.history.value} <ValueChoice values={details.values} chosen={shown} choose={setValue} />
         </label>
         <button type="button" onClick={() => setZoom(null)}>
-          Whole run
+          {t.history.whole}
         </button>
         <button type="button" onClick={() => setSpan(last(24 * HOUR_MS))}>
-          Last day
+          {t.history.day}
         </button>
         <button type="button" onClick={() => setSpan(last(HOUR_MS))}>
-          Last hour
+          {t.history.hour}
         </button>
         {run.goes_on && (
           <button
@@ -154,14 +139,14 @@ function RunView({ run, choose }: { run: PastRun; choose: (run: number) => void 
               setLooks(looks + 1);
             }}
           >
-            Load the latest data
+            {t.history.latest}
           </button>
         )}
       </p>
       <p className="controls">
-        <TimeField label="From" time={span[0]} change={(time) => time < span[1] && setSpan([time, span[1]])} />
-        <TimeField label="To" time={span[1]} change={(time) => time > span[0] && setSpan([span[0], time])} />
-        <span className="note">Or drag over the chart to zoom in.</span>
+        <TimeField label={t.history.from} time={span[0]} change={(time) => time < span[1] && setSpan([time, span[1]])} />
+        <TimeField label={t.history.to} time={span[1]} change={(time) => time > span[0] && setSpan([span[0], time])} />
+        <span className="note">{t.history.drag}</span>
       </p>
       <div className={isLoading ? "past stale" : "past"}>
         <PastTrends run={details.run} value={shown} span={span} zoom={setSpan} />
@@ -181,8 +166,8 @@ export function findSame(values: PastValue[], wanted: PastValue | null): PastVal
   return same.find(({ id }) => id === wanted.id) ?? same[0];
 }
 
-export function labelOf({ source, name, field }: PastValue): string {
-  return `${source === "cpu" ? "CPU " : ""}${name}: ${source === "stats" || source === "net" ? field : (FIELDS[field] ?? field)}`;
+export function labelOf({ source, name, field }: PastValue, t: Messages = en): string {
+  return t.history.label(source, name, source === "stats" || source === "net" ? field : (t.history.fields[field] ?? field));
 }
 
 interface ValueChoiceProps {
@@ -192,15 +177,16 @@ interface ValueChoiceProps {
 }
 
 function ValueChoice({ values, chosen, choose }: ValueChoiceProps) {
-  const labels = values.map(labelOf);
+  const t = useText();
+  const labels = values.map((value) => labelOf(value, t));
   const isShared = (label: string) => labels.indexOf(label) !== labels.lastIndexOf(label);
   return (
     <select value={values.indexOf(chosen)} onChange={(event) => choose(values[Number(event.target.value)]!)}>
-      {Object.entries(SOURCES).map(([source, title]) => {
+      {SOURCES.map((source) => {
         const options = values.flatMap((value, i) => (value.source === source ? [{ value, i, label: labels[i]! }] : []));
         return (
           options.length > 0 && (
-            <optgroup key={source} label={title}>
+            <optgroup key={source} label={t.sources[source]}>
               {options.map(({ value, i, label }) => (
                 <option key={i} value={i}>
                   {isShared(label) ? `${label} (${value.id})` : label}
@@ -245,16 +231,17 @@ interface PastTrendsProps {
 }
 
 function PastTrends({ run, value, span, zoom }: PastTrendsProps) {
+  const t = useText();
   const isCounter = value.source === "stats" || value.source === "net";
   const isPercent = value.field === "percent" || value.field === "cpu_percent";
   const isMemory = !isCounter && !isPercent && value.field !== "priority";
   const props = { run, value, span, zoom };
-  if (isPercent) return <PastTrend {...props} title={labelOf(value)} show={percent} range={[0, 100]} />;
-  if (!isCounter) return <PastTrend {...props} title={labelOf(value)} show={isMemory ? bytes : number} />;
+  if (isPercent) return <PastTrend {...props} title={labelOf(value, t)} show={percent} range={[0, 100]} />;
+  if (!isCounter) return <PastTrend {...props} title={labelOf(value, t)} show={isMemory ? bytes : number} />;
   return (
     <div className="columns">
-      <PastTrend {...props} title={labelOf(value)} show={number} />
-      <PastTrend {...props} title="Change since the report before" show={change} showsChange />
+      <PastTrend {...props} title={labelOf(value, t)} show={number} />
+      <PastTrend {...props} title={t.metrics.changeSince} show={change} showsChange />
     </div>
   );
 }
@@ -267,6 +254,7 @@ interface PastTrendProps extends PastTrendsProps {
 }
 
 function PastTrend({ run, value, span, zoom, title, show, range, showsChange = false }: PastTrendProps) {
+  const t = useText();
   const query = new URLSearchParams({
     run: String(run),
     source: value.source,
@@ -279,7 +267,7 @@ function PastTrend({ run, value, span, zoom, title, show, range, showsChange = f
     show: showsChange ? "change" : "value",
   });
   const { answer, isLoading } = useLoaded<PastPoints>(`history/points?${query}`);
-  if (!answer.data) return <p>{answer.missing}</p>;
+  if (!answer.data) return <p>{say(t, answer.missing, answer.why)}</p>;
   return (
     <div className={isLoading ? "stale" : undefined} aria-busy={isLoading}>
       <Trend title={title} points={pastPoints(answer.data)} show={show} range={range} past={{ span, zoom }} />
@@ -302,27 +290,29 @@ function isOfMemory({ source }: PastValue): boolean {
 
 /** It loads on its own, because the server goes through all values of the run, which takes seconds for some weeks. */
 function FallTable({ run, looks }: { run: PastRun; looks: number }) {
+  const t = useText();
   const { answer, isLoading } = useLoaded<PastFalls>(`history/falls?run=${run.run}`, looks);
   return (
     <div aria-busy={isLoading}>
-      <h3>Memory that kept falling</h3>
-      {isLoading ? <p className="note">Looking through the run.</p> : <Falls answer={answer} run={run} />}
+      <h3>{t.history.falls}</h3>
+      {isLoading ? <p className="note">{t.history.looking}</p> : <Falls answer={answer} run={run} />}
     </div>
   );
 }
 
-function Falls({ answer: { data, missing }, run }: { answer: Answer<PastFalls>; run: PastRun }) {
-  if (!data) return <p>{missing}</p>;
-  if (data.falls.length === 0) return <p className="note">No free memory kept falling in this run.</p>;
+function Falls({ answer: { data, missing, why }, run }: { answer: Answer<PastFalls>; run: PastRun }) {
+  const t = useText();
+  if (!data) return <p>{say(t, missing, why)}</p>;
+  if (data.falls.length === 0) return <p className="note">{t.history.noFalls}</p>;
   return (
     <div className="scroll scroll-x">
       <table>
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Falling since</th>
-            <th>Warned until</th>
-            <th className="number">Free then</th>
+            <th>{t.history.name}</th>
+            <th>{t.history.since}</th>
+            <th>{t.history.until}</th>
+            <th className="number">{t.history.freeThen}</th>
           </tr>
         </thead>
         <tbody>
@@ -330,7 +320,7 @@ function Falls({ answer: { data, missing }, run }: { answer: Answer<PastFalls>; 
             <tr key={`${source} ${id} ${since}`}>
               <th scope="row">{name}</th>
               <td className="when">{moment(since)}</td>
-              <td className="when">{!goes_on ? moment(until) : run.goes_on ? "goes on" : "the end of the run"}</td>
+              <td className="when">{!goes_on ? moment(until) : run.goes_on ? t.history.goesOn : t.history.endOfRun}</td>
               <td className="number">{bytes(free)}</td>
             </tr>
           ))}
@@ -341,18 +331,19 @@ function Falls({ answer: { data, missing }, run }: { answer: Answer<PastFalls>; 
 }
 
 function GapTable({ details: { gaps } }: { details: PastRunDetails }) {
-  if (gaps.length === 0) return <p className="note">No data is missing in this run.</p>;
+  const t = useText();
+  if (gaps.length === 0) return <p className="note">{t.history.noGaps}</p>;
   return (
     <>
-      <h3>Times without data</h3>
+      <h3>{t.history.gaps}</h3>
       <div className="scroll scroll-x">
         <table>
           <thead>
             <tr>
-              <th>From</th>
-              <th>To</th>
-              <th className="number">Length</th>
-              <th>Why</th>
+              <th>{t.history.from}</th>
+              <th>{t.history.to}</th>
+              <th className="number">{t.history.length}</th>
+              <th>{t.history.why}</th>
             </tr>
           </thead>
           <tbody>
@@ -361,7 +352,7 @@ function GapTable({ details: { gaps } }: { details: PastRunDetails }) {
                 <td className="when">{moment(start)}</td>
                 <td className="when">{moment(end)}</td>
                 <td className="number">{uptime(Date.parse(end) - Date.parse(start))}</td>
-                <td>{REASONS[reason] ?? reason}</td>
+                <td>{t.history.reasons[reason] ?? reason}</td>
               </tr>
             ))}
           </tbody>

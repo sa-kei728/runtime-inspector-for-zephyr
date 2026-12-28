@@ -384,7 +384,9 @@ select,
 form button,
 .target button,
 .stale-note button,
-.controls button {
+.controls button,
+.language button,
+.file .button {
   padding: 4px 12px;
   font: inherit;
   color: inherit;
@@ -403,4 +405,36 @@ button:disabled {
 
 .card a {
   color: inherit;
+}
+
+.language {
+  display: flex;
+  gap: 4px;
+}
+
+.language button[aria-pressed="true"] {
+  background: var(--grid);
+}
+
+/* The file input lies over what is shown for it (file.tsx). */
+.file {
+  display: inline-block;
+  position: relative;
+}
+
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file .button {
+  display: inline-block;
+}
+
+.file input:focus-visible + .button {
+  outline: 2px solid var(--series);
+  outline-offset: 2px;
 }

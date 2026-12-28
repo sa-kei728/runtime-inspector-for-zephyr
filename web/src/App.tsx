@@ -1,29 +1,39 @@
 import { useEffect, useState } from "react";
-import { OTHER_VERSION } from "./api.ts";
 import { isLive, useDashboard, type Dashboard } from "./dashboard.ts";
 import { clock } from "./format.ts";
 import { BootScreen } from "./boot.tsx";
 import { isSimulator } from "./simulator.ts";
 import { HistoryScreen } from "./past.tsx";
+import { LanguageProvider, LanguageSwitch, useText } from "./language.tsx";
+import { say } from "./messages.ts";
 import { TargetLine } from "./target.tsx";
 import { TraceScreen } from "./trace.tsx";
 import { MetricsScreen, Overview, ThreadsScreen } from "./screens.tsx";
 
 // Old values of the target are dimmed on the screens that show those of now.
 const SCREENS = [
-  { path: "#/", name: "Overview", Screen: Overview, showsNow: true },
-  { path: "#/metrics", name: "Metrics", Screen: MetricsScreen, showsNow: true },
-  { path: "#/threads", name: "Threads", Screen: ThreadsScreen, showsNow: true },
-  { path: "#/history", name: "History", Screen: HistoryScreen, showsNow: false },
-  { path: "#/boot", name: "Boot", Screen: BootScreen, showsNow: false },
-  { path: "#/trace", name: "Trace", Screen: TraceScreen, showsNow: false },
+  { path: "#/", name: "overview", Screen: Overview, showsNow: true },
+  { path: "#/metrics", name: "metrics", Screen: MetricsScreen, showsNow: true },
+  { path: "#/threads", name: "threads", Screen: ThreadsScreen, showsNow: true },
+  { path: "#/history", name: "history", Screen: HistoryScreen, showsNow: false },
+  { path: "#/boot", name: "boot", Screen: BootScreen, showsNow: false },
+  { path: "#/trace", name: "trace", Screen: TraceScreen, showsNow: false },
 ] as const;
 
 export function App() {
+  return (
+    <LanguageProvider>
+      <FollowingPage />
+    </LanguageProvider>
+  );
+}
+
+function FollowingPage() {
   return <Page dashboard={useDashboard()} />;
 }
 
 export function Page({ dashboard }: { dashboard: Dashboard }) {
+  const t = useText();
   const path = usePath();
   const { Screen, showsNow } = SCREENS.find((screen) => screen.path === path) ?? SCREENS[0];
   const { target } = dashboard;
@@ -36,23 +46,24 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
         <nav>
           {SCREENS.map((screen) => (
             <a key={screen.path} href={screen.path} aria-current={screen.Screen === Screen ? "page" : undefined}>
-              {screen.name}
+              {t.nav[screen.name]}
             </a>
           ))}
         </nav>
         <Status dashboard={dashboard} />
+        <LanguageSwitch />
       </header>
       {firmware && isSimulator(firmware.board) && (
         <p className="banner">
-          Simulator: these times and loads do not represent the performance of real hardware.
+          {t.banner}
         </p>
       )}
       <main>
         {isOther ? (
           <p className="stale-note" role="alert">
-            {OTHER_VERSION}{" "}
+            {t.page.otherVersion}{" "}
             <button type="button" onClick={() => window.location.reload()}>
-              Reload
+              {t.reload}
             </button>
           </p>
         ) : (
@@ -70,20 +81,18 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
+const STATE_KINDS = { connected: "good", recording: "neutral", disconnected: "critical", no_target: "neutral" };
+
 function Status({ dashboard: { backend, target } }: { dashboard: Dashboard }) {
+  const t = useText();
   const [kind, text] =
     backend === "silent"
-      ? ["critical", "zri serve does not answer"]
+      ? ["critical", t.status.silent]
       : backend === "other version"
-        ? ["critical", "Another version"]
+        ? ["critical", t.status.otherVersion]
         : !target
-          ? ["neutral", "Starting"]
-          : {
-              connected: ["good", "Connected"],
-              recording: ["neutral", "Recording a trace"],
-              disconnected: ["critical", "Disconnected"],
-              no_target: ["neutral", "No target"],
-            }[target.state];
+          ? ["neutral", t.status.starting]
+          : [STATE_KINDS[target.state], t.status[target.state]];
   return (
     <span className={`badge ${kind}`} role="status">
       {text}
@@ -93,17 +102,18 @@ function Status({ dashboard: { backend, target } }: { dashboard: Dashboard }) {
 
 /** Say so when the values on the page are not those of now, and why. */
 function Staleness({ dashboard }: { dashboard: Dashboard }) {
+  const t = useText();
   const { backend, target } = dashboard;
   if (isLive(dashboard) || backend === "starting" || (backend === "answering" && !target?.address)) return null;
   const reason =
     backend === "silent"
-      ? "zri serve does not answer. Check that it is still running."
+      ? t.stale.silent
       : target?.state === "recording"
-        ? "The target sends nothing while it records a trace."
-        : `No connection to the target: ${target?.error ?? "not connected yet"}`;
+        ? t.stale.recording
+        : t.stale.noConnection(target?.error ? say(t, target.error, target.error_reason) : null);
   return (
     <p className={backend === "answering" && target?.state === "recording" ? "stale-note expected" : "stale-note"}>
-      {reason} {target?.updated && `The values below are from ${clock(target.updated)}.`}
+      {reason} {target?.updated && t.stale.from(clock(target.updated))}
     </p>
   );
 }

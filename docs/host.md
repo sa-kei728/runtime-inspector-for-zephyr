@@ -39,6 +39,8 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 
 Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. If you replace zri with another version while a page is open, the page may ask you to reload it.
 
+The page is in English or Japanese: choose **English** or **日本語** at the top. At first, it follows the language of your browser, and your choice is kept in the browser. Names, settings, commands, files, and units stay as they are, and so do errors of your operating system. The command line is in English only.
+
 You can also start `serve` without an address, and enter it on the page. The history and the comparison of saved boots work without a target. To look at another target, select **Change target** at the top of any screen:
 
 - All open pages change to it, and forget the values of the target before. Its metrics and threads stay in the [history](#history). Save a trace or a boot that you still need first.

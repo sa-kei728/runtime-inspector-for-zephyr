@@ -47,6 +47,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 | メモリの警告 | メモリの返し忘れで、ヒープがなくなりかけていないか | Overview、Metrics、History | `serve` |
 | スケジューリング分析 | 周期処理のスレッドがなぜ遅れるのか | Trace | `trace`、`intervals` |
 | 履歴 | 見ていなかった間に、メトリクスがどう変わったか | History | `serve` |
+| 日本語と英語 | ダッシュボードを日本語で読めるか | すべて | `serve` |
 
 | Threads | Boot | History |
 |---|---|---|
