@@ -510,6 +510,8 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 
 一部の文には、プログラムが区別したり、ほかの言語で表示したりできるように、種類が付きます。`error_reason`、`elf_error_reason`、`cannot_start_reason`、`needs_reason`、`warning_reasons`で、どれも[`Why`](#why)です。種類のない文には、この項目がありません。比較の2つの結果の一方についての理由は、`values`に`side`(`old`か`new`)も持ちます。
 
+表の「接続」は、[`Target`](#target)の`error`、番号503、それに、記録が届く前に接続が切れたときの[`Trace`](#trace)の`error`を指します。
+
 | `kind` | `values` | 現れる場所 |
 |---|---|---|
 | `connection_refused` | `host`, `port`, `detail` | 接続 |
