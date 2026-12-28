@@ -12,6 +12,12 @@ export interface Why {
   values: Record<string, string | number>;
 }
 
+/** What zri serve answers instead of the data, with an error status. */
+export interface Refusal {
+  error: string;
+  error_reason?: Why;
+}
+
 /** The answers are of another version than this page. It may misread them. */
 export class OtherVersion extends Error {
   override message = OTHER_VERSION;
@@ -254,7 +260,9 @@ async function request<Data>(name: string, options: RequestInit): Promise<Answer
   const response = await fetch(`/api/${name}`, options);
   const answer = await response.json();
   if (answer.format !== FORMAT) throw new OtherVersion();
-  return response.ok ? { data: answer, missing: null } : { data: null, missing: answer.error, why: answer.error_reason };
+  if (response.ok) return { data: answer, missing: null };
+  const { error, error_reason } = answer as Refusal;
+  return { data: null, missing: error, why: error_reason };
 }
 
 export function get<Data>(name: string, signal: AbortSignal): Promise<Answer<Data>> {

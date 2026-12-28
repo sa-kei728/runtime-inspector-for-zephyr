@@ -9,6 +9,8 @@ from .compare import show_number
 from .protocol import Thread, Threads
 
 Sample = tuple[Threads, list[Thread]]
+# In percent. web/src/limits.ts has the same number, and a test compares both.
+DEFAULT_STACK_LIMIT = 80
 
 
 @dataclass(frozen=True)

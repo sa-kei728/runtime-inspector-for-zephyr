@@ -10,6 +10,9 @@ from .reason import Reason
 from .usage import Usage, show_bytes, show_percent, show_period
 
 LOAD = "(all but idle)"
+# What a comparison allows at first, with DEFAULT_LIMIT_PERCENT of compare.py. web/src/limits.ts has the same numbers.
+DEFAULT_LIMIT_BYTES = 128
+DEFAULT_LIMIT_CPU = 1  # points
 
 
 @dataclass(frozen=True)

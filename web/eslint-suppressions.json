@@ -40,10 +40,10 @@
   },
   "src/api.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 4
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 3
+      "count": 1
     }
   },
   "src/boot.tsx": {

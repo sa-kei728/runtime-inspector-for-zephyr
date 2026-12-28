@@ -9,8 +9,8 @@ from fractions import Fraction
 from http import HTTPStatus
 
 from .backend import Backend, CannotRecord, Reports, Snapshot
-from .compare import Limits, compare, limit, warnings
-from .compare_usage import UsageLimits, compare_usage, usage_warnings
+from .compare import DEFAULT_LIMIT_MS, DEFAULT_LIMIT_PERCENT, Limits, compare, limit, warnings
+from .compare_usage import DEFAULT_LIMIT_BYTES, DEFAULT_LIMIT_CPU, UsageLimits, compare_usage, usage_warnings
 from .connection import DEFAULT_PORT
 from .falling import past_falls
 from .history import HistoryError, Name, reading
@@ -165,7 +165,10 @@ def start_trace(backend: Backend, request: object) -> dict:
 
 def compare_results(backend: Backend, request: object) -> dict:
     old, new = _results(request, Measurement, "zri boot")
-    comparison = compare(old, new, Limits(_limit(request, "limit_percent", 10), _limit(request, "limit_ms", 1)))
+    limits = Limits(
+        _limit(request, "limit_percent", DEFAULT_LIMIT_PERCENT), _limit(request, "limit_ms", DEFAULT_LIMIT_MS)
+    )
+    comparison = compare(old, new, limits)
 
     def change(of):
         return {
@@ -198,8 +201,12 @@ def compare_results(backend: Backend, request: object) -> dict:
 
 def compare_usages(backend: Backend, request: object) -> dict:
     old, new = _results(request, Usage, "zri usage")
-    limits = (_limit(request, "limit_percent", 10), _limit(request, "limit_bytes", 128), _limit(request, "limit_cpu", 1))
-    comparison = compare_usage(old, new, UsageLimits(*limits))
+    limits = UsageLimits(
+        _limit(request, "limit_percent", DEFAULT_LIMIT_PERCENT),
+        _limit(request, "limit_bytes", DEFAULT_LIMIT_BYTES),
+        _limit(request, "limit_cpu", DEFAULT_LIMIT_CPU),
+    )
+    comparison = compare_usage(old, new, limits)
 
     def rows(changes):
         return [

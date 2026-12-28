@@ -8,6 +8,10 @@ from .boot import show_ms, show_step
 from .measurement import Measurement, Step
 from .reason import Reason
 
+# What a comparison allows at first. web/src/limits.ts has the same numbers, and a test compares both.
+DEFAULT_LIMIT_PERCENT = 10  # also for the use of memory
+DEFAULT_LIMIT_MS = 1
+
 
 @dataclass(frozen=True)
 class Limits:
