@@ -60,7 +60,7 @@ export function Help({ topic }: { topic: string }) {
               SOURCES.map((source) => (
                 <div key={source}>
                   <h3>{t.sources[source]}</h3>
-                  {[t.about[source].what, t.about[source].watch, ...help.sources[source]].map((text) => (
+                  {[t.about[source].what, t.about[source].watch, t.about[source].columns, ...help.sources[source]].map((text) => (
                     <p key={text}>{text}</p>
                   ))}
                 </div>

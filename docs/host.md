@@ -63,6 +63,8 @@ You can also start `serve` without an address, and enter it on the page. The his
 
 To learn how to read a screen, choose **How to read this screen** on it, or **Help** in the menu. The page says what each value means, what may be behind what you see, and what to check next. It needs no target and no internet.
 
+Each heading of the Metrics screen, such as **Heaps**, has a `?` mark. To see what the values are and when to watch out, put the mouse over the heading, or press the mark. With the keyboard, move to the mark, and press Esc to close. The explanations need no target data, so they also work for a kind that the firmware does not collect.
+
 When the free memory of a heap or a memory slab keeps falling and does not come back, Overview and Metrics warn you, and estimate when it will be used up. The warning needs at least 100 seconds of values, and more when the memory falls slowly. It starts over when the target or `zri serve` starts again. Memory that goes up and down over hours can also cause a warning, while it falls for the first time. The demo [leak](demos.md#leak-memory-that-does-not-come-back) shows the warning.
 
 ![The Threads screen: CPU, priority, and stack use of each thread](images/dashboard-threads.png)
