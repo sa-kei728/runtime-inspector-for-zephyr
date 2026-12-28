@@ -15,6 +15,10 @@ from zephyr_target import WORKSPACE, build, needs_zephyr, reserved_port, start_i
 
 APP = Path(__file__).resolve().parent.parent / "target" / "app"
 BEAT_INTERVAL_MS = 200
+# Zephyr finds the deepest use of a stack as the first byte that no longer holds the 0xAA it was filled
+# with. The thread may write 0xAA there later, such as the low byte of a time, and then seems to have
+# used a few bytes less than it did a moment before (D-141).
+STACK_USED_SLACK = 4
 
 
 @needs_zephyr
@@ -101,7 +105,9 @@ class BackendTest(unittest.TestCase):
         )
         used = {t.name: t.used for t in shown}
         for thread in threads:
-            self.assertIn(thread["stack_used"], range(used[thread["name"]], thread["stack_size"] + 1))
+            # The backend looks after the CLI, so a thread may have gone deeper in between.
+            lowest = used[thread["name"]] - STACK_USED_SLACK
+            self.assertIn(thread["stack_used"], range(lowest, thread["stack_size"] + 1), thread["name"])
         self.assertAlmostEqual(sum(t["cpu_percent"] for t in threads), 100, delta=5)
         [cpu] = backend.get("metrics")[1]["sources"]["cpu"]["items"]
         self.assertIn(cpu["percent"] // 1, range(101))
