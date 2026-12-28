@@ -119,8 +119,11 @@ class ChoiceTest(ServeTest):
         self.runs(backend, count=2)
         self.choose(backend, self.port)
         self.accept(HELLO + report(502_000))
-        backend.wait_for("target", lambda target: target["uptime_ms"] == 502_000)
-        self.assertEqual([r["run"] for r in self.runs(backend, count=2) if r["goes_on"]], [run["run"]])
+        # The Backend shows the state before the history has it, and both runs are there already.
+        history = backend.wait_for(
+            "history", lambda history: [r["run"] for r in history["runs"] if r["goes_on"]] == [run["run"]]
+        )
+        self.assertEqual(len(history["runs"]), 2)
 
     def test_f11_2_away_from_a_target_that_does_not_answer(self):
         backend = Backend(self, self.port)  # with a timeout of 10 s
