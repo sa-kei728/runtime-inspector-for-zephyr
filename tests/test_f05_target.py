@@ -33,6 +33,7 @@ from zri.zephyr_tree import ZephyrTree  # noqa: E402
 ZEPHYR = WORKSPACE / "zephyr"
 APP = Path(__file__).resolve().parent / "schedule_app"
 BOOT_APP = APP.parent / "boot_app"
+SLOW_CALIBRATION = APP.parent / "slow_calibration"  # a pause while Zephyr measures the TSC
 BEAT_INTERVAL_MS = 200
 BUFFER_SIZE = 65536
 IPV4_ADDRESS_SIZE = 20
@@ -167,10 +168,12 @@ class TraceTest(unittest.TestCase):
                 builds = [start_build(board, "hog") for board in ("native_sim", "qemu_x86")]
                 builds += [start_build(board, "calm", no_hog) for board in ("native_sim", "qemu_x86")]
                 builds += [start_build("native_sim", "no_trace", *ctf, app=BOOT_APP)]
-                cls.native, cls.qemu, cls.calm_native, cls.calm_qemu, cls.no_trace = (
+                modules = f"-DEXTRA_ZEPHYR_MODULES={SLOW_CALIBRATION}"  # the app adds the agent
+                builds += [start_build("qemu_x86", "slow_calibration", no_hog, modules)]
+                cls.native, cls.qemu, cls.calm_native, cls.calm_qemu, cls.no_trace, cls.slow = (
                     Target(board, port, b.result()) for board, port, b in builds
                 )
-            for target in (cls.qemu, cls.calm_qemu):
+            for target in (cls.qemu, cls.calm_qemu, cls.slow):
                 start_in_qemu(cls, target.executable.parent.parent, target.port)
         cls.targets = cls.native, cls.qemu
 
@@ -232,6 +235,14 @@ class TraceTest(unittest.TestCase):
             self.assertLess(shown.average, 12, shown)
 
         in_one_of(TRIES, lambda: self.record_intervals(self.calm_qemu), check)
+
+    def test_f05_2_interval_after_a_slow_calibration(self):
+        # The pause of 2 ms would stretch each time of the record by a fifth, to about 12 ms (D-168).
+        def check(shown):
+            self.assertGreater(shown.average, 9.5, shown)
+            self.assertLess(shown.average, 10.5, shown)
+
+        in_one_of(TRIES, lambda: self.record_intervals(self.slow), check)
 
     def test_f05_3_what_delays_a_thread_is_named(self):
         shown = self.intervals(self.record(self.native)[1])

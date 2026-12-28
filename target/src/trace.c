@@ -20,6 +20,34 @@ static uint8_t events[CONFIG_ZRI_TRACE_BUFFER_SIZE];
 static uint32_t used;
 static uint32_t lost;
 
+/*
+ * Each event starts with its time in ns. On x86, Zephyr takes it from the TSC, whose rate it
+ * measures once at boot against the system timer. In QEMU on a busy computer, that measurement
+ * can be wrong, and then each time is off by the same share. With the HPET, use the clock of
+ * the kernel instead (D-168).
+ */
+#if defined(CONFIG_X86) && defined(CONFIG_HPET_TIMER)
+#define TIME_FROM_KERNEL_CLOCK 1
+/* Read before the recording: reading it is a system call, which would be traced. */
+static uint32_t cycles_per_sec;
+#else
+#define TIME_FROM_KERNEL_CLOCK 0
+#endif
+
+static void set_time(uint8_t *event)
+{
+#if TIME_FROM_KERNEL_CLOCK
+	const uint64_t cycles = k_cycle_get_64();
+	/* In two parts, so that the multiplication does not overflow. */
+	const uint64_t ns = cycles / cycles_per_sec * NSEC_PER_SEC +
+			    cycles % cycles_per_sec * NSEC_PER_SEC / cycles_per_sec;
+
+	memcpy(event, &ns, sizeof(ns));
+#else
+	ARG_UNUSED(event);
+#endif
+}
+
 /* Gets one whole event. Runs in interrupts too, and with interrupts locked. */
 static void record_event(const struct tracing_backend *backend, uint8_t *data, uint32_t length)
 {
@@ -29,6 +57,7 @@ static void record_event(const struct tracing_backend *backend, uint8_t *data, u
 		return;
 	}
 	memcpy(&events[used], data, length);
+	set_time(&events[used]);
 	used += length;
 }
 
@@ -40,6 +69,9 @@ void zri_trace_start(void)
 {
 	used = 0;
 	lost = 0;
+#if TIME_FROM_KERNEL_CLOCK
+	cycles_per_sec = sys_clock_hw_cycles_per_sec();
+#endif
 	tracing_set_enabled(true);
 }
 
