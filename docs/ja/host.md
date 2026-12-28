@@ -81,7 +81,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 
 ファイルは`~/.local/share/zri/history.sqlite`、Windowsでは`%LOCALAPPDATA%\zri\history.sqlite`です。1 GB(デモなら約30日分)まで増え、その後は古いものから消えます。場所は`--history`、上限は`--history-limit`で変えられ、`--no-history`で止められます。
 
-前の版のzriが保存した履歴と起動結果は、新しい版でも使えます。逆に、新しい版のものを前の版では使えないことがあります。
+前の版のzriが保存した履歴と起動結果は、新しい版でも使えます。逆に、新しい版のものを前の版では使えないことがあります。すべてのファイルと中身は、[保存するファイルの仕様](interfaces/files.md)にあります。
 
 ## コマンド
 

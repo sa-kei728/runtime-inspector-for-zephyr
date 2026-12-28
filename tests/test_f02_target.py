@@ -1,4 +1,4 @@
-"""F02-1 to F02-9 with real firmware: boot_app on native_sim and in QEMU."""
+"""F02-1 to F02-10 with real firmware: boot_app on native_sim and in QEMU."""
 
 import json
 import re
@@ -70,11 +70,12 @@ class BootTest(FakeTargetTest):
                 start_build("native_sim", "small", port, small, never_ready, *USER),
                 start_build("qemu_cortex_m3", "cortex_m3", *USER),
                 start_build("qemu_x86", "x86", *USER),
+                start_build("native_sim", "names", port, "-DEXTRA_CFLAGS=-DODD_NAMES", *USER),
                 start_build("native_sim", "off", "-DCONFIG_ZRI_BOOT=n", app=DEMO),
                 # Without the agent, the report is printed, and the simulation need not wait for a Host.
                 start_build("native_sim", "wrap", "-DCONFIG_ZRI_AGENT=n", "-DEXTRA_CFLAGS=-DSLOW_STEP", *USER),
             ]
-            cls.user, cls.ctf, cls.small, cls.cortex_m3, cls.x86, cls.off, cls.wrap = (b.result() for b in builds)
+            cls.user, cls.ctf, cls.small, cls.cortex_m3, cls.x86, cls.names, cls.off, cls.wrap = (b.result() for b in builds)
 
     def boot(self, executable, *options):
         """Show the boot of a firmware for native_sim. It uses the port until the test ends."""
@@ -219,6 +220,17 @@ class BootTest(FakeTargetTest):
         self.assertEqual({name: times[name] for name in expected}, expected)
         self.assertRegex(out, r"main\(\): +5000015\.000 ms")
         self.assertRegex(out, r"ready: +5000022\.000 ms")
+
+    def test_f02_10_names_that_json_cannot_hold(self):
+        steps = shown_steps(self.boot(self.names))
+        # The whole report arrived, to the last step.
+        self.assert_ran(steps[-1:], initlevels(self.names)[-1:])
+        self.assertEqual(len(steps), len(initlevels(self.names)))
+        devices = {step.device for step in steps}
+        cut = "a_name_that_is_cut_after_48_bytes_in_the_middle?"
+        self.assertEqual(len(cut), 48)
+        for name in ("a ?quoted? name", "a?name", "caf???1", cut):
+            self.assertIn(name, devices)
 
     def test_f02_8_nothing_is_built_in_when_disabled(self):
         for name in ("zri_boot", "__wrap_sys_trace_sys_init_enter"):
