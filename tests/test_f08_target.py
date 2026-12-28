@@ -116,7 +116,11 @@ class BackendTest(unittest.TestCase):
             lowest = used[thread["name"]] - STACK_USED_SLACK
             self.assertIn(thread["stack_used"], range(lowest, thread["stack_size"] + 1), thread["name"])
         self.assertAlmostEqual(sum(t["cpu_percent"] for t in threads), 100, delta=5)
-        [cpu] = backend.get("metrics")[1]["sources"]["cpu"]["items"]
+        # The second metrics come after the second threads, so the load may not be known yet.
+        metrics = backend.wait_for(
+            "metrics", lambda metrics: metrics["sources"]["cpu"]["items"][0]["percent"] is not None
+        )
+        [cpu] = metrics["sources"]["cpu"]["items"]
         self.assertIn(cpu["percent"] // 1, range(101))
 
     def test_f08_2_many_clients_share_one_connection(self):
