@@ -1,5 +1,6 @@
 """The files that keep the rules of maintenance in docs/rules.md running."""
 
+import ast
 import re
 import subprocess
 import unittest
@@ -10,6 +11,19 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def read(path):
     return (ROOT / path).read_text(encoding="utf-8")
+
+
+def helpers_of(path):
+    """Return the files of tests/ that a Python file imports, also through each other."""
+    found, unread = set(), [path]
+    while unread:
+        for node in ast.walk(ast.parse(read(unread.pop()))):
+            names = [node.module] if isinstance(node, ast.ImportFrom) else []
+            names += [alias.name for alias in node.names] if isinstance(node, ast.Import) else []
+            helpers = {f"tests/{name}.py" for name in names if (ROOT / f"tests/{name}.py").is_file()}
+            unread += helpers - found
+            found |= helpers
+    return found
 
 
 class RulesTest(unittest.TestCase):
@@ -38,6 +52,15 @@ class RulesTest(unittest.TestCase):
         )[0]
         self.assertEqual(group, "test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}")
         self.assertEqual(cancel, "${{ github.event_name == 'pull_request' }}")
+
+    def test_a_change_of_a_helper_starts_the_tests_of_a_release(self):
+        """bench.py called a function by its old name, and the tests of the pull request passed."""
+        workflow = read(".github/workflows/e2e.yml")
+        [paths] = re.findall(r"(?m)^  pull_request:.*\n    paths:\n((?:      - .+\n)+)", workflow)
+        started_by = set(re.findall(r"(?m)^      - (\S+)", paths))
+        helpers = helpers_of("web/release/bench.py")
+        self.assertTrue(helpers)
+        self.assertEqual(helpers - started_by, set())
 
     def test_the_rules_for_c_are_those_of_the_zephyr_of_the_tests(self):
         [version] = re.findall(r"default: (v[\d.]+)", read(".github/actions/zephyr/action.yml"))
