@@ -13,7 +13,7 @@
 #include <zephyr/sys/printk.h>
 #include <zephyr/timing/timing.h>
 
-#define PAUSE_US 2000
+#define PAUSE_US   2000
 #define COMPARE_US 100000
 
 static bool pause_in_the_next_read;
