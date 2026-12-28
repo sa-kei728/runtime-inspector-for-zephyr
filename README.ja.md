@@ -48,6 +48,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 | スケジューリング分析 | 周期処理のスレッドがなぜ遅れるのか | Trace | `trace`、`intervals` |
 | 履歴 | 見ていなかった間に、メトリクスがどう変わったか | History | `serve` |
 | 日本語と英語 | ダッシュボードを日本語で読めるか | すべて | `serve` |
+| ヘルプ | その値は何を表し、次に何を確かめるか | Help | `serve` |
 
 | Threads | Boot | History |
 |---|---|---|

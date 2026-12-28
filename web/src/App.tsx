@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isLive, useDashboard, type Dashboard } from "./dashboard.ts";
 import { clock } from "./format.ts";
 import { BootScreen } from "./boot.tsx";
+import { Help } from "./help.tsx";
 import { isSimulator } from "./simulator.ts";
 import { HistoryScreen } from "./past.tsx";
 import { LanguageProvider, LanguageSwitch, useText } from "./language.tsx";
@@ -20,6 +21,9 @@ const SCREENS = [
   { path: "#/trace", name: "trace", Screen: TraceScreen, showsNow: false },
 ] as const;
 
+// The help is not one of the screens that it explains. Its address can name one of them: #/help/metrics
+const HELP = "#/help";
+
 export function App() {
   return (
     <LanguageProvider>
@@ -35,7 +39,8 @@ function FollowingPage() {
 export function Page({ dashboard }: { dashboard: Dashboard }) {
   const t = useText();
   const path = usePath();
-  const { Screen, showsNow } = SCREENS.find((screen) => screen.path === path) ?? SCREENS[0];
+  const isHelp = path === HELP || path.startsWith(`${HELP}/`);
+  const current = isHelp ? null : (SCREENS.find((screen) => screen.path === path) ?? SCREENS[0]);
   const { target } = dashboard;
   const firmware = target?.firmware;
   const isOther = dashboard.backend === "other version";
@@ -45,10 +50,13 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
         <h1>Runtime Inspector for Zephyr</h1>
         <nav>
           {SCREENS.map((screen) => (
-            <a key={screen.path} href={screen.path} aria-current={screen.Screen === Screen ? "page" : undefined}>
+            <a key={screen.path} href={screen.path} aria-current={screen === current ? "page" : undefined}>
               {t.nav[screen.name]}
             </a>
           ))}
+          <a href={HELP} aria-current={isHelp ? "page" : undefined}>
+            {t.nav.help}
+          </a>
         </nav>
         <Status dashboard={dashboard} />
         <LanguageSwitch />
@@ -59,20 +67,26 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
         </p>
       )}
       <main>
-        {isOther ? (
+        {isOther && (
           <p className="stale-note" role="alert">
             {t.page.otherVersion}{" "}
             <button type="button" onClick={() => window.location.reload()}>
               {t.reload}
             </button>
           </p>
-        ) : (
+        )}
+        {!isOther && target && <TargetLine target={target} />}
+        {/* The help shows no values of the target, so it can be read in every state. */}
+        {!current && <Help topic={path.slice(HELP.length + 1)} />}
+        {!isOther && current && (
           <>
-            {target && <TargetLine target={target} />}
             <Staleness dashboard={dashboard} />
-            <div className={showsNow && !isLive(dashboard) && target?.address ? "stale" : undefined}>
+            <p className="help-link">
+              <a href={`${HELP}/${current.name}`}>{t.helpLink}</a>
+            </p>
+            <div className={current.showsNow && !isLive(dashboard) && target?.address ? "stale" : undefined}>
               {/* A new key, so that a screen keeps nothing of the target before. */}
-              <Screen key={dashboard.changes} dashboard={dashboard} />
+              <current.Screen key={dashboard.changes} dashboard={dashboard} />
             </div>
           </>
         )}

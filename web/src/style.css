@@ -438,3 +438,27 @@ button:disabled {
   outline: 2px solid var(--series);
   outline-offset: 2px;
 }
+
+.help-link {
+  margin: 0 0 8px;
+  text-align: right;
+}
+
+.help td,
+.help th {
+  vertical-align: top;
+}
+
+.help table {
+  min-width: 600px;
+}
+
+.help dl {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.help dd {
+  margin: 0 0 8px 16px;
+  font-weight: normal;
+}

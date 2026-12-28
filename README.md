@@ -48,6 +48,7 @@ To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1. To rem
 | Scheduling analysis | Why does my periodic thread run late? | Trace | `trace`, `intervals` |
 | History | How did the metrics change before I looked? | History | `serve` |
 | Japanese and English | Can I read the dashboard in my language? | All | `serve` |
+| Help | What does a value mean, and what do I check next? | Help | `serve` |
 
 | Threads | Boot | History |
 |---|---|---|

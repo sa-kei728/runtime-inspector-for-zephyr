@@ -283,3 +283,16 @@ test("F09-3: a target that stops and starts again", async ({ page, backend }) =>
   await expect(page.getByText(/The target has started again once/)).toBeVisible();
   await expect(line).toHaveAttribute("d", /^M[^M]+M[^M]+$/);
 });
+
+test("F21-3, F21-10: each screen leads to its part of the help, which needs no network", async ({ page, backend, context }) => {
+  await page.goto(`${backend.url}#/trace`);
+  await page.getByRole("link", { name: "How to read this screen" }).click();
+  await expect(page.locator("#help-trace")).toBeInViewport();
+  await expect(page.locator("#help-overview")).not.toBeInViewport();
+
+  await context.setOffline(true);
+  await page.getByRole("navigation", { name: "Screens" }).getByRole("link", { name: "Boot" }).click();
+  await expect(page.locator("#help-boot")).toBeInViewport();
+  await page.getByRole("link", { name: "Help", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "How to read the screens" })).toBeInViewport();
+});

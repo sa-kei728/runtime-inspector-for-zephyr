@@ -61,6 +61,8 @@ You can also start `serve` without an address, and enter it on the page. The his
 | Boot | The time of each initialization step, and what got slower, or [uses more](#what-uses-more), than in a saved result |
 | Trace | Records what the threads and interrupts do |
 
+To learn how to read a screen, choose **How to read this screen** on it, or **Help** in the menu. The page says what each value means, what may be behind what you see, and what to check next. It needs no target and no internet.
+
 When the free memory of a heap or a memory slab keeps falling and does not come back, Overview and Metrics warn you, and estimate when it will be used up. The warning needs at least 100 seconds of values, and more when the memory falls slowly. It starts over when the target or `zri serve` starts again. Memory that goes up and down over hours can also cause a warning, while it falls for the first time. The demo [leak](demos.md#leak-memory-that-does-not-come-back) shows the warning.
 
 ![The Threads screen: CPU, priority, and stack use of each thread](images/dashboard-threads.png)
