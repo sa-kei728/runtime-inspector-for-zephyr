@@ -271,6 +271,11 @@ svg {
   position: relative;
 }
 
+/* A chart keeps the width from before until ResizeObserver tells the new one. It must not make the page wider then. */
+.plot svg {
+  max-width: 100%;
+}
+
 .plot text {
   font-size: 12px;
   fill: var(--text-secondary);
@@ -318,6 +323,7 @@ svg {
 
 .tooltip {
   position: absolute;
+  left: min(var(--at), 50%); /* the limit is for a card that just became narrower, as for the chart */
   width: max-content;
   max-width: calc(50% - 32px); /* it is always on the wider side */
   margin-left: 12px;
@@ -334,6 +340,7 @@ svg {
 }
 
 .tooltip.before {
+  left: min(var(--at), 100%);
   margin-left: -12px;
   transform: translateX(-100%);
 }

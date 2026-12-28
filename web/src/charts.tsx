@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { clock, compact, moment } from "./format.ts";
 import type { Point } from "./history.ts";
 import { useText } from "./language.tsx";
@@ -140,7 +147,7 @@ export function Trend({ title, points, now = 0, show, range, past }: TrendProps)
         {point && (
           <div
             className={x(point.time) > width / 2 ? "tooltip before" : "tooltip"}
-            style={{ left: x(point.time), top: TOP }}
+            style={{ "--at": `${x(point.time)}px`, top: TOP } as CSSProperties}
             role="status"
           >
             <strong>{text(point)}</strong> {when(point.time)}
