@@ -48,7 +48,7 @@ test("F16-3: a test for an item that is not automatic fails the run", () => {
 
 test("F16-4: every item of the real plan has a name, and a reason if a person has to do it", () => {
   const items = itemsOf(readFileSync("../docs/e2e.md", "utf8"));
-  expect(items.filter((item) => item.automatic)).toHaveLength(11);
+  expect(items.filter((item) => item.automatic)).toHaveLength(12);
   expect(new Set(items.map((item) => item.id)).size).toBe(items.length);
   for (const { what, automatic, reason } of items) {
     expect(what).not.toBe("");
