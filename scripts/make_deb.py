@@ -77,17 +77,17 @@ def make(archive: Path) -> Path:
         for folder in (root, *(p for p in root.rglob("*") if p.is_dir())):
             folder.chmod(0o755)
         package = archive.parent / f"zri_{version}_all.deb"
-        command = ["dpkg-deb", "--root-owner-group", "--build", root, package]
+        command: list[str | Path] = ["dpkg-deb", "--root-owner-group", "--build", root, package]
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
     return package
 
 
-def _completion(unpacked, shell):
+def _completion(unpacked: Path, shell: str) -> bytes:
     command = [sys.executable, "-B", "-m", "zri", "completion", shell]
     return subprocess.run(command, cwd=unpacked, check=True, capture_output=True).stdout
 
 
-def main():
+def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2

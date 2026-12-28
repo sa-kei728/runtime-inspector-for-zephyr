@@ -107,26 +107,5 @@
     "arg-type": 2,
     "no-untyped-def": 3,
     "union-attr": 2
-  },
-  "scripts/check_docs.py": {
-    "arg-type": 1,
-    "assignment": 1,
-    "no-untyped-def": 17,
-    "union-attr": 1,
-    "var-annotated": 3
-  },
-  "scripts/make_deb.py": {
-    "arg-type": 1,
-    "no-untyped-def": 2
-  },
-  "scripts/make_release.py": {
-    "no-untyped-def": 1
-  },
-  "scripts/release_notes.py": {
-    "no-untyped-def": 4,
-    "union-attr": 1
-  },
-  "scripts/what_to_test.py": {
-    "no-untyped-def": 6
   }
 }
