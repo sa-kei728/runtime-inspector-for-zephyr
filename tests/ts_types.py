@@ -184,3 +184,12 @@ def _fits(value, type_):
         "array": (list,),
     }
     return type(value) in kinds[kind]
+
+
+def parse(types, text, arguments=None):
+    """Read one type, such as `string | null`. types has named(name, argument) for the names in it."""
+    parser = _Parser(types, text, arguments or {})
+    found = parser.union()
+    if parser.tokens:
+        raise ValueError(f"cannot read {parser.tokens} in {text}")
+    return found

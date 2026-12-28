@@ -1,6 +1,6 @@
 # Dashboard
 
-The web page that `zri serve` shows, in React and TypeScript. Its [specification](../docs/features/F09-dashboard.md) and the [API](../docs/features/F08-backend.md) that it uses are in Japanese.
+The web page that `zri serve` shows, in React and TypeScript. Its [specification](../docs/features/F09-dashboard.md) is in Japanese. It uses the [HTTP API of `zri serve`](../docs/interfaces/http-api.md).
 
 ## Build
 

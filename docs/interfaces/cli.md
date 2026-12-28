@@ -124,7 +124,7 @@ It also takes the [connection options](#connection-options).
 
 ### `zri serve`
 
-Stays connected to one target, and shows its data in a browser on this computer, and in the [HTTP API](../features/F08-backend.md), until Ctrl+C. It prints the address of the page. When the connection is lost or `--timeout` passes, it does not exit: it connects again.
+Stays connected to one target, and shows its data in a browser on this computer, and in the [HTTP API](http-api.md), until Ctrl+C. It prints the address of the page. When the connection is lost or `--timeout` passes, it does not exit: it connects again.
 
 Without `--zephyr` and `ZEPHYR_BASE`, everything but recording a trace works. A wrong folder or file of `--zephyr`, `--elf`, or `--history`, and a port of `--http-port` that is in use, end the command at once. A file of `--elf` from another build gives addresses instead of names, and the page says why.
 

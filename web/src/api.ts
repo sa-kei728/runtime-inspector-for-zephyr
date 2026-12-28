@@ -1,4 +1,4 @@
-// What zri serve answers. docs/features/F08-backend.md describes it.
+// What zri serve answers. docs/interfaces/http-api.md describes it.
 
 import { en, pageSays } from "./messages.ts";
 
@@ -203,7 +203,7 @@ export interface Trace {
   error_reason?: Why;
 }
 
-// What zri serve has kept. docs/features/F10-history.md describes it.
+// What zri serve has kept. docs/interfaces/http-api.md describes it.
 
 export interface PastRun {
   run: number;

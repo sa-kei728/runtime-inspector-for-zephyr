@@ -7,9 +7,7 @@
 | 文書 | 説明するもの |
 |---|---|
 | [cli.md](cli.md) | `zri`のコマンド、引数、終了コード |
-| `http-api.md` | `zri serve`のHTTP API |
+| [http-api.md](http-api.md) | `zri serve`のHTTP API |
 | [protocol.md](protocol.md) | HostとFWが送り合うもの |
 | [files.md](files.md) | Hostが保存するファイル |
 | [target.md](target.md) | アプリが呼ぶCの関数と、`CONFIG_ZRI_`の設定 |
-
-リンクのない文書は、まだありません。できるまでは、[ルール](../../rules.md#インターフェイスの仕様)に並べた場所が正本です。
