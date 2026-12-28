@@ -1,0 +1,4 @@
+# Only for the tests: see ../slow_calibration.c.
+name: slow_calibration
+build:
+  cmake: .

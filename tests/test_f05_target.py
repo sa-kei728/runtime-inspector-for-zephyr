@@ -20,6 +20,7 @@ from zephyr_target import (
     in_one_of,
     needs_zephyr,
     reserve_port,
+    run_in_qemu,
     start_in_qemu,
     start_target,
     symbols,
@@ -32,6 +33,8 @@ from zri.zephyr_tree import ZephyrTree  # noqa: E402
 ZEPHYR = WORKSPACE / "zephyr"
 APP = Path(__file__).resolve().parent / "schedule_app"
 BOOT_APP = APP.parent / "boot_app"
+SLOW_CALIBRATION = APP.parent / "slow_calibration"  # a pause while Zephyr measures the TSC
+SHELL_TRACING = APP.parent / "shell_tracing"  # starts tracing with the shell of Zephyr
 BEAT_INTERVAL_MS = 200
 BUFFER_SIZE = 65536
 IPV4_ADDRESS_SIZE = 20
@@ -164,10 +167,15 @@ class TraceTest(unittest.TestCase):
             builds = [start_build(board, "hog") for board in ("native_sim", "qemu_x86")]
             builds += [start_build(board, "calm", no_hog) for board in ("native_sim", "qemu_x86")]
             builds += [start_build("native_sim", "no_trace", *ctf, app=BOOT_APP)]
-            cls.native, cls.qemu, cls.calm_native, cls.calm_qemu, cls.no_trace = (
-                Target(board, port, b.result()) for board, port, b in builds
-            )
-            for target in (cls.qemu, cls.calm_qemu):
+            modules = f"-DEXTRA_ZEPHYR_MODULES={SLOW_CALIBRATION}"  # the app adds the agent
+            builds += [start_build("qemu_x86", "slow_calibration", no_hog, modules)]
+            shell = "-DCONFIG_SHELL=y", "-DCONFIG_SHELL_BACKEND_SERIAL=n", "-DCONFIG_SHELL_BACKEND_DUMMY=y", \
+                    "-DCONFIG_TRACING_SHELL=y"
+            modules = f"-DEXTRA_ZEPHYR_MODULES={SHELL_TRACING}"
+            builds += [start_build("qemu_x86", "shell_tracing", *shell, modules)]
+            targets = [Target(board, port, b.result()) for board, port, b in builds]
+            cls.native, cls.qemu, cls.calm_native, cls.calm_qemu, cls.no_trace, cls.slow, cls.shell = targets
+            for target in (cls.qemu, cls.calm_qemu, cls.slow):
                 start_in_qemu(cls, target.executable.parent.parent, target.port)
         cls.targets = cls.native, cls.qemu
 
@@ -229,6 +237,18 @@ class TraceTest(unittest.TestCase):
             self.assertLess(shown.average, 12, shown)
 
         in_one_of(TRIES, lambda: self.record_intervals(self.calm_qemu), check)
+
+    def test_f05_2_interval_after_a_slow_calibration(self):
+        console = self.slow.executable.parent.parent / "console.txt"
+        [percent] = re.findall(r"^time of the TSC: (\d+) %", console.read_text(errors="replace"), re.MULTILINE)
+        self.assertGreater(int(percent), 110, "the pause has not made Zephyr measure the TSC wrongly")
+
+        # The pause of 2 ms would stretch each time of the record by a fifth, to about 12 ms (D-168).
+        def check(shown):
+            self.assertGreater(shown.average, 9.5, shown)
+            self.assertLess(shown.average, 10.5, shown)
+
+        in_one_of(TRIES, lambda: self.record_intervals(self.slow), check)
 
     def test_f05_3_what_delays_a_thread_is_named(self):
         shown = self.intervals(self.record(self.native)[1])
@@ -327,6 +347,10 @@ class TraceTest(unittest.TestCase):
         beats = [peer.receive() for _ in range(3)]
         self.assertEqual([beat.get("seq") for beat in beats], [first["seq"] + n for n in (1, 2, 3)])
         self.assertGreaterEqual(beats[0]["uptime_ms"] - first["uptime_ms"], BEAT_INTERVAL_MS)
+
+    def test_tracing_started_by_the_shell(self):
+        # Without zri_trace_start(). The recorder once divided by zero here, and QEMU exited (D-168).
+        run_in_qemu(self.shell.executable.parent.parent, "tracing enabled by the shell")
 
     def test_events_over_the_buffer_are_counted(self):
         for target in self.targets:
