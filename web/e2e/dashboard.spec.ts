@@ -390,9 +390,8 @@ const layout = (page: Page) =>
     };
   });
 
-/** Wait until the page is not wider than the window. A chart takes a moment to fit its card. */
-const expectToFit = (page: Page, width: number, where: string) =>
-  expect.poll(async () => (await layout(page)).width, where).toBeLessThanOrEqual(width);
+const expectToFit = async (page: Page, width: number, where: string) =>
+  expect((await layout(page)).width, where).toBeLessThanOrEqual(width);
 
 /** Give the names of the stand-in other ones in what the page receives. */
 const rename = (page: Page, names: Record<string, string>) =>
@@ -402,6 +401,91 @@ const rename = (page: Page, names: Record<string, string>) =>
     for (const [from, to] of Object.entries(names)) body = body.replaceAll(from, to);
     await route.fulfill({ response, body });
   });
+
+interface Resizes {
+  holdResizes: () => void;
+  releaseResizes: () => void;
+}
+
+/** Let the test keep back what ResizeObserver tells the page, as if it had not arrived yet. */
+const controlResizes = (page: Page, isHeldAtFirst: boolean) =>
+  page.addInitScript((isHeldAtFirst) => {
+    let isHeld = isHeldAtFirst;
+    const held: (() => void)[] = [];
+    window.ResizeObserver = class extends window.ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super((entries, observer) => {
+          const deliver = () => callback(entries, observer);
+          if (isHeld) held.push(deliver);
+          else deliver();
+        });
+      }
+    };
+    const resizes: Resizes = {
+      holdResizes: () => (isHeld = true),
+      releaseResizes: () => {
+        isHeld = false;
+        for (const deliver of held.splice(0)) deliver();
+      },
+    };
+    Object.assign(window, resizes);
+  }, isHeldAtFirst);
+
+const releaseResizes = (page: Page) => page.evaluate(() => (window as unknown as Resizes).releaseResizes());
+
+/** Whether each chart is as wide as its card. */
+const chartsFit = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll(".plot")].every(
+      (plot) => Math.abs(plot.querySelector("svg")!.width.baseVal.value - plot.getBoundingClientRect().width) < 0.5,
+    ),
+  );
+
+for (const width of [320, 390]) {
+  test(`F09: a chart does not make the page wider before its new width is known, opened at ${width} px`, async ({ page, backend }) => {
+    await controlResizes(page, true);
+    await page.setViewportSize({ width, height: 844 });
+    const metrics = page.getByRole("region", { name: "Trend" }); // only that screen has it
+    for (const [path, part] of [["", page.locator("main")], ["metrics", metrics]] as const) {
+      await page.goto(`${backend.url}#/${path}`);
+      const chart = part.locator(".plot svg").first();
+      await expect(chart).toBeVisible();
+      await expect(chart).toHaveAttribute("width", "640"); // the width before it is measured
+      await expectToFit(page, width, `${path} at ${width}`);
+    }
+    await releaseResizes(page);
+    await expect.poll(() => chartsFit(page)).toBe(true);
+  });
+
+  test(`F09: a chart does not make the page wider before its new width is known, narrowed to ${width} px`, async ({ page, backend }) => {
+    await controlResizes(page, false);
+    await page.goto(`${backend.url}#/metrics`);
+    const chart = page.locator(".plot svg").first();
+    const tooltip = page.locator(".plot").first().getByRole("status");
+    // A chosen point has a tooltip, which is placed by the width too.
+    await expect(page.getByTestId("line").first()).toHaveAttribute("d", /L/);
+    await chart.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(tooltip).toBeVisible();
+    await expect.poll(() => chartsFit(page)).toBe(true);
+
+    await page.evaluate(() => (window as unknown as Resizes).holdResizes());
+    const before = await chart.getAttribute("width");
+    await page.setViewportSize({ width, height: 844 });
+    await expectToFit(page, width, `narrowed to ${width}`);
+    await expect(chart).toHaveAttribute("width", before!); // the page has not heard of the new width
+
+    await releaseResizes(page);
+    await expect.poll(() => chartsFit(page)).toBe(true);
+    // The tooltip is at its point again.
+    const off = await page.locator(".plot").first().evaluate((plot) => {
+      const tip = plot.querySelector<HTMLElement>(".tooltip")!;
+      const margin = parseFloat(getComputedStyle(tip).marginLeft);
+      return Math.abs(tip.offsetLeft - margin - plot.querySelector("circle")!.cx.baseVal.value);
+    });
+    expect(off).toBeLessThanOrEqual(1);
+  });
+}
 
 for (const locale of ["en-US", "ja-JP"]) {
   test.describe(`on a narrow screen, ${locale}`, () => {
