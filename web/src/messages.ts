@@ -28,6 +28,7 @@ export interface Help {
   intro: string[];
   contents: string;
   open: (screen: string) => string;
+  picture: { alt: (screen: string) => string; caption: string };
   headings: { values: string; reading: string; table: string; sees: string; means: string; next: string };
   screens: Record<"overview" | "metrics" | "threads" | "history" | "boot" | "trace", HelpScreen>;
   /** More about each kind of metrics, after its short texts in about. */
@@ -48,6 +49,11 @@ function helpEn(t: Messages): Help {
     ],
     contents: "Screens",
     open: (screen) => `Open the ${screen} screen`,
+    picture: {
+      alt: (screen) => `The ${screen} screen with the values of a demo`,
+      caption:
+        "The demo “pipeline” in the simulator QEMU, not the performance of real hardware. The numbers are those under “Values”. What has no number did not come up in this demo.",
+    },
     headings: {
       values: "Values",
       reading: "How to read them",
@@ -644,6 +650,11 @@ function helpJa(t: Messages): Help {
     ],
     contents: "画面の一覧",
     open: (screen) => `${screen}の画面を開く`,
+    picture: {
+      alt: (screen) => `デモの値を表示した、${screen}の画面`,
+      caption:
+        "シミュレーターのQEMUで動かしたデモ「pipeline」の画面です。実機の性能ではありません。番号は、下の「値の意味」の番号です。番号のない項目は、このデモでは起きなかったものです。",
+    },
     headings: {
       values: "値の意味",
       reading: "値の見方",

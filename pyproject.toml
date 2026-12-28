@@ -19,3 +19,7 @@ python_version = "3.12"
 platform = "linux"
 check_untyped_defs = true
 disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = "PIL" # Only scripts/to_webp.py needs Pillow, which the CI does not have.
+ignore_missing_imports = true

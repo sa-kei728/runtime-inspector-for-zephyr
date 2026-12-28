@@ -42,6 +42,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   return <Context value={{ language, t: MESSAGES[language], choose }}>{children}</Context>;
 }
 
+export const useLanguage = () => useContext(Context).language;
+
 /** The texts in the language of the page. */
 export const useText = () => useContext(Context).t;
 
