@@ -16,7 +16,7 @@
 
 - `CONFIG_ZRI_BOOT`で有効にする。通信を担うAgentとは独立した部品にする。
 - 初期化処理の開始と終了、`main()`への到達をリンカーの`--wrap`で捉える([D-010](../decisions.md))。Zephyrのトレース機能(`CONFIG_TRACING_USER`または`CONFIG_TRACING_CTF`)を有効にしたビルドで動く。
-- 時刻、処理、レベル、戻り値をRAMに記録する。件数の上限は`CONFIG_ZRI_BOOT_RECORDS`(既定は64)。超えた分は件数だけを数える。
+- 時刻、処理、レベル、戻り値をRAMに記録する。件数の上限は[`CONFIG_ZRI_BOOT_RECORDS`](../ja/interfaces/target.md#起動の記録)。超えた分は件数だけを数える。
 - アプリは、利用可能になった時点で、スレッドから`zri_app_ready()`を1回呼ぶ。`CONFIG_ZRI_BOOT`が無効なら何もしない。
 - 時刻を信頼できない処理には、時刻を付けずに送る([D-011](../decisions.md))。
 - 時刻は起動からのサイクル数で、32ビットを超えても数え続ける([D-079](../decisions.md))。64ビットのカウンターがあるタイマー(`CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER`)では`k_cycle_get_64()`を使う。ないタイマーでは、`k_cycle_get_32()`が一周した回数を、稼働時間(`k_uptime_ticks()`)から求める。

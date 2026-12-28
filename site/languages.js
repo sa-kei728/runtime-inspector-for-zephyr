@@ -6,7 +6,7 @@ const ONLY_JAPANESE = ["docs/{requirements,architecture,decisions,e2e,rules,STAT
 
 /** The files of each language. A document that exists in one language only is in both, with that in its menu. */
 export const DOCUMENTS = {
-  en: ["README.md", "docs/{board,host,demos,tools,harness}.md", "docs/guide/*.md", ...ONLY_ENGLISH, ...ONLY_JAPANESE],
+  en: ["README.md", "docs/{board,host,demos,tools,harness}.md", "docs/guide/*.md", "docs/interfaces/*.md", ...ONLY_ENGLISH, ...ONLY_JAPANESE],
   ja: ["README.ja.md", "docs/ja/**/*.md", ...ONLY_ENGLISH, ...ONLY_JAPANESE],
 };
 

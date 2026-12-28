@@ -57,7 +57,7 @@ west build -d ~/zri-try -t run
 ```
 
 - **The board needs a network and memory.** On `qemu_x86` and `native_sim`, the snippet sets up the network. On another board, your application must have a working IPv4 connection, or you add [its settings](#connect-it-to-the-network), in a file that you name with `-DEXTRA_CONF_FILE=<file>`. The network of Zephyr also needs a source of random numbers. See [what it costs](#what-it-costs) for the memory.
-- **To leave something out,** set it to `n` in your `prj.conf`, such as `CONFIG_ZRI_THREADS=n`. For the trace, add `-DCONFIG_ZRI_TRACE=n` to the build command.
+- **To leave something out,** set it to `n` in your `prj.conf`, such as `CONFIG_ZRI_THREADS=n`. For the trace, add `-DCONFIG_TRACING_BACKEND_RAM=y` to the build command instead: [`=n` does not turn it off](interfaces/target.md#leave-a-part-out).
 - The snippet chooses the CTF format for Zephyr's tracing. If your application uses another one, such as SystemView, that one is off in this build.
 
 ### Tell it more
@@ -112,7 +112,7 @@ The snippet has all of this. Set it yourself when you want only a part. Each par
 | Your own counters, and those of the drivers | `CONFIG_STATS=y`, and `CONFIG_STATS_NAMES=y` for their names. Register them with Zephyr's [statistics module](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.1/include/zephyr/stats/stats.h) |
 | Network | `CONFIG_NET_STATISTICS=y`, `CONFIG_NET_STATISTICS_USER_API=y` |
 
-The [prj.conf](../target/app/prj.conf) of the demo turns on everything, and [Kconfig](../target/Kconfig) describes every setting of the module.
+The [prj.conf](../target/app/prj.conf) of the demo turns on everything, and [the list of settings](interfaces/target.md#settings) has every setting of the module, with its default and range.
 
 ### If a thread never pauses
 

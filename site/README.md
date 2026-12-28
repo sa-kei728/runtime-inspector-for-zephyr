@@ -33,7 +33,7 @@ Before the first `npm test`, install the browser with `npx playwright install ch
 
 ## Change it
 
-- **A new document** in `docs/features/`, `docs/decisions/`, `docs/guide/`, `docs/ja/guide/`, or `docs/releases/` appears in its menu by itself. Add any other to [languages.js](languages.js) and to the menus in [sidebars/](sidebars/). The test fails when a document is in no menu.
+- **A new document** in `docs/features/`, `docs/decisions/`, `docs/guide/`, `docs/ja/guide/`, `docs/interfaces/`, `docs/ja/interfaces/`, or `docs/releases/` appears in its menu by itself. Add any other to [languages.js](languages.js) and to the menus in [sidebars/](sidebars/). The test fails when a document is in no menu.
 - **A link to a file that is not a document**, such as source code, leads to GitHub.
 - **A package without a license text** stops the build. Take the text from the source of the package, and add it to [licenses/](licenses/) with a line that says where it is from.
 
