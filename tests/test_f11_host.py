@@ -91,6 +91,8 @@ class ChoiceTest(ServeTest):
         client = self.accept(boot_messages() + report(500, reads=5))  # so that there is a gap
         backend.wait_for("target", lambda target: target["uptime_ms"] == 500)
         self.assertEqual(len(backend.get("target")[1]["gaps"]), 1)
+        # The Backend shows the beat before the history has it, and leaving the Target first would not save it.
+        self.runs(backend, count=2)
 
         target = self.choose(backend, self.other_port)
         self.assertEqual(
@@ -101,7 +103,8 @@ class ChoiceTest(ServeTest):
         for name in ("boot", "threads", "metrics"):
             self.assertEqual(backend.get(name)[0], 503)
         self.assert_connection_ended(client)
-        self.assertFalse(any(run["goes_on"] for run in self.runs(backend, count=2)))
+        # The history learns that the run has ended only after the Backend has answered the choice.
+        backend.wait_for("history", lambda history: [r["goes_on"] for r in history["runs"]] == [False, False])
 
         self.accept_other(HELLO.replace(b"0.1.0", b"0.2.0") + report(9000, reads=70))
         target = backend.wait_for("target", lambda target: target["uptime_ms"] == 9000)
