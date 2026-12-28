@@ -15,13 +15,14 @@
 #include <zephyr/kernel.h>
 #include <zephyr/stats/stats.h>
 
-#define PERIOD_MS 100
+#define PERIOD_MS     100
 #define MESSAGE_BYTES 40
-#define ERROR_EVERY 5 /* messages */
+#define ERROR_EVERY   5 /* messages */
 
-/* So that the demo itself goes on: at this depth, the stack is nearly full, but does not overflow. */
+/* So that the demo itself goes on: at this depth, the stack is nearly full, but does not overflow.
+ */
 #define DEEPEST_MESSAGE 14
-#define DEPTH_LIMIT 4 /* of the version without the mistakes */
+#define DEPTH_LIMIT     4 /* of the version without the mistakes */
 
 STATS_SECT_START(messages)
 STATS_SECT_ENTRY32(handled)
@@ -52,7 +53,8 @@ static __noinline uint32_t read_nested(uint32_t depth)
 
 static void handle(uint32_t number)
 {
-	uint32_t depth = MIN(1 + k_uptime_seconds() / CONFIG_LEAK_SECONDS_PER_LEVEL, DEEPEST_MESSAGE);
+	uint32_t depth =
+		MIN(1 + k_uptime_seconds() / CONFIG_LEAK_SECONDS_PER_LEVEL, DEEPEST_MESSAGE);
 	void *message = k_heap_alloc(&messages_heap, MESSAGE_BYTES, K_NO_WAIT);
 
 	if (message == NULL) {

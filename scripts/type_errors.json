@@ -1,0 +1,132 @@
+{
+  "host/zri/__main__.py": {
+    "name-defined": 5,
+    "no-untyped-def": 36,
+    "union-attr": 1
+  },
+  "host/zri/api.py": {
+    "arg-type": 2,
+    "attr-defined": 10,
+    "call-arg": 1,
+    "index": 4,
+    "misc": 2,
+    "no-untyped-def": 19,
+    "return-value": 1,
+    "union-attr": 2
+  },
+  "host/zri/backend.py": {
+    "arg-type": 2,
+    "assignment": 2,
+    "attr-defined": 1,
+    "call-arg": 1,
+    "no-untyped-def": 20,
+    "type-var": 2,
+    "union-attr": 11
+  },
+  "host/zri/boot.py": {
+    "no-untyped-def": 3
+  },
+  "host/zri/compare.py": {
+    "arg-type": 1,
+    "no-untyped-def": 10,
+    "operator": 1,
+    "return-value": 2,
+    "var-annotated": 1
+  },
+  "host/zri/compare_usage.py": {
+    "no-untyped-def": 7,
+    "return-value": 1,
+    "var-annotated": 4
+  },
+  "host/zri/completion.py": {
+    "no-untyped-def": 10
+  },
+  "host/zri/connection.py": {
+    "no-untyped-def": 2
+  },
+  "host/zri/elf.py": {
+    "no-untyped-def": 6
+  },
+  "host/zri/falling.py": {
+    "assignment": 1,
+    "no-untyped-def": 9,
+    "union-attr": 1,
+    "var-annotated": 2
+  },
+  "host/zri/history.py": {
+    "assignment": 2,
+    "attr-defined": 2,
+    "list-item": 1,
+    "no-untyped-def": 13,
+    "var-annotated": 2
+  },
+  "host/zri/intervals.py": {
+    "no-untyped-def": 5,
+    "var-annotated": 1
+  },
+  "host/zri/measurement.py": {
+    "no-untyped-def": 1,
+    "union-attr": 1
+  },
+  "host/zri/metrics.py": {
+    "assignment": 2,
+    "no-untyped-def": 13,
+    "var-annotated": 2
+  },
+  "host/zri/protocol.py": {
+    "no-untyped-def": 19,
+    "union-attr": 13
+  },
+  "host/zri/reason.py": {
+    "attr-defined": 7,
+    "no-untyped-def": 2
+  },
+  "host/zri/result_file.py": {
+    "attr-defined": 1,
+    "no-untyped-def": 9
+  },
+  "host/zri/server.py": {
+    "assignment": 1,
+    "attr-defined": 8,
+    "misc": 1,
+    "no-untyped-def": 11
+  },
+  "host/zri/threads.py": {
+    "no-untyped-def": 3
+  },
+  "host/zri/usage.py": {
+    "arg-type": 3,
+    "list-item": 2,
+    "misc": 1,
+    "no-untyped-def": 2,
+    "operator": 3,
+    "union-attr": 7,
+    "var-annotated": 1
+  },
+  "host/zri/zephyr_tree.py": {
+    "arg-type": 2,
+    "no-untyped-def": 3,
+    "union-attr": 2
+  },
+  "scripts/check_docs.py": {
+    "arg-type": 1,
+    "assignment": 1,
+    "no-untyped-def": 17,
+    "union-attr": 1,
+    "var-annotated": 3
+  },
+  "scripts/make_deb.py": {
+    "arg-type": 1,
+    "no-untyped-def": 2
+  },
+  "scripts/make_release.py": {
+    "no-untyped-def": 1
+  },
+  "scripts/release_notes.py": {
+    "no-untyped-def": 4,
+    "union-attr": 1
+  },
+  "scripts/what_to_test.py": {
+    "no-untyped-def": 6
+  }
+}

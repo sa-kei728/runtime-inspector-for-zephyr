@@ -1,5 +1,6 @@
 /*
- * A thread controls a motor every 10 ms. Another one saves a record every 100 ms, which takes 15 ms.
+ * A thread controls a motor every 10 ms. Another one saves a record every 100 ms, which takes 15
+ * ms.
  *
  * The mistake: the one that saves has the higher priority, so the motor has to wait for it.
  * CONFIG_LATE_FIXED=y builds it without the mistake.
@@ -11,12 +12,12 @@
 #include <zephyr/stats/stats.h>
 
 #define CONTROL_PERIOD_MS 10
-#define CONTROL_US 1000
-#define SAVE_PERIOD_MS 100
-#define SAVE_US 15000
+#define CONTROL_US        1000
+#define SAVE_PERIOD_MS    100
+#define SAVE_US           15000
 
 #define CONTROL_PRIORITY 5
-#define SAVE_PRIORITY (IS_ENABLED(CONFIG_LATE_FIXED) ? 6 : 4) /* a lower number goes first */
+#define SAVE_PRIORITY    (IS_ENABLED(CONFIG_LATE_FIXED) ? 6 : 4) /* a lower number goes first */
 
 STATS_SECT_START(motor)
 STATS_SECT_ENTRY32(controlled)
@@ -58,7 +59,8 @@ static void save(void *p1, void *p2, void *p3)
 	}
 }
 
-K_THREAD_DEFINE(control_thread, 1024, control, NULL, NULL, NULL, CONTROL_PRIORITY, 0, K_TICKS_FOREVER);
+K_THREAD_DEFINE(control_thread, 1024, control, NULL, NULL, NULL, CONTROL_PRIORITY, 0,
+		K_TICKS_FOREVER);
 K_THREAD_DEFINE(save_thread, 1024, save, NULL, NULL, NULL, SAVE_PRIORITY, 0, K_TICKS_FOREVER);
 
 int main(void)

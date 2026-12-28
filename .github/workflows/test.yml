@@ -58,6 +58,29 @@ jobs:
       # There is no Zephyr here, so this skips the Target tests. The other job runs them.
       - run: python3 -m unittest discover tests
 
+  code:
+    name: Code
+    needs: choose
+    if: needs.choose.outputs.tests == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Only the rules for C. The same version as in .github/actions/zephyr/action.yml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: zephyrproject-rtos/zephyr
+          ref: v4.5.1
+          path: build/zephyr
+          sparse-checkout: scripts/checkpatch
+      - run: |
+          python3 -m venv build/venv
+          build/venv/bin/pip install -r scripts/requirements.txt
+          PATH="$PWD/build/venv/bin:$PATH" ZEPHYR_WORKSPACE="$PWD/build" python3 scripts/check_code.py
+
   web:
     name: Dashboard
     needs: choose
@@ -78,6 +101,7 @@ jobs:
           node-version: 26
       - run: npm ci
       - run: npm run check
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
@@ -126,7 +150,7 @@ jobs:
   # The rules of main ask for this one, so that the jobs above can change without a change of the settings.
   all:
     name: All checks
-    needs: [choose, host, web, target]
+    needs: [choose, host, code, web, target]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -134,13 +158,14 @@ jobs:
       - run: |
           echo "$TESTS: $RESULTS"
           case "$TESTS" in
-            all) test "$RESULTS" = "success success success success" ;;
-            documents) test "$RESULTS" = "success success skipped skipped" ;;
-            none) test "$RESULTS" = "success skipped skipped skipped" ;;
+            all) test "$RESULTS" = "success success success success success" ;;
+            documents) test "$RESULTS" = "success success skipped skipped skipped" ;;
+            none) test "$RESULTS" = "success skipped skipped skipped skipped" ;;
             *) false ;;
           esac
         env:
           TESTS: ${{ needs.choose.outputs.tests }}
           # Not needs.*.result, which gives no order that GitHub promises.
           RESULTS: >-
-            ${{ needs.choose.result }} ${{ needs.host.result }} ${{ needs.web.result }} ${{ needs.target.result }}
+            ${{ needs.choose.result }} ${{ needs.host.result }} ${{ needs.code.result }} ${{ needs.web.result }}
+            ${{ needs.target.result }}

@@ -97,6 +97,8 @@ Windowsでは、フォルダーをWindows側に置いたまま編集し、**ビ�
 
 issueのない作業だけを、新しいものを上にして、1回につき1、2行で書きます。issueのある作業は、issueとプルリクエストに残ります([ルール](rules.md#変更の記録))。
 
+- 2026-12-28: [コードの保守のルール](rules.md#14-コードの保守)と、型、複雑度、書式の検査を加えた([D-180](decisions/D-180.md))。残りは[#177](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/177)から[#179](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/179)で進める。
+- 2026-12-28: どのAIが何をしているかと、利用者の返事待ちを、ラベル`agent:chat`と`needs:user`で示すことを、[ルール](rules.md#誰が何をしているか)に加えた([D-184](decisions/D-184.md))。
 - 2026-12-28: `v0.9.0`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。
 - 2026-12-28: 起動中に32ビットのカウンターが一周しても、`zri boot`が正しい時間を表示するようにした([F02](features/F02-boot-time.md)のF02-9、[D-079](decisions.md)、[issue #123](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/123))。`native_sim`で確かめ、実機では未確認。
 - 2026-12-28: `v0.8.1`をプレリリースとして公開した。クイックスタートの版を変え、公開した`.deb`のファイルとタグからビルドしたFWで、手順どおりに動くことを確かめた。`.deb`のインストールは、GitHub Actionsのコンテナーだけで確かめた。

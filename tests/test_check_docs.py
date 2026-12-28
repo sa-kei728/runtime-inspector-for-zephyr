@@ -200,7 +200,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assert_tables("| a | b |\n| 1 | 2 |\n", (1, no_start))
         self.assert_tables("|---|---|\n| 1 | 2 |\n", (1, no_start))
         self.assert_tables("| a | b |\n\n|---|---|\n| 1 | 2 |\n", (1, no_start), (3, no_start))
-        self.assert_tables(f"- item\n\n  | a |\n\n> | b |\n", (3, no_start), (5, no_start))
+        self.assert_tables("- item\n\n  | a |\n\n> | b |\n", (3, no_start), (5, no_start))
 
     def test_row_with_another_number_of_columns(self):
         table = "| a | b |\n|---|---|\n"
@@ -210,7 +210,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assert_tables(f"{table}text right after the table\n", (3, one))
         self.assert_tables("a | b\n--|--\n1 | 2 | 3\n", (3, three))
         self.assert_tables("> | a | b |\n> |---|---|\n> | 1 |\n", (3, one))
-        self.assert_tables(f"- item\n\n      {'| a | b |'}\n\n1. item\n\n   | a | b |\n   |:--|--:|\n   | 1 |\n", (9, one))
+        self.assert_tables("- item\n\n      {'| a | b |'}\n\n1. item\n\n   | a | b |\n   |:--|--:|\n   | 1 |\n", (9, one))
         # GitHub splits a cell at | even in code, and drops the value that is left over.
         self.assert_tables(f"{table}| `x|y` | 2 |\n", (3, three))
 
