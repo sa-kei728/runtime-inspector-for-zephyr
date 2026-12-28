@@ -8,7 +8,7 @@ What programs and people outside this repository rely on, and what two parts tha
 |---|---|
 | `cli.md` | The commands of `zri`, their arguments, and their exit codes |
 | `http-api.md` | The HTTP API of `zri serve` |
-| `protocol.md` | What the host and the firmware send to each other |
+| [protocol.md](protocol.md) | What the host and the firmware send to each other |
 | `files.md` | The files that the host saves |
 | [target.md](target.md) | The C functions that an application calls, and the `CONFIG_ZRI_` settings |
 

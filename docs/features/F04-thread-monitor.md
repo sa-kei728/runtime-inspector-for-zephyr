@@ -23,17 +23,7 @@
 
 ### メッセージ
 
-`proto`を4に上げる(現在の値は[F01](F01-connection.md)を参照)。Agentは、最初の`beat`の前と、それぞれの`beat`の直後に次を送る。`CONFIG_ZRI_THREADS`が無効なら送らない。
-
-```json
-{"type": "threads", "cycles": 200944347, "records": 9, "lost": 0}
-{"type": "thread", "id": 1218700, "name": "main", "prio": 0, "cycles": 623925, "stack": 1024, "used": 684}
-```
-
-- `thread`は`records`件続く。
-- `threads`の`cycles`は、アイドルを含む全スレッドの累計。`thread`の`cycles`は、そのスレッドの累計。どちらも64ビット。
-- 名前のないスレッドの`name`は`null`。名前に含まれる`"`、`\`、ASCIIの表示できる文字以外は、`?`に置き換える。
-- スタックの使用量を測れない場合、`used`は`null`。スタックの保護機能により、Agentが自分自身のスタックを読めないCPUがある。
+`proto`を4に上げる(現在の値は[F01](F01-connection.md)を参照)。Agentは、最初の`beat`の前と、それぞれの`beat`の直後に、`threads`と`thread`を送る。`CONFIG_ZRI_THREADS`が無効なら送らない。項目と、名前の文字の置き換えは[通信の仕様](../ja/interfaces/protocol.md#threads)にある。スタックの保護機能により、Agentが自分自身のスタックを読めないCPUがあるので、使用量は「測れない」と送れるようにする。
 
 ### Host
 

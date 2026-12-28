@@ -24,27 +24,9 @@
 
 ### メッセージ
 
-`proto`を5に上げる(現在の値は[F01](F01-connection.md)を参照)。`hello`に`trace_buffer`を加える。値はバッファのバイト数で、`CONFIG_ZRI_TRACE`が無効なら`null`。
+`proto`を5に上げる(現在の値は[F01](F01-connection.md)を参照)。`hello`に、トレースのバッファの大きさ`trace_buffer`を加える。Hostは記録する時間を指定して記録を頼み、Targetは記録を止めてから`trace`とCTFのデータを送る。HostからTargetに送るのは、この依頼だけ。依頼の書き方、項目、時間の上限は[通信の仕様](../ja/interfaces/protocol.md#記録の依頼)にある。
 
-```json
-{"type": "hello", "proto": 7, "fw": "0.1.0", "board": "qemu_x86", "zephyr": "4.5.1", "trace_buffer": 16384, "build": "24f544cc8e0c8f11fec2f0be214f471bcadd6535"}
-```
-
-Hostは、記録する時間をミリ秒で書いた次の1行を送って記録を頼む。HostからTargetに送るメッセージはこれだけ。
-
-```text
-trace 1000
-```
-
-Agentは、最初の`beat`を待つ間から、この依頼を受け付ける。記録中は`beat`などを送らない。終わると次の1行を送り、続けてCTFのデータを`bytes`バイトそのまま送る。その後は、通常の`beat`に戻る。
-
-```json
-{"type": "trace", "bytes": 16370, "lost": 538, "address": 20}
-```
-
-- `lost`は、バッファが満杯になってから捨てたイベントの件数。
-- `address`は、CTFのイベントに入るネットワークアドレスの長さ(バイト)。
-- 形式の正しくない依頼は無視する。時間は1から600000まで。
+Agentは、最初の`beat`を待つ間から依頼を受け付ける。記録中は`beat`などを送らず、記録を送った後は、通常の`beat`に戻る。形式の正しくない依頼は無視する。
 
 ### Host
 

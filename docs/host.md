@@ -255,7 +255,7 @@ curl http://127.0.0.1:8243/api/metrics
 |---|---|
 | The connection is refused, there is no answer, or there is no address for the name | The message says what to check. The [board side](board.md#connect-it-to-the-network) says which address to use |
 | The target has sent nothing for 10 s | Does another command or `serve` use the target? It serves one host at a time. Or does [a thread never pause](board.md#if-a-thread-never-pauses)? |
-| The target uses another protocol | The firmware and the host have different versions. [Use the same](#install) |
+| The target uses another protocol | The firmware and the host have different versions. [Use the same](#install). The [protocol](interfaces/protocol.md) says what the two send |
 | Addresses instead of names, and a warning about the ELF file | The file is not from the build that runs. After each build, flash or start the new firmware, and give `--elf` its file |
 | The firmware does not report something | The message names the setting. See [what to report](board.md#choose-what-to-report) |
 | The page says that this copy has no dashboard | You use a clone. Build the page, or use a release |

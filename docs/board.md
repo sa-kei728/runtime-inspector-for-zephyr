@@ -130,7 +130,7 @@ On FRDM-MCXN947, everything together adds 33,308 bytes of ROM and 26,344 bytes o
 
 ## Connect it to the network
 
-The firmware waits for the host on TCP port 4243, over IPv4. Change the port with `CONFIG_ZRI_AGENT_TCP_PORT`. It serves one host at a time.
+The firmware waits for the host on TCP port 4243, over IPv4. Change the port with `CONFIG_ZRI_AGENT_TCP_PORT`. It serves one host at a time. The [protocol](interfaces/protocol.md) lists everything that is sent over this connection.
 
 | Where it runs | Network | Address for the host |
 |---|---|---|
