@@ -224,4 +224,4 @@ docs/      文書
 scripts/   開発用スクリプト。配布用のzipと.debも作る
 ```
 
-TargetとHostの間のメッセージは[通信の仕様](ja/interfaces/protocol.md)にまとめています。バックエンドのAPIは[F08](features/F08-backend.md)で決めています。保存するファイルの形式は[F03](features/F03-compare.md)、[F05](features/F05-scheduling.md)、[F10](features/F10-history.md)で決めています。
+TargetとHostの間のメッセージは[通信の仕様](ja/interfaces/protocol.md)にまとめています。バックエンドのAPIは[F08](features/F08-backend.md)で決めています。保存するファイルは[保存するファイルの仕様](ja/interfaces/files.md)にまとめています。

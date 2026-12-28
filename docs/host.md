@@ -83,7 +83,7 @@ When the free memory of a heap or a memory slab keeps falling and does not come 
 
 The file is `~/.local/share/zri/history.sqlite`, or `%LOCALAPPDATA%\zri\history.sqlite` on Windows. It grows up to 1 GB, which is about 30 days of the demo, and then the oldest data is deleted. Change this with `--history` and `--history-limit`, or turn it off with `--no-history`.
 
-A newer version of zri can use the history and the saved boots of an older one, but an older one may refuse those of a newer one.
+A newer version of zri can use the history and the saved boots of an older one, but an older one may refuse those of a newer one. [Files that the host saves](interfaces/files.md) lists every file and what is in it.
 
 ## Commands
 

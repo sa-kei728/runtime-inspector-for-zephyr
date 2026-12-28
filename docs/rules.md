@@ -338,7 +338,6 @@ cd web && npm run lint
 |---|---|---|---|
 | `zri`のコマンド、引数、終了コード | `cli.md` | [F01](features/F01-connection.md)から[F05](features/F05-scheduling.md)、[F07](features/F07-standard-metrics.md)、[F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F17](features/F17-package.md)、[F18](features/F18-compare-usage.md) | `host/zri/__main__.py` |
 | `zri serve`のHTTP API | `http-api.md` | [F08](features/F08-backend.md)、[F10](features/F10-history.md)、[F11](features/F11-target-choice.md)、[F18](features/F18-compare-usage.md)、[F19](features/F19-memory-warning.md)、[F20](features/F20-language.md) | `host/zri/server.py`、`host/zri/api.py`、`web/src/api.ts` |
-| 保存するファイル | `files.md` | [F03](features/F03-compare.md)、[F05](features/F05-scheduling.md)、[F10](features/F10-history.md)、[F18](features/F18-compare-usage.md) | `host/zri/result_file.py`ほか |
 
 ### 前からある例外
 
