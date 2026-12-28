@@ -6,6 +6,7 @@ import { useAnswer } from "./dashboard.ts";
 import { FileField } from "./file.tsx";
 import { ms, number, UNKNOWN } from "./format.ts";
 import { useText } from "./language.tsx";
+import { COMPARE_LIMITS } from "./limits.ts";
 import { say, type Messages } from "./messages.ts";
 import { Missing } from "./screens.tsx";
 import { isUsage, UsageView } from "./usage.tsx";
@@ -183,23 +184,23 @@ export function CompareCard({ running }: { running: Boot | null }) {
         {needsFile && <FileField label={t.compare.new} name="new" />}
         <label>
           {ofUsage ? t.compare.allowMemory : t.compare.allowTime}{" "}
-          <input type="number" name="percent" min="0" step="any" defaultValue="10" required />
+          <input type="number" name="percent" min="0" step="any" defaultValue={COMPARE_LIMITS.percent} required />
           {t.compare.or}
         </label>
         {ofUsage ? (
           <>
             <label>
-              <input type="number" name="bytes" aria-label={t.compare.bytes} min="0" step="any" defaultValue="128" required />{" "}
+              <input type="number" name="bytes" aria-label={t.compare.bytes} min="0" step="any" defaultValue={COMPARE_LIMITS.bytes} required />{" "}
               {t.compare.bytesAnd}
             </label>
             <label>
-              {t.compare.cpuBy} <input type="number" name="cpu" min="0" step="any" defaultValue="1" required />{" "}
+              {t.compare.cpuBy} <input type="number" name="cpu" min="0" step="any" defaultValue={COMPARE_LIMITS.cpu} required />{" "}
               {t.compare.points}
             </label>
           </>
         ) : (
           <label>
-            <input type="number" name="ms" aria-label={t.compare.ms} min="0" step="any" defaultValue="1" required /> ms
+            <input type="number" name="ms" aria-label={t.compare.ms} min="0" step="any" defaultValue={COMPARE_LIMITS.ms} required /> ms
           </label>
         )}
         <button type="submit">{t.compare.compare}</button>

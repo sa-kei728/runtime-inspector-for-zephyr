@@ -30,6 +30,7 @@
 | [F18](features/F18-compare-usage.md) | 使用量の比較 | 完了 |
 | [F19](features/F19-memory-warning.md) | 減り続けるメモリの警告 | 完了 |
 | [F20](features/F20-language.md) | WebUIの日本語と英語 | 完了 |
+| [F21](features/F21-help.md) | WebUIのヘルプのページ | 完了 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 
@@ -48,6 +49,8 @@
 [F19](features/F19-memory-warning.md)(減り続けるメモリの警告)も、履歴を含めて済み、`v0.8.1`で公開した。判定の数値は仮で、F06で決め直す。
 
 [F20](features/F20-language.md)(WebUIを日本語と英語で使う)は、まだ公開していない。READMEなどの画面の画像は、言語の切り替えが加わる前のものなので、次のリリースまでに撮り直す。
+
+[F21](features/F21-help.md)(WebUIのヘルプのページ)も、まだ公開していない。画面の画像には、メニューの**Help**と、各画面のヘルプへのリンクがないので、撮り直すときに合わせる。
 
 残りは、次のとおり。
 

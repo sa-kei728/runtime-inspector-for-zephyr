@@ -5,10 +5,10 @@ import type { Dashboard } from "./dashboard.ts";
 import { bytes, change, clock, moment, number, percent, shareOf, sizeOf } from "./format.ts";
 import { keyOf, pointsOf } from "./history.ts";
 import { useText } from "./language.tsx";
+import { STACK_LIMIT } from "./limits.ts";
 import { en, say, type Messages } from "./messages.ts";
 import type { Range } from "./plot.ts";
 
-const STACK_LIMIT = 80; // percent, as in the threads command
 const PERCENT: Range = [0, 100];
 
 export function Overview({ dashboard }: { dashboard: Dashboard }) {

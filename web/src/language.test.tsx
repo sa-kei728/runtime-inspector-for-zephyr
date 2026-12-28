@@ -86,6 +86,9 @@ const KEPT_WORDS = [
   "uart_init", "uart@40", "fast_init", "slow_init", "PRE_KERNEL_1", "POST_KERNEL", "history.sqlite",
   // words of Japanese, and the error of the operating system in the sample data
   "IP", "PC", "timed out",
+  // names, commands, and terms that the help writes
+  "native_sim", "QEMU", "zephyr.elf", "Agent", "zri", "intervals", "k_malloc()", "STATS", "MetaIRQ",
+  "EARLY", "PRE_KERNEL_2", "APPLICATION", "SMP", "--history", "--save", "trace",
   // options and units
   "--elf", "--zephyr", "points", "bytes", "MB", "ms", "min", "s", "B", "h", "d",
 ]; // prettier-ignore
@@ -112,7 +115,7 @@ test("F20-2, F20-3: all screens are in Japanese, with names, settings, and units
   const states = [full(), receive(START, answers(0), NOON)];
   states.push(receive(START, answers(0, 0, { address: null, state: "no_target", firmware: null, uptime_ms: null }), NOON));
   for (const state of states) {
-    for (const path of SCREENS) {
+    for (const path of [...SCREENS, "#/help"]) {
       window.location.hash = path;
       const { container } = inJapanese(<Page dashboard={state} />);
       expect(englishIn(container), path).toEqual([]);
@@ -319,24 +322,26 @@ test("F20-9: answers of zri serve keep their reasons on the way to the page", as
 });
 
 /** Every text of one language, by where it is. Those with values get names in place of them. */
-function textsOf(value: unknown, path = ""): [string, string][] {
+function textsOf(value: unknown, messages: typeof en, path = ""): [string, string][] {
   if (typeof value === "string") return [[path, value]];
   if (typeof value === "function") {
     if (path === "reason") return [];
-    const given = path === "usage.lacking" ? [["<a>", "<b>"]] : ["<a>", "<b>", "<c>", "<d>"];
-    return textsOf((value as (...values: unknown[]) => unknown)(...given), path);
+    // The help takes the texts, so that it can write the words of the screens.
+    const given =
+      path === "help" ? [messages] : path === "usage.lacking" ? [["<a>", "<b>"]] : ["<a>", "<b>", "<c>", "<d>"];
+    return textsOf((value as (...values: unknown[]) => unknown)(...given), messages, path);
   }
-  return Object.entries(value as object).flatMap(([key, item]) => textsOf(item, path ? `${path}.${key}` : key));
+  return Object.entries(value as object).flatMap(([key, item]) => textsOf(item, messages, path ? `${path}.${key}` : key));
 }
 
 test("F20-12: each text is there in both languages", () => {
-  const paths = (messages: object) => textsOf(messages).map(([path]) => path);
+  const paths = (messages: typeof en) => textsOf(messages, messages).map(([path]) => path);
   expect(paths(ja)).toEqual(paths(en));
 });
 
 test("F20-4: the same thing is written in the same way on all screens", () => {
   const sample = Object.fromEntries(kinds().flatMap(([, names]) => names.map((name) => [name, "x"])));
-  const texts = [...textsOf(ja).map(([, text]) => text), ...Object.values(JAPANESE_REASONS).map((say) => say(sample))];
+  const texts = [...textsOf(ja, ja).map(([, text]) => text), ...Object.values(JAPANESE_REASONS).map((say) => say(sample))];
   // Each of these has one way of writing, which docs/features/F20-language.md lists.
   const other =
     /ターゲット|ファームウ[ェエ]ア|メモリー|ドライバ(?!ー)|ブラウザ(?!ー)|バッファ(?!ー)|サーバ|エージェント|ホスト/;
