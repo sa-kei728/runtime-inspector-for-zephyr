@@ -6,7 +6,7 @@
 
 | 文書 | 説明するもの |
 |---|---|
-| `cli.md` | `zri`のコマンド、引数、終了コード |
+| [cli.md](cli.md) | `zri`のコマンド、引数、終了コード |
 | `http-api.md` | `zri serve`のHTTP API |
 | [protocol.md](protocol.md) | HostとFWが送り合うもの |
 | `files.md` | Hostが保存するファイル |
