@@ -22,6 +22,11 @@ export default defineConfig(
   { files: ["src/**"], extends: [hooks.configs.flat.recommended] },
   {
     files: ["screenshots.mjs"],
-    languageOptions: { globals: { URL: "readonly", console: "readonly", process: "readonly", setTimeout: "readonly" } },
+    languageOptions: {
+      globals: Object.fromEntries(
+        // Of Node, and of the page that it runs functions in.
+        ["URL", "console", "process", "setTimeout", "CSS", "NodeFilter", "document", "localStorage", "window"].map((name) => [name, "readonly"]),
+      ),
+    },
   },
 );

@@ -45,15 +45,17 @@ npm run e2e
 
 It needs Zephyr in `~/zephyrproject`, as on the [board side](../docs/board.md), and the browser from above. On Windows, Python and Zephyr can be in WSL2, with `ZRI_PYTHON` as above. It builds the page and the archive first. To test an archive that exists, name it in `ZRI_ZIP`, and run `npx playwright test --config=playwright.release.config.ts`.
 
-## Pictures of the documents
+## Pictures of the documents and of the help
 
-`npm run screenshots` takes the pictures in `docs/images/` again. It takes about a minute. It needs the browser of `npm run e2e`, and the demo `pipeline` in QEMU, as [demos.md](../docs/demos.md#run-a-demo) says. Start `zri serve` from the clone in the folder `host`, with a new file for the history, so that the pictures show no folder of yours:
+`npm run screenshots` takes the pictures in `docs/images/` and those of the help in `src/pictures/` again. Do so after you change a screen. It takes about a minute and a half. It needs the browser of `npm run e2e`, Pillow, and the demo `pipeline` in QEMU, as [demos.md](../docs/demos.md#run-a-demo) says. Start `zri serve` from the clone in the folder `host`, with a new file for the history, so that the pictures show no folder of yours:
 
 ```sh
 python3 -m zri serve 127.0.0.1 --elf ~/zri-try/zephyr/zephyr.elf --history /tmp/zri-demo.sqlite
 ```
 
-Look at the pictures before you commit them.
+Pillow is in the Python environment of Zephyr. Name that Python in `ZRI_PYTHON`, such as `~/zephyrproject/.venv/bin/python`, with `wsl -d Ubuntu-24.04 --` before it on Windows.
+
+The page puts the numbers on the pictures of the help. The command writes their places to `src/pictures/places.json`, and prints which words of the help are not on a picture. Look at the pictures before you commit them, and at the help.
 
 ## Release
 

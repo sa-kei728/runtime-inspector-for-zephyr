@@ -61,7 +61,7 @@ You can also start `serve` without an address, and enter it on the page. The his
 | Boot | The time of each initialization step, and what got slower, or [uses more](#what-uses-more), than in a saved result |
 | Trace | Records what the threads and interrupts do |
 
-To learn how to read a screen, choose **How to read this screen** on it, or **Help** in the menu. The page says what each value means, what may be behind what you see, and what to check next. It needs no target and no internet.
+To learn how to read a screen, choose **How to read this screen** on it, or **Help** in the menu. The page has a picture of each screen, and says what each value means, what may be behind what you see, and what to check next. It needs no target and no internet.
 
 Each heading of the Metrics screen, such as **Heaps**, has a `?` mark. To see what the values are and when to watch out, put the mouse over the heading, or press the mark. With the keyboard, move to the mark, and press Esc to close. The explanations need no target data, so they also work for a kind that the firmware does not collect.
 

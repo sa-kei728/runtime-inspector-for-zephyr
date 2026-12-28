@@ -4,7 +4,12 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   // zri serve answers with what it finds there.
-  build: { outDir: "../host/zri/web", emptyOutDir: true, license: { fileName: "licenses.md" } },
+  build: {
+    outDir: "../host/zri/web",
+    emptyOutDir: true,
+    license: { fileName: "licenses.md" },
+    assetsInlineLimit: 0, // zri serve allows no picture that is written into the page.
+  },
   server: {
     proxy: {
       "/api": {

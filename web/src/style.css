@@ -453,6 +453,53 @@ button:disabled {
   min-width: 600px;
 }
 
+.picture {
+  margin: 12px 0 16px;
+}
+
+.picture figcaption {
+  margin-top: 4px;
+}
+
+/* On a narrow screen the picture is moved sideways, as its words would be too small to read. */
+.picture .scroll-x > div {
+  position: relative;
+  container-type: inline-size;
+  min-width: 600px;
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  outline: 1px solid var(--axis);
+  outline-offset: -1px;
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #b3261e;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Left of the word that it is about. */
+.picture .mark {
+  position: absolute;
+  width: clamp(15px, 2.5cqw, 20px);
+  height: clamp(15px, 2.5cqw, 20px);
+  margin: 0;
+  font-size: clamp(10px, 1.5cqw, 12px);
+  translate: -100% -50%;
+}
+
 .help dl {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;

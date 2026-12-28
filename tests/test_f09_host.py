@@ -24,6 +24,7 @@ class PagesTest(unittest.TestCase):
             "web/index.html": "<p>dashboard",
             "web/assets/index-1a2b.js": "start()",
             "web/assets/index-1a2b.css": "p {}",
+            "web/assets/trace.en-1a2b.webp": "RIFF",
             "web/notes.txt": "not for the browser",
             "secret.html": "outside",
         }.items():
@@ -53,6 +54,7 @@ class PagesTest(unittest.TestCase):
             ("/index.html", "text/html", b"<p>dashboard"),
             ("/assets/index-1a2b.js", "text/javascript", b"start()"),
             ("/assets/index-1a2b.css", "text/css", b"p {}"),
+            ("/assets/trace.en-1a2b.webp", "image/webp", b"RIFF"),
         ):
             with self.subTest(path):
                 status, headers, body = self.get(path)

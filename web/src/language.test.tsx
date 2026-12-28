@@ -87,7 +87,7 @@ const KEPT_WORDS = [
   // words of Japanese, and the error of the operating system in the sample data
   "IP", "PC", "timed out",
   // names, commands, and terms that the help writes
-  "native_sim", "QEMU", "zephyr.elf", "Agent", "zri", "intervals", "k_malloc()", "STATS", "MetaIRQ",
+  "native_sim", "QEMU", "pipeline", "zephyr.elf", "Agent", "zri", "intervals", "k_malloc()", "STATS", "MetaIRQ",
   "EARLY", "PRE_KERNEL_2", "APPLICATION", "SMP", "--history", "--save", "trace",
   // options and units
   "--elf", "--zephyr", "points", "bytes", "MB", "ms", "min", "s", "B", "h", "d",
