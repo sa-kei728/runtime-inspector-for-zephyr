@@ -46,8 +46,13 @@ class BackendTest(unittest.TestCase):
         self.target = start_target(self, self.executable, self.port)
 
     def cli(self, port, command, *options):
-        code, out, err = run_host(port, command, *options)
-        self.assertEqual((code, err), (0, ""))
+        try:
+            code, out, err = run_host(port, command, *options)
+            self.assertEqual((code, err), (0, ""), out)
+        except AssertionError as error:
+            # Once, the CLI did not end in time, and nothing was left to find out why (issue #47).
+            console = self.folder / "qemu" / "console.txt" if port == self.qemu_port else None
+            raise AssertionError(f"{error}\n{state_at_a_failure(port, console)}") from None
         return out
 
     def start_backend(self):
@@ -171,6 +176,22 @@ class BackendTest(unittest.TestCase):
         self.assertIn("traceEvents", json.loads(data))
         target = backend.get("target")[1]
         self.assertEqual((target["state"], target["gaps"]), ("connected", []))
+
+
+def state_at_a_failure(port, console):
+    """Tell how busy the computer is, what the connections to the port are, and what the firmware printed."""
+    connections = subprocess.run(
+        ["ss", "-tanop", f"( sport = :{port} or dport = :{port} )"], capture_output=True, text=True
+    )
+    memory = [line for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable")]
+    parts = [
+        f"load average: {Path('/proc/loadavg').read_text().strip()}",
+        *memory,
+        connections.stdout + connections.stderr,
+    ]
+    if console:
+        parts.append(f"console of QEMU:\n{console.read_text(errors='replace')}")
+    return "\n".join(parts)
 
 
 def values_of(sources, name):
