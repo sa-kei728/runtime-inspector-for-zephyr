@@ -462,3 +462,58 @@ button:disabled {
   margin: 0 0 8px 16px;
   font-weight: normal;
 }
+
+/* The explanation of a heading (hint.tsx). It is as wide as the card at most, so that it stays on a narrow screen. */
+.hint {
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.hint-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.hint h2 {
+  margin: 0;
+}
+
+.hint-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font: inherit;
+  color: var(--text-secondary);
+  background: var(--page);
+  border: 1px solid var(--axis);
+  border-radius: 50%;
+  cursor: help;
+}
+
+.hint-text {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(420px, 100%);
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+}
+
+.hint-text p {
+  margin: 0;
+}
+
+.hint-text p + p {
+  margin-top: 8px;
+}

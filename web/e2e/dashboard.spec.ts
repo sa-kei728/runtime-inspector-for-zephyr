@@ -296,3 +296,58 @@ test("F21-3, F21-10: each screen leads to its part of the help, which needs no n
   await page.getByRole("link", { name: "Help", exact: true }).click();
   await expect(page.getByRole("heading", { name: "How to read the screens" })).toBeInViewport();
 });
+
+test("F22-1, F22-5, F22-7, F22-8: the explanations of the metrics", async ({ page, backend }) => {
+  await page.goto(`${backend.url}#/metrics`);
+  const tooltip = page.getByRole("tooltip");
+  await page.getByRole("heading", { name: "CPU load" }).hover();
+  await expect(tooltip).toContainText("Watch out");
+  // It stays while the values are updated.
+  const load = page.locator("figcaption strong");
+  const before = await load.textContent();
+  await expect(load).not.toHaveText(before!);
+  await expect(tooltip).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(0);
+
+  await page.getByRole("button", { name: "About Heaps" }).focus();
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const name of ["CPU load", "Heaps", "Memory slabs", "Statistics of the application and drivers", "Network"]) {
+    await page.getByRole("button", { name: `About ${name}` }).focus();
+    await tooltip.scrollIntoViewIfNeeded();
+    const { x, width } = (await tooltip.boundingBox())!;
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x + width).toBeLessThanOrEqual(320);
+    // Nothing of its text is cut off, and nothing lies over it.
+    expect(
+      await tooltip.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const onTop = document.elementFromPoint(box.left + box.width / 2, box.top + 4);
+        return element.scrollWidth <= element.clientWidth && element.contains(onTop);
+      }),
+    ).toBe(true);
+  }
+});
+
+test.describe("with a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("F22-6: the mark is pressed to show an explanation", async ({ page, backend }) => {
+    await page.goto(`${backend.url}#/metrics`);
+    const mark = page.getByRole("button", { name: "About Memory slabs" });
+    const tooltip = page.getByRole("tooltip");
+    await mark.tap();
+    await expect(tooltip).toBeVisible();
+    await tooltip.tap();
+    await expect(tooltip).toBeVisible();
+    await mark.tap();
+    await expect(tooltip).toHaveCount(0);
+    await mark.tap();
+    await page.getByRole("heading", { name: "Network" }).tap();
+    await expect(tooltip).toHaveCount(0);
+  });
+});

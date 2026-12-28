@@ -114,6 +114,8 @@ test("F21-4: the help of the metrics has all five kinds, with the short text of 
     metrics.getByRole("heading", { name: en.sources[source] });
     metrics.getByText(en.about[source].what, { selector: "p" });
     metrics.getByText(en.about[source].watch);
+    // Several kinds have the same words about their columns.
+    expect(metrics.getAllByText(en.about[source].columns).length).toBeGreaterThan(0);
   }
 });
 
