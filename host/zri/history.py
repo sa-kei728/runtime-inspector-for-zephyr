@@ -403,7 +403,7 @@ class Reader:
     """Reads the file, in any thread, while it is written."""
 
     def __init__(self, file: Path):
-        self._db = sqlite3.connect(f"{file.as_uri()}?mode=ro", BUSY_S, isolation_level=None, uri=True)
+        self._db = sqlite3.connect(f"{_uri(file)}?mode=ro", BUSY_S, isolation_level=None, uri=True)
         self._db.execute("BEGIN")  # so that all it reads is from the same moment
 
     def runs(self, id: int | None = None) -> list[Run]:

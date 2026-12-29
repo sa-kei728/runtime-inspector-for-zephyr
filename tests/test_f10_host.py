@@ -1,6 +1,7 @@
 """F10 on the Host side, without Zephyr: what zri serve keeps in its file, and how its API gives it back."""
 
 import contextlib
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -138,6 +139,32 @@ class HistoryTest(ServeTest):
         [found] = later.get("history")[1]["runs"]
         self.assertEqual(found["start"], run["start"])
         self.assertEqual((found["fw"], found["board"], found["goes_on"]), ("0.1.0", "qemu_cortex_m3", False))
+        self.wait_for_values(later, found["run"], HEAP, [100, 200])
+
+    @unittest.skipUnless(sys.platform == "win32", "UNC paths are of Windows")
+    def test_f10_1_on_a_unc_path(self):
+        """Through the share of the drive on this computer, which administrators have.
+
+        GitHub Actions has these rights, so there the test fails without the share, and is not skipped unnoticed.
+        """
+        folder = self.folder.resolve()
+        share = Path(rf"\\localhost\{folder.drive[0]}$")
+        unc = share / folder.relative_to(folder.anchor)
+        if not unc.is_dir():
+            reason = f"cannot use the share {share}: this takes the rights of an administrator"
+            if os.environ.get("GITHUB_ACTIONS"):
+                self.fail(reason)
+            self.skipTest(reason)
+        self.file = unc / "history.sqlite"
+        backend, client = self.start(HELLO + report(1000, used=100))
+        self.send_later(client, report(2000, used=200))
+        [run] = self.runs(backend)
+        self.wait_for_values(backend, run["run"], HEAP, [100, 200])
+        backend.process.kill()
+        backend.process.wait()
+
+        later = Backend(self, self.port, "--history", self.file)  # checks the file that is there
+        [found] = later.get("history")[1]["runs"]
         self.wait_for_values(later, found["run"], HEAP, [100, 200])
 
     def test_f10_7_history_of_an_older_version(self):
@@ -591,6 +618,16 @@ class FileTest(unittest.TestCase):
         ):
             with self.subTest(str(path)):
                 self.assertEqual(_uri(path), uri)
+
+    def test_uri_that_the_reader_opens(self):
+        for path, uri in (
+            (PureWindowsPath(r"C:\a b\history.sqlite"), "file:///C:/a%20b/history.sqlite"),
+            (PureWindowsPath(r"\\server\share\history.sqlite"), "file:////server/share/history.sqlite"),
+        ):
+            with self.subTest(str(path)), mock.patch("zri.history.sqlite3.connect") as connect:
+                with reading(path):
+                    pass
+                self.assertEqual(connect.call_args.args[0], f"{uri}?mode=ro")
 
     def test_default_file(self):
         self.assertTrue(default_file().is_absolute())
