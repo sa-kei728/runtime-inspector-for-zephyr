@@ -5,19 +5,20 @@ import socket
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import cast
 
 from .connection import open_target, request_trace
 from .elf import ElfError, check_build, function_names, variable_names
-from .falling import Fall, Watch
+from .falling import Fall, Space, Watch
 from .history import History, Origin, has_restarted, metric_values, thread_values
 from .measurement import Measurement, from_messages
-from .metrics import Look, compare_looks
+from .metrics import Look, Memory, Report, compare_looks
 from .output import OutputClosed
-from .protocol import Beat, Boot, Hello, Metrics, ProtocolError, Threads, Trace
+from .protocol import Beat, Boot, Hello, Init, Message, Metric, Metrics, ProtocolError, Thread, Threads, Trace
 from .reason import Reason, reason_of
 from .threads import Sample, compare_samples
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
@@ -122,7 +123,8 @@ class Settings:
         if not snapshot.is_connected:
             return Reason("there is no connection to the Target", "not_connected")
         try:
-            self.zephyr.check_version(snapshot.reports.hello.zephyr)
+            # A Snapshot that is connected has the reports of its connection.
+            self.zephyr.check_version(cast(Reports, snapshot.reports).hello.zephyr)
         except ZephyrTreeError as error:
             return reason_of(error)
         if snapshot.recording and snapshot.recording.is_going_on:
@@ -138,13 +140,13 @@ class Backend:
         self._failed = failed  # called after a bug, when the data gets old
         self._lock = threading.Lock()
         self._printing = threading.Lock()
-        self._link = None
+        self._link: Link | None = None
 
     def close(self) -> None:
         """Print nothing any more. Python cannot end properly while another thread is printing."""
         self._printing.acquire()
 
-    def _say(self, text):
+    def _say(self, text: str) -> None:
         with self._printing:
             print(text, flush=True)
 
@@ -176,7 +178,7 @@ class Backend:
             link = Link(host, port, self._settings, before.leave() if before else None, self._say)
             self._link = link
 
-        def follow():
+        def follow() -> None:
             try:
                 link.run()
             except OutputClosed:
@@ -195,6 +197,7 @@ class Link:
         self, host: str, port: int, settings: Settings, recording: Recording | None, say: Callable[[str], None]
     ):
         self.target = host, port
+        self._address = f"{host}:{port}"
         self._timeout = settings.timeout
         self._elf = settings.elf
         self._zephyr = settings.zephyr
@@ -202,17 +205,18 @@ class Link:
         self._settings = settings
         self._say = say
         self._lock = threading.Lock()
-        self._snapshot = Snapshot(address=f"{host}:{port}", recording=recording)
-        self._last_beat = None  # of any connection, with the time.monotonic() when it came
+        self._snapshot = Snapshot(address=self._address, recording=recording)
+        # The uptime of the last beat of any connection, with the time.monotonic() when it came.
+        self._last_beat: tuple[int, float] | None = None
         self._watch = Watch()
-        self._connection = None
+        self._connection: socket.socket | None = None
         self._left = threading.Event()
 
     @property
     def snapshot(self) -> Snapshot:
         return self._snapshot
 
-    def _update(self, change: Callable[[Snapshot], Snapshot]):
+    def _update(self, change: Callable[[Snapshot], Snapshot]) -> None:
         with self._lock:
             self._snapshot = change(self._snapshot)
 
@@ -233,13 +237,13 @@ class Link:
             return replace(recording, state="failed", error=Reason(text, "another_target_chosen"))
         return None
 
-    def _opened(self, connection):
+    def _opened(self, connection: socket.socket) -> None:
         with self._lock:
             self._connection = connection
             if self.is_left:
                 raise ConnectionError("another target was chosen")
 
-    def _keep(self, change: Callable[[History], None]):
+    def _keep(self, change: Callable[[History], None]) -> None:
         """Write to the history, unless there is none, or it belongs to the next Target already."""
         if self._history:
             with self._history.lock:
@@ -264,7 +268,7 @@ class Link:
                     self._disconnected(reason)
             self._left.wait(RETRY_S)
 
-    def _connected(self, hello):
+    def _connected(self, hello: Hello) -> None:
         names, elf_error = NO_NAMES, None
         if self._elf:
             try:
@@ -273,7 +277,7 @@ class Link:
                 elf_error = reason_of(error)
         now = _now()
 
-        def change(snapshot):
+        def change(snapshot: Snapshot) -> Snapshot:
             gaps = snapshot.gaps
             if gaps and gaps[-1].end is None:
                 gaps = (*gaps[:-1], replace(gaps[-1], end=now))
@@ -283,16 +287,17 @@ class Link:
             )  # fmt: skip
 
         self._update(change)
-        self._keep(lambda history: history.connected(Origin(self._snapshot.address, hello)))
+        self._keep(lambda history: history.connected(Origin(self._address, hello)))
         self._say(f"connected to firmware {hello.fw} on {hello.board}")
 
-    def _disconnected(self, error):
+    def _disconnected(self, error: Reason) -> None:
         before = self._snapshot
 
-        def change(snapshot):
+        def change(snapshot: Snapshot) -> Snapshot:
             gaps, recording = snapshot.gaps, snapshot.recording
             if snapshot.is_connected:
-                gaps = (*gaps, Gap(snapshot.reports.time))[-MOST_GAPS:]
+                # A Snapshot that is connected has the reports of its connection.
+                gaps = (*gaps, Gap(cast(Reports, snapshot.reports).time))[-MOST_GAPS:]
             if recording and recording.state in ("requested", "recording"):
                 recording = replace(recording, state="failed", error=error)
             return replace(snapshot, is_connected=False, error=error, gaps=gaps, recording=recording)
@@ -301,54 +306,64 @@ class Link:
         if before.is_connected or before.error != error:
             self._say(f"not connected: {error}")
 
-    def _received(self, message, records, connection):
+    def _reports(self) -> Reports:
+        """Return the reports of this connection, which are there from the hello on."""
+        return cast(Reports, self._snapshot.reports)
+
+    def _received(self, message: Message, records: list[Message] | bytes, connection: socket.socket) -> None:
+        # read_messages() gives each message with what belongs to its own kind, which the casts say.
         now = _now()
         if isinstance(message, Boot):
-            reports = self._snapshot.reports
-            boot = from_messages(
-                now.replace(microsecond=0), reports.hello, message, records, reports.names.functions
-            )
-            self._report(time=now, boot=boot)
+            reports = self._reports()
+            inits = cast(list[Init], records)
+            boot = from_messages(now.replace(microsecond=0), reports.hello, message, inits, reports.names.functions)
+            self._report(lambda reports: replace(reports, time=now, boot=boot))
         elif isinstance(message, Threads):
-            looks = _last_two(self._snapshot.reports.threads, (message, records))
-            self._report(time=now, threads=looks, threads_time=now)
-            self._keep(lambda history: history.add("threads", now, thread_values(compare_samples(*looks))))
+            samples = _last_two(self._reports().threads, (message, cast(list[Thread], records)))
+            self._report(lambda reports: replace(reports, time=now, threads=samples, threads_time=now))
+            self._keep(lambda history: history.add("threads", now, thread_values(compare_samples(*samples))))
         elif isinstance(message, Metrics):
-            looks = _last_two(self._snapshot.reports.metrics, (message, records))
-            report = compare_looks(*looks, self._snapshot.reports.names.variables)
-            self._report(time=now, metrics=looks, metrics_time=now, falls=self._falls(now, report))
+            looks = _last_two(self._reports().metrics, (message, cast(list[Metric], records)))
+            report = compare_looks(*looks, self._reports().names.variables)
+            falls = self._falls(now, report)
+            self._report(lambda reports: replace(reports, time=now, metrics=looks, metrics_time=now, falls=falls))
             self._keep(lambda history: history.add("metrics", now, metric_values(report)))
         elif isinstance(message, Beat):
-            restarted = False
-            if self._snapshot.reports.beat is None:
+            restarted: bool | None = False
+            if self._reports().beat is None:
                 restarted = self._judge_gap(message)
                 if restarted:
                     self._watch = Watch()
             self._last_beat = message.uptime_ms, time.monotonic()
-            self._report(time=now, beat=message)
+            self._report(lambda reports: replace(reports, time=now, beat=message))
             self._keep(lambda history: history.save(now, message.uptime_ms, restarted))
         elif isinstance(message, Trace):
             recording = self._snapshot.recording
             if recording is None or recording.state != "recording":
                 raise ProtocolError("the Target sent a trace that nobody asked for")
-            self._report(time=now)
+            self._report(lambda reports: replace(reports, time=now))
             self._keep(lambda history: history.interrupted("recording"))
             connection.settimeout(self._timeout)
-            self._convert(message, records)
+            self._convert(message, cast(bytes, records))
 
-    def _report(self, **changes):
-        self._update(lambda snapshot: replace(snapshot, reports=replace(snapshot.reports, **changes)))
+    def _report(self, change: Callable[[Reports], Reports]) -> None:
+        # Only _received() changes the reports, after the hello.
+        self._update(lambda snapshot: replace(snapshot, reports=change(cast(Reports, snapshot.reports))))
 
-    def _falls(self, now, report):
+    def _falls(self, now: datetime, report: Report) -> dict[tuple[str, int], Fall]:
         # Before the first beat of a connection, nobody knows whether the Target has started again.
-        if self._snapshot.reports.beat is None:
+        if self._reports().beat is None:
             return {}
-        memories = {
-            (source, item.id): item.space for source in ("heap", "slab") for item in report.items.get(source, [])
+        # compare_looks() puts only memories under these sources.
+        memories: dict[Hashable, Space | None] = {
+            (source, item.id): item.space
+            for source in ("heap", "slab")
+            for item in cast(list[Memory], report.items.get(source, []))
         }
-        return self._watch.look(now.timestamp(), memories)
+        # The falls have the keys of the memories.
+        return cast(dict[tuple[str, int], Fall], self._watch.look(now.timestamp(), memories))
 
-    def _judge_gap(self, beat):
+    def _judge_gap(self, beat: Beat) -> bool | None:
         """Find out from the first beat of a connection whether the Target has started again.
 
         Return None when there was no beat before.
@@ -365,45 +380,49 @@ class Link:
         return restarted
 
     def record(self, ms: int) -> None:
-        def change(snapshot):
+        def change(snapshot: Snapshot) -> Snapshot:
             if reason := self._settings.why_not_record(snapshot):
                 raise CannotRecord(reason)
             return replace(snapshot, recording=Recording("requested", ms))
 
         self._update(change)
 
-    def _send_request(self, connection):
+    def _send_request(self, connection: socket.socket) -> None:
         recording = self._snapshot.recording
         if recording and recording.state == "requested":
-            self._update_recording(state="recording")
+            self._update_recording(lambda going: replace(going, state="recording"))
             request_trace(connection, recording.ms, self._timeout)
 
-    def _update_recording(self, **changes):
-        self._update(lambda snapshot: replace(snapshot, recording=replace(snapshot.recording, **changes)))
+    def _update_recording(self, change: Callable[[Recording], Recording]) -> None:
+        # Only for a Snapshot that has a recording: it is kept once it is there.
+        self._update(lambda snapshot: replace(snapshot, recording=change(cast(Recording, snapshot.recording))))
 
-    def _convert(self, trace, data):
+    def _convert(self, trace: Trace, data: bytes) -> None:
         """Convert the trace in another thread, because the Target goes on sending."""
-        self._update_recording(state="converting", lost=trace.lost)
+        self._update_recording(lambda going: replace(going, state="converting", lost=trace.lost))
+        # Without a source tree of Zephyr, why_not_record() lets nobody ask for a trace.
+        zephyr = cast(ZephyrTree, self._zephyr)
 
-        def convert():
+        def convert() -> None:
             try:
                 with tempfile.TemporaryDirectory() as parent:
                     folder = Path(parent, "trace")
-                    self._zephyr.save(folder, data, trace.address)
-                    events = self._zephyr.decode(folder)
-                    self._zephyr.convert(folder)
+                    zephyr.save(folder, data, trace.address)
+                    events = zephyr.decode(folder)
+                    zephyr.convert(folder)
                     converted = (folder / SAVED_FOR_PERFETTO).read_bytes()
             except (OSError, ZephyrTreeError) as error:
-                self._update_recording(state="failed", error=reason_of(error))
+                reason = reason_of(error)  # error is gone after this block, also for a lambda
+                self._update_recording(lambda going: replace(going, state="failed", error=reason))
             else:
-                self._update_recording(state="ready", events=len(events), data=converted)
+                self._update_recording(lambda going: replace(going, state="ready", events=len(events), data=converted))
 
         threading.Thread(target=convert, daemon=True).start()
 
 
-def _last_two(looks, new):
+def _last_two[L: (Sample, Look)](looks: tuple[L, L] | None, new: L) -> tuple[L, L]:
     return (looks[1] if looks else (new[0], []), new)
 
 
-def _now():
+def _now() -> datetime:
     return datetime.now(timezone.utc)

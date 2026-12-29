@@ -235,6 +235,8 @@ The longest ended at 34.751 ms. The thread was ready at 34.717 ms, and waited 0.
 
 `trace` records for one second (change this with `--ms`) and saves a folder. Open `trace.json` from it at [ui.perfetto.dev](https://ui.perfetto.dev) to see every thread and interrupt on a timeline. `intervals` shows the time between the starts of a thread, and what ran while the thread waited for the longest one. The demo's `measure_thread` wakes up every 10 ms. Here the buffer of the firmware was full after 155 ms, and `trace` says so.
 
+On a slow network, a recording can include network activity that `zri` itself caused. Before it records, the target waits up to 1 second for the confirmation of what it sent. A later confirmation arrives during the recording, and receiving it takes CPU time.
+
 To record for longer, see [the board side](board.md#if-a-trace-is-cut-off).
 
 ## Use it from your own programs

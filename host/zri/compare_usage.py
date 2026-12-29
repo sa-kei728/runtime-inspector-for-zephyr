@@ -1,13 +1,14 @@
 """Finds which threads and heaps use more than before the change of a firmware, and shows it to the user."""
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import cast
 
 from .compare import show_number
 from .reason import Reason
-from .usage import Usage, show_bytes, show_percent, show_period
+from .usage import HeapUse, ThreadUse, Usage, show_bytes, show_percent, show_period
 
 LOAD = "(all but idle)"
 # What a comparison allows at first, with DEFAULT_LIMIT_PERCENT of compare.py. web/src/limits.ts has the same numbers.
@@ -56,18 +57,22 @@ class UsageComparison:
 
 
 def compare_usage(old: Usage, new: Usage, limits: UsageLimits) -> UsageComparison:  # noqa: C901
-    def memory(name, before, after):
-        grown = None not in (before, after) and after - before
-        return Change(name, before, after, grown > limits.bytes and grown > before * limits.percent / 100)
+    # The casts: mypy does not see that "None not in" leaves only numbers. A growth above the limit has a number before.
+    def memory(name: str, before: int | None, after: int | None) -> Change:
+        grown = None not in (before, after) and cast(int, after) - cast(int, before)
+        return Change(name, before, after, grown > limits.bytes and grown > cast(int, before) * limits.percent / 100)
 
-    def cpu(name, before, after, is_idle=False):
+    def cpu(name: str, before: Fraction | None, after: Fraction | None, is_idle: bool = False) -> Change:
         known = None not in (before, after)
-        return Change(name, before, after, known and not is_idle and after - before > limits.cpu)
+        worse = known and not is_idle and cast(Fraction, after) - cast(Fraction, before) > limits.cpu
+        return Change(name, before, after, worse)
 
-    changes = {"cpu": [], "stacks": [], "heaps": [], "sizes": []}
-    added, removed, lacking = [], [], []
+    changes: dict[str, list[Change]] = {"cpu": [], "stacks": [], "heaps": [], "sizes": []}
+    added: list[str] = []
+    removed: list[str] = []
+    lacking: list[str] = []
 
-    def pairs(kind, before, after):
+    def pairs[T: (ThreadUse, HeapUse)](kind: str, before: Iterable[T], after: Iterable[T]) -> list[tuple[T, T]]:
         """Give the pairs of the same name. Remember what is only in one of the two."""
         old_items, new_items = _by_name(before), _by_name(after)
         added.extend(f"{kind} {key[0]}" for key in new_items if key not in old_items)
@@ -85,8 +90,8 @@ def compare_usage(old: Usage, new: Usage, limits: UsageLimits) -> UsageCompariso
     elif old.threads:
         lacking.append("threads")
     if old.heaps and new.heaps:
-        for before, after in pairs("heap", old.heaps.items, new.heaps.items):
-            changes["heaps"].append(memory(after.name, before.most_used, after.most_used))
+        for old_heap, new_heap in pairs("heap", old.heaps.items, new.heaps.items):
+            changes["heaps"].append(memory(new_heap.name, old_heap.most_used, new_heap.most_used))
     elif old.heaps:
         lacking.append("heaps")
 
@@ -95,9 +100,9 @@ def compare_usage(old: Usage, new: Usage, limits: UsageLimits) -> UsageCompariso
     return UsageComparison(limits, old, new, **changes, added=added, removed=removed, lacking=lacking)
 
 
-def _by_name(items):
+def _by_name[T: (ThreadUse, HeapUse)](items: Iterable[T]) -> dict[tuple[str, int], T]:
     """Key each item by its name, and by how many of the same name came before it."""
-    seen = Counter()
+    seen: Counter[str] = Counter()
     found = {}
     for item in items:
         found[item.name, seen[item.name]] = item
@@ -105,7 +110,7 @@ def _by_name(items):
     return found
 
 
-def usage_warnings(old: Usage, new: Usage) -> list[str]:
+def usage_warnings(old: Usage, new: Usage) -> list[Reason]:
     """Return why the comparison may mislead."""
     found = []
     if old.board != new.board:
@@ -116,7 +121,7 @@ def usage_warnings(old: Usage, new: Usage) -> list[str]:
             f"OLD was measured for {show_period(old)}, but NEW for {show_period(new)}. "
             "Use the same --from and --seconds for both."
         )
-        values = {}
+        values: dict[str, str] = {}
         for title, usage in (("old", old), ("new", new)):
             values[f"{title}_seconds"] = f"{(usage.end_ms - usage.start_ms) / 1000:.1f}"
             values[f"{title}_start"] = f"{usage.start_ms / 1000:.1f}"
@@ -131,7 +136,7 @@ def usage_warnings(old: Usage, new: Usage) -> list[str]:
     return found
 
 
-def _differs(old_ms, new_ms):
+def _differs(old_ms: int, new_ms: int) -> bool:
     """Tell whether the times differ by more than both 1 s and 10%."""
     return abs(old_ms - new_ms) > max(1000, old_ms / 10)
 
@@ -140,7 +145,7 @@ def render_usage(comparison: UsageComparison) -> str:
     old, new, limits = comparison.old, comparison.new, comparison.limits
     paragraphs = [[_describe("OLD", old), _describe("NEW", new)]]
     if old.threads and new.threads:
-        paragraphs.append(_table("CPU", comparison.cpu, show_percent, _show_points, lambda c: abs(c.increase) >= 0.1))
+        paragraphs.append(_table("CPU", comparison.cpu, show_percent, _show_points, _shows_points))
         paragraphs.append(_table("STACK MOST USED, BYTES", comparison.stacks, show_bytes, "{:+}".format))
     if old.heaps and new.heaps:
         paragraphs.append(_table("HEAP MOST USED, BYTES", comparison.heaps, show_bytes, "{:+}".format))
@@ -162,7 +167,7 @@ def render_usage(comparison: UsageComparison) -> str:
     return "\n\n".join("\n".join(lines) for lines in paragraphs)
 
 
-def _describe(title, usage):
+def _describe(title: str, usage: Usage) -> str:
     time = f"{usage.time:%Y-%m-%d %H:%M:%S} UTC"
     return (
         f"{title}: firmware {usage.fw} on {usage.board}, Zephyr {usage.zephyr}, taken {time}\n"
@@ -170,12 +175,21 @@ def _describe(title, usage):
     )
 
 
-def _show_points(value):
+def _show_points(value: Fraction | int) -> str:
     return f"{float(value):+.1f}"
 
 
+def _shows_points(change: Change) -> bool:
+    return abs(cast(Fraction, change.increase)) >= 0.1  # _table() asks only when there is an increase
+
+
 def _table(
-    title: str, changes: list[Change], show: Callable, show_increase: Callable, is_change: Callable = lambda c: c.increase
+    title: str,
+    changes: list[Change],
+    # Any parameters: each table passes the function for its own kind of value, int or Fraction, as show.
+    show: Callable[..., str],
+    show_increase: Callable[[Fraction | int], str],
+    is_change: Callable[[Change], object] = lambda c: c.increase,
 ) -> list[str]:
     """Return the rows of what changed, and only the number of the others."""
     rows = [f"{'OLD':>14}  {'NEW':>14}  {'DIFFERENCE':>10}  {title}"]
