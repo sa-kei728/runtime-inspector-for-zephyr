@@ -160,6 +160,19 @@ test("F19-8: the memory that kept falling, and since when", async () => {
   await screen.findByText("No free memory kept falling in this run.");
 });
 
+test("a run that was deleted for newer ones says so in place of its chart", async () => {
+  const usual = fetch;
+  const error = "there is no such run. It may have been deleted for newer ones";
+  const refusal = { format: 1, error, error_reason: { kind: "no_such_run", values: {} } };
+  const refused = { ok: false, status: 404, json: async () => refusal };
+  vi.stubGlobal("fetch", async (path: string) => (path.includes("history/points") ? refused : usual(path)));
+  render(<HistoryView kept={KEPT} />);
+  await screen.findByText(error);
+  expect(screen.queryByRole("img")).toBeNull();
+  screen.getByRole("region", { name: "Runs" });
+  screen.getByLabelText("Value"); // the rest of the screen stays
+});
+
 test("a run without heaps and slabs says nothing about them", async () => {
   details[2] = { values: [LOAD] };
   render(<HistoryView kept={KEPT} />);

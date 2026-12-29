@@ -262,6 +262,21 @@ class HistoryTest(ServeTest):
         self.assertEqual(backend.get("history/run?run=99")[0], 404)
         self.assertEqual(backend.get("history/run")[0], 400)
 
+    def test_a_run_that_there_is_not_is_not_a_run_without_values(self):
+        backend, _ = self.start(HELLO + report(1000))
+        backend.wait_for("history", lambda history: history["runs"])
+        good = {"run": 1, "from_ms": 0, "to_ms": 2**62, **HEAP}
+        for name, changes in {"no such value": {"id": "0x9999"}, "no value at this time": {"to_ms": 1}}.items():
+            with self.subTest(name):
+                status, answer = backend.get(f"history/points?{urlencode({**good, **changes})}")
+                self.assertEqual((status, answer["points"]), (200, []))
+        status, missing = backend.get(f"history/points?{urlencode({**good, 'run': 99})}")
+        self.assertEqual((status, missing["error_reason"]["kind"]), (404, "no_such_run"))
+        for other in ("run", "falls"):
+            self.assertEqual(backend.get(f"history/{other}?run=99"), (404, missing))
+        # A wrong parameter is told first, as before.
+        self.assertEqual(backend.get(f"history/points?{urlencode({**good, 'run': 99, 'points': 0})}")[0], 400)
+
     def test_without_history(self):
         backend = Backend(self, self.port)
         self.accept(HELLO + report(1000))
