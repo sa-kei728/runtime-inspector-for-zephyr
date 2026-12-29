@@ -489,6 +489,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `400` | `none` | `GET /api/history/points` | `show must be value or change` | `show`が正しくない |
 | `400` | `none` | `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `<key> must be a whole number` | 数が正しくないか、ない |
 | `400` | `none` | `GET /api/history/points` | `from_ms must be before to_ms, and points from 1 to 5000` | `from_ms`が`to_ms`より後か、`points`が範囲の外 |
+| `400` | `none` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the length of the request must not be negative` | `Content-Length`が負の数。本文は読まない |
 | `403` | `none` | `*` | `the request is for another host` | `Host`が違う |
 | `403` | `none` | `*` | `the request comes from another web site` | `Origin`が違う |
 | `404` | `none` | `GET <other>`, `POST <other>` | `there is no <method> <path>` | そのパスがないか、そのメソッドでは使えない |
@@ -499,7 +500,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `404` | `no_such_run` | `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `there is no such run. It may have been deleted for newer ones` | この番号の記録がない |
 | `409` | `no_target_chosen`, `not_connected`, `trace_needs_zephyr`, `trace_unfinished`, `zephyr_version` | `POST /api/trace` | `<why>` | 今は記録を始められない |
 | `411` | `none` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request must tell its length` | `Content-Length`がない |
-| `413` | `request_too_large` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request is larger than 16777216 bytes` | 本文が大きすぎるか、`Content-Length`が負の数 |
+| `413` | `request_too_large` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request is larger than 16777216 bytes` | 本文が大きすぎる |
 | `415` | `none` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request must be application/json` | `Content-Type`が違う |
 | `500` | `history_unreadable` | `GET /api/history`, `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `cannot read the history in <file>: <detail>` | 履歴のファイルを読めない |
 | `503` | `no_target_chosen` | `GET /api/boot`, `GET /api/threads`, `GET /api/metrics` | `no target has been chosen` | `POST /api/target`で指定する |

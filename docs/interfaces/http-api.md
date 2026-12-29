@@ -489,6 +489,7 @@ In the table, `*` means every request, and `none` that there is no `error_reason
 | `400` | `none` | `GET /api/history/points` | `show must be value or change` | `show` is wrong |
 | `400` | `none` | `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `<key> must be a whole number` | A number is wrong or missing |
 | `400` | `none` | `GET /api/history/points` | `from_ms must be before to_ms, and points from 1 to 5000` | `from_ms` is after `to_ms`, or `points` is out of range |
+| `400` | `none` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the length of the request must not be negative` | `Content-Length` is negative. The body is not read |
 | `403` | `none` | `*` | `the request is for another host` | Wrong `Host` |
 | `403` | `none` | `*` | `the request comes from another web site` | Wrong `Origin` |
 | `404` | `none` | `GET <other>`, `POST <other>` | `there is no <method> <path>` | There is no such path, or not for this method |
@@ -499,7 +500,7 @@ In the table, `*` means every request, and `none` that there is no `error_reason
 | `404` | `no_such_run` | `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `there is no such run. It may have been deleted for newer ones` | There is no run with this number |
 | `409` | `no_target_chosen`, `not_connected`, `trace_needs_zephyr`, `trace_unfinished`, `zephyr_version` | `POST /api/trace` | `<why>` | No recording can be started now |
 | `411` | `none` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request must tell its length` | No `Content-Length` |
-| `413` | `request_too_large` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request is larger than 16777216 bytes` | The body is too large, or `Content-Length` is negative |
+| `413` | `request_too_large` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request is larger than 16777216 bytes` | The body is too large |
 | `415` | `none` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request must be application/json` | Another `Content-Type` |
 | `500` | `history_unreadable` | `GET /api/history`, `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `cannot read the history in <file>: <detail>` | The file of the history cannot be read |
 | `503` | `no_target_chosen` | `GET /api/boot`, `GET /api/threads`, `GET /api/metrics` | `no target has been chosen` | Choose one with `POST /api/target` |
