@@ -1,6 +1,6 @@
 # Releases
 
-Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `scripts/release_notes.py` adds the list of changes from the history of Git. It asks no server, so the same version always gives the same notes, whoever runs it and whenever.
+Each release has its notes in two files: in English here, such as [v0.1.0.md](v0.1.0.md), and in Japanese in `docs/ja/releases/`, such as [v0.1.0.md](../ja/releases/v0.1.0.md). `scripts/release_notes.py` puts both into one text, the English notes first, and adds the list of changes from the history of Git. It asks no server, so the same version always gives the same notes, whoever runs it and whenever.
 
 ## Release
 
@@ -13,7 +13,7 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
    ```
 
    The page of the run shows what has passed, and what nobody has checked. Then do the items that a person has to do.
-4. Write `docs/releases/VERSION.md` with the results of those items, and merge it into `main`. The version looks like `v1.2.3`. You can start from the file of the last release.
+4. Write `docs/releases/VERSION.md` with the results of those items, and the same in Japanese in `docs/ja/releases/VERSION.md`. Merge both into `main`. The version looks like `v1.2.3`. You can start from the files of the last release.
 5. Tag that commit on `main`, and push the tag:
 
    ```sh
@@ -21,12 +21,12 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
    git push origin v1.2.3
    ```
 
-6. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there. If something fails, do not move the tag. Correct it on `main`, rename the file of the notes to the next version, and start again with that version. The documentation site leaves out a tag without notes.
+6. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there. If something fails, do not move the tag. Correct it on `main`, rename both files of the notes to the next version, and start again with that version. The documentation site leaves out a tag without notes.
 7. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
 
 ## A release with a serious problem
 
-Do not delete the release, and do not move its tag. Write the problem, the versions that have it, and what to do instead at the top of its file here. [Make its notes again](#make-the-notes-again), and publish a corrected version. If it is a vulnerability, publish the corrected version first. The [rules](../rules.md#公開した版に重大な問題が見つかったとき) (Japanese) say more.
+Do not delete the release, and do not move its tag. Write the problem, the versions that have it, and what to do instead at the top of both files of its notes. [Make its notes again](#make-the-notes-again), and publish a corrected version. If it is a vulnerability, publish the corrected version first. The [rules](../rules.md#公開した版に重大な問題が見つかったとき) (Japanese) say more.
 
 ## Release by hand
 
@@ -44,7 +44,7 @@ gh release create v1.2.3 build/zri-v1.2.3.zip build/zri_1.2.3_all.deb build/e2e-
 
 ## Make the notes again
 
-For a release that exists already, for example one that somebody made on the GitHub page, or after a correction of its file:
+For a release that exists already, for example one that somebody made on the GitHub page, or after a correction of its files:
 
 ```sh
 git fetch --tags
@@ -52,4 +52,4 @@ python3 scripts/release_notes.py v1.2.3 build/notes.md
 gh release edit v1.2.3 --notes-file build/notes.md
 ```
 
-Run them on `main`. The tag `v0.1.0` is older than the script and the file of its notes.
+Run them on `main`. The tags up to `v0.10.0` are older than the Japanese notes, and `v0.1.0` is also older than the script.
