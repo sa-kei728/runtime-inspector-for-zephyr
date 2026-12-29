@@ -40,8 +40,9 @@ class Event(NamedTuple):
 type Run = Callable[[list[str | Path]], subprocess.CompletedProcess[str]]
 
 
+# The converter gets no input. On Windows, a Python that inherits a pipe does not start while another program reads it.
 def _run(command: list[str | Path]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, capture_output=True, text=True)
+    return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True)
 
 
 class ZephyrTree:
@@ -142,7 +143,9 @@ class Conversions:
     def _run(self, command: list[str | Path]) -> subprocess.CompletedProcess[str]:
         with self._lock:
             self._check()
-            program = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            program = subprocess.Popen(
+                command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            )
             self._programs.add(program)
         try:
             with program:

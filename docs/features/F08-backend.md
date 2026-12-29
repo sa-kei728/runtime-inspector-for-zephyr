@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 完了 |
 | 対応する要求 | REQ-018, REQ-019, REQ-020, REQ-021, REQ-036 |
-| テスト | `tests/test_f08_host.py`, `tests/test_f08_target.py`, `tests/test_api_types.py`, `tests/test_interfaces_http.py` |
+| テスト | `tests/test_f08_host.py`, `tests/test_f08_target.py`, `tests/test_converter_input.py`, `tests/test_api_types.py`, `tests/test_interfaces_http.py` |
 
 ## 目的
 
@@ -80,7 +80,7 @@
 | F08-5 | PCのほかのアドレスからは接続できず、`Host`か`Origin`の違う要求は断られる | REQ-021 |
 | F08-6 | LinuxとWindowsで動き、CLIの動作は変わらない | REQ-036 |
 
-F08-1からF08-3は、`tests/test_f08_target.py`が本物のFWで確かめます。F08-4とF08-5は、`tests/test_f08_host.py`が確かめます。[トレースの記録](#トレースの記録)の後片付けも、同じファイルが確かめます。F08-6は、すべてのHostのテストをGitHub Actionsの両方のOSで動かして確かめます。
+F08-1からF08-3は、`tests/test_f08_target.py`が本物のFWで確かめます。F08-4とF08-5は、`tests/test_f08_host.py`が確かめます。[トレースの記録](#トレースの記録)の後片付けも、同じファイルが確かめます。変換のプログラムがHostの標準入力を受け継がないことは、`tests/test_converter_input.py`が確かめます。F08-6は、すべてのHostのテストをGitHub Actionsの両方のOSで動かして確かめます。
 
 F08-1のスレッドは、CLIの後でバックエンドから読みます。スタックの使用量は、その間に増えることも、数バイト小さく見えることもある([F04](F04-thread-monitor.md#分かっていることzephyr-v451で確認))ので、CLIの値より4バイト小さい値から、割り当て量までを一致とみなします([D-141](../decisions/D-141.md))。
 
