@@ -54,7 +54,7 @@ HostとTargetの間で、同じ層どうしがやり取りする内容は次の�
 %%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
   subgraph out["層の外: 分析、保存、操作"]
-    cli["CLI<br>__main__.py<br>シェルの補完<br>completion.py"]
+    cli["CLI<br>__main__.py<br>シェルの補完<br>completion.py<br>閉じた出力先の見分け<br>output.py"]
     analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py、<br>usage.py、compare_usage.py、<br>falling.py"]
     store["保存と名前の検索<br>history.py(SQLite)、<br>result_file.py、elf.py"]
     reason["失敗と警告の理由の種類<br>reason.py"]
@@ -103,6 +103,7 @@ flowchart TB
 ```
 
 - CLIと`zri serve`は、同じ処理でTargetとつながります。`backend.py`、`server.py`、`api.py`を通るのは`zri serve`だけです。
+- `output.py`は、標準出力の読み手が先に閉じたことを、Targetとの接続の失敗と分けます。`backend.py`も使います。
 - `reason.py`は、失敗と警告の理由に、画面がほかの言語で表示するための種類を付けます([F20](features/F20-language.md))。CLIの文は変わりません。どの層からも使います。
 - `server.py`は、`Host`と`Origin`のヘッダーを第7層で検査し、ほかのWebサイトからの要求を断ります。
 
