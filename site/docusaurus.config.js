@@ -12,7 +12,7 @@ const { release, hasChanged } = version(ROOT);
 
 const TEXTS = {
   en: {
-    menus: { guide: "Guide", releases: "Releases", specification: "Specifications (Japanese)" },
+    menus: { guide: "Guide", releases: "Releases", specification: "Architecture (Japanese)" },
     version: hasChanged ? `${release} + unreleased` : release,
     about: hasChanged
       ? `These documents describe ${release} and later changes that are not released yet.`
@@ -22,7 +22,7 @@ const TEXTS = {
       "This is an unofficial project. It is not affiliated with or endorsed by the Zephyr Project or The Linux Foundation. Zephyr is a registered trademark of The Linux Foundation.",
   },
   ja: {
-    menus: { guide: "使い方", specification: "仕様", releases: "リリースノート" },
+    menus: { guide: "使い方", specification: "全体仕様", releases: "リリースノート" },
     version: hasChanged ? `${release} + 未公開の変更` : release,
     about: hasChanged
       ? `この文書は、${release}と、その後のまだ公開していない変更について説明しています。`
