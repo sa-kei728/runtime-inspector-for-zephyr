@@ -164,6 +164,19 @@ def reserve_port(add_cleanup):
     return reserved.getsockname()[1]
 
 
+def listen_on(address, port):
+    """Return a server on a reserved port. On Windows, socket.create_server() does not set the option that this needs."""
+    server = socket.socket()
+    try:
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind((address, port))
+        server.listen()
+    except OSError:
+        server.close()
+        raise
+    return server
+
+
 def connect(test, port):
     connection = socket.create_connection(("127.0.0.1", port), timeout=5)
     test.addCleanup(connection.close)

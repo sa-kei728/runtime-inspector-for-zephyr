@@ -28,7 +28,7 @@ from test_f02_host import FUNC, OTHER_BUILD, boot_messages, elf, line  # noqa: E
 from test_f04_host import sample, thread  # noqa: E402
 from test_f07_host import OBJECT, heap, look, metric  # noqa: E402
 from test_f08_host import HELLO_WITH_TRACE, TRACE, TRACE_MESSAGE  # noqa: E402
-from zephyr_target import reserve_port  # noqa: E402
+from zephyr_target import listen_on, reserve_port  # noqa: E402
 
 from zri.history import History, Name, Origin  # noqa: E402
 from zri.protocol import Hello  # noqa: E402
@@ -105,33 +105,25 @@ def write_old_run(file):
     history._db.close()
 
 
-def target_port():
-    """Return a port for a stand-in. Nobody else gets it, also not before it starts or while it is stopped."""
-    if sys.platform != "win32":
-        return reserve_port(atexit.register)
-    # Nobody has checked that a server can listen on a reserved port on Windows. Another one can get this one.
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        return server.getsockname()[1]
-
-
 class Target:
     def __init__(self, fw, looks, interval=INTERVAL_S):
         hello = HELLO_WITH_TRACE.replace(b"qemu_cortex_m3", b"qemu_x86").replace(b"0.1.0", fw)
         self.boot = boot_messages(hello=hello)
         self.looks = looks
         self.interval = interval
-        self.port = target_port()
+        self.port = reserve_port(atexit.register)  # also while it is stopped
         self.server = None
 
     def start(self):
-        self.server = socket.create_server(("127.0.0.1", self.port))
+        self.server = listen_on("127.0.0.1", self.port)
         self.running = threading.Event()
         self.thread = threading.Thread(target=self._run, args=(self.server, self.running), daemon=True)
         self.thread.start()
 
     def stop(self):
         self.running.set()
-        self.server.shutdown(socket.SHUT_RDWR)  # wakes up accept()
+        with contextlib.suppress(OSError):  # on Windows, only close() wakes up accept()
+            self.server.shutdown(socket.SHUT_RDWR)
         self.server.close()
         self.thread.join()
 
