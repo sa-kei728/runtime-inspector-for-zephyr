@@ -23,6 +23,7 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 ### Before each task
 
 - Read `docs/STATUS.md`, then the specification of the feature you will work on in `docs/features/`.
+- Write only in this repository. When another repository of the user has to change, also the template, open one issue there and nothing else. When a session starts, look first at the pull requests that wait for a review: [リポジトリごとに1つのセッション](docs/rules.md#リポジトリごとに1つのセッション).
 - Look for new rules in the template, take them in, and tell the user what you took in and what you left out: [テンプレートのルールを取り込む](docs/rules.md#テンプレートのルールを取り込む).
 - Look for an open issue `定期点検` (monthly inspection), and tell the user when there is one.
 - Read the labels and the newest comments of the issue. Leave it alone when it has `agent:ready` (the Agent Dispatcher starts an agent for it, with the branch `agent/issue-<number>`), `agent:chat` (another agent has it), or `user:todo` (only the user can do it). Do not commit to the branch of another agent, except to bring `main` in right before the merge: [Agent Dispatcherのissue](docs/rules.md#agent-dispatcherのissue).
@@ -32,7 +33,7 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 
 - Wait for the user, and notify them, only for four kinds of things: agreement on the requirements, work that needs a person such as a check with real hardware, checks before a release, and the first time of something that you cannot decide alone. Decide the rest with the option that you recommend, and write it into the issue. When you are not sure, go on if the result can be undone, and ask if it cannot. Collect the questions, and ask them at one time. Write the answer to a question of the fourth kind down as a rule, so that nobody asks it again: [利用者に聞くこと](docs/rules.md#利用者に聞くこと).
 - Go on without asking: take the next step that you recommend, put `agent:ready` on issues, merge pull requests, and do other work while the CI or another agent runs. Merge only when you have read the whole difference and all checks have passed. Read the other conditions before the first label or merge: [利用者に聞くこと](docs/rules.md#利用者に聞くこと). The agent that the Dispatcher started for an issue never labels or merges.
-- The four kinds include this. Except where `docs/rules.md` says in so many words that no question is needed, stop and ask before you change what a requirement, an accepted decision, or a rule of work means, choose a new direction, release, tag, or publish something, change a setting on GitHub, update a dependency, install something, spend money, write to another repository of the user, or do what cannot be undone. A merge that only updates the documentation site is not such a publication. Put `needs:user` on what waits for the answer, and go on with the rest.
+- The four kinds include this. Except where `docs/rules.md` says in so many words that no question is needed, stop and ask before you change what a requirement, an accepted decision, or a rule of work means, choose a new direction, release, tag, or publish something, change a setting on GitHub, update a dependency, install something, spend money, write anything but an issue to another repository of the user, or do what cannot be undone. The agreement to tag and to publish must come from the user in this session. A merge that only updates the documentation site is not such a publication. Put `needs:user` on what waits for the answer, and go on with the rest.
 - In the hours when the user has said that they are away, do not wait for an answer. Go on with the rest, and report when they are back. Keep the hours out of the repository: [プルリクエストと`main`](docs/rules.md#4-プルリクエストとmain).
 
 ### Never
@@ -72,7 +73,7 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 - Write issues and pull requests in Japanese, including the headings of the body. Keep the `type(scope):` prefix of a title in English. Use the sections of `.github/pull_request_template.md`. This rule takes precedence over the format of any skill.
 - Suggest a next step only when you wait for the user, or when no work is left that you may do. Otherwise say that no answer is needed.
 - When you merge a pull request, say in a comment which session merged it, and what the user agreed to or that no question was needed.
-- When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`: [ルールの置き場所と変え方](docs/rules.md#13-ルールの置き場所と変え方).
+- When the user asks for a new rule of work, or changes one, also open an issue with it in the template repository `sa-kei728/AgentDevelopment`, unless it makes sense only here: [ルールの置き場所と変え方](docs/rules.md#13-ルールの置き場所と変え方).
 
 ## Documentation
 
