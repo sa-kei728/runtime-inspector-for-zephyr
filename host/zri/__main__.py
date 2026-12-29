@@ -373,6 +373,9 @@ def seconds(text: str) -> float:
     return value
 
 
+type Commands = argparse._SubParsersAction[argparse.ArgumentParser]  # what add_subparsers() returns
+
+
 def make_parser() -> argparse.ArgumentParser:
     connection = argparse.ArgumentParser(add_help=False)
     connection.add_argument("--port", type=tcp_port, default=DEFAULT_PORT, help="TCP port of the Target (default: %(default)s)")
@@ -394,16 +397,34 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"zri {version()}")
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
 
+    add_watch(commands, target)
+    add_boot(commands, target)
+    add_threads(commands, target)
+    add_metrics(commands, target)
+    add_usage(commands, target)
+    add_trace(commands, target, zephyr)
+    add_serve(commands, connection, zephyr)
+    add_intervals(commands, zephyr)
+    add_compare(commands)
+    add_completion(commands)
+    return parser
+
+
+def add_watch(commands: Commands, target: argparse.ArgumentParser) -> None:
     watch_parser = commands.add_parser("watch", parents=[target], help="show the beats of the Target")
     watch_parser.add_argument("--count", type=positive_integer, metavar="N", help="exit after N beats")
     watch_parser.set_defaults(run=watch)
 
+
+def add_boot(commands: Commands, target: argparse.ArgumentParser) -> None:
     boot_parser = commands.add_parser("boot", parents=[target], help="show how long each boot step took")
     boot_parser.add_argument("--elf", type=Path, metavar="FILE", help="show function names from this firmware file")
     boot_parser.add_argument("--by-time", action="store_true", help="show the slowest steps first")
     boot_parser.add_argument("--save", type=Path, metavar="FILE", help="save the result to this new file (needs --elf)")
     boot_parser.set_defaults(run=boot, wrong_usage=boot_parser.error)
 
+
+def add_threads(commands: Commands, target: argparse.ArgumentParser) -> None:
     threads_parser = commands.add_parser("threads", parents=[target], help="show the CPU and stack use of each thread")
     threads_parser.add_argument("--count", type=positive_integer, metavar="N", help="exit after N tables")
     threads_parser.add_argument(
@@ -412,6 +433,8 @@ def make_parser() -> argparse.ArgumentParser:
     )  # fmt: skip
     threads_parser.set_defaults(run=threads)
 
+
+def add_metrics(commands: Commands, target: argparse.ArgumentParser) -> None:
     metrics_parser = commands.add_parser(
         "metrics", parents=[target], help="show the memory, CPU, network, and other statistics of Zephyr"
     )
@@ -421,6 +444,8 @@ def make_parser() -> argparse.ArgumentParser:
     )
     metrics_parser.set_defaults(run=metrics)
 
+
+def add_usage(commands: Commands, target: argparse.ArgumentParser) -> None:
     usage_parser = commands.add_parser(
         "usage", parents=[target], help="measure the CPU, stack, and heap use for some time, to compare it"
     )
@@ -435,6 +460,8 @@ def make_parser() -> argparse.ArgumentParser:
     usage_parser.add_argument("--save", type=Path, metavar="FILE", help="save the result to this new file (needs --elf)")
     usage_parser.set_defaults(run=usage, wrong_usage=usage_parser.error)
 
+
+def add_trace(commands: Commands, target: argparse.ArgumentParser, zephyr: argparse.ArgumentParser) -> None:
     trace_parser = commands.add_parser(
         "trace", parents=[target, zephyr], help="record what the threads do, and save it"
     )
@@ -444,6 +471,8 @@ def make_parser() -> argparse.ArgumentParser:
     )
     trace_parser.set_defaults(run=trace)
 
+
+def add_serve(commands: Commands, connection: argparse.ArgumentParser, zephyr: argparse.ArgumentParser) -> None:
     serve_parser = commands.add_parser(
         "serve", parents=[connection, zephyr], help="stay connected, and show the data in a browser on this computer"
     )
@@ -463,6 +492,8 @@ def make_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--no-history", action="store_true", help="do not keep the metrics")
     serve_parser.set_defaults(run=serve)
 
+
+def add_intervals(commands: Commands, zephyr: argparse.ArgumentParser) -> None:
     intervals_parser = commands.add_parser(
         "intervals", parents=[zephyr], help="show how regularly a thread runs, and what delayed it"
     )
@@ -470,6 +501,8 @@ def make_parser() -> argparse.ArgumentParser:
     intervals_parser.add_argument("thread", metavar="THREAD", help="name of the thread, or its ID, such as 0x20000430")
     intervals_parser.set_defaults(run=intervals)
 
+
+def add_compare(commands: Commands) -> None:
     compare_parser = commands.add_parser(
         "compare", help="show what got slower, or uses more, between two saved results",
         description=f"Shows what got slower, or uses more, between two saved results. Exits with {WORSE} when a time "
@@ -489,10 +522,11 @@ def make_parser() -> argparse.ArgumentParser:
         )
     compare_parser.set_defaults(run=compare_results)
 
+
+def add_completion(commands: Commands) -> None:
     completion_parser = commands.add_parser("completion", help="write what a shell needs to complete the command zri")
     completion_parser.add_argument("shell", choices=SHELLS)
     completion_parser.set_defaults(run=completion)
-    return parser
 
 
 def main() -> int:

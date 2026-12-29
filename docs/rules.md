@@ -348,7 +348,7 @@ cd web && npm run lint
 |---|---|---|
 | `scripts/type_errors.json` | 型のエラーの数。今は空で、残っているものはありません([#177](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/177)) | `python3 scripts/check_code.py --update` |
 | `web/eslint-suppressions.json` | ESLintの問題の数 | `npm run lint -- --prune-suppressions` |
-| `# noqa: C901` | 複雑度が10を超えるPythonの関数([#179](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/179)) | その行の`# noqa: C901`を消す |
+| `# noqa: C901` | 複雑度が10を超えるPythonの関数。今は残っているものはありません([#179](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/179)) | その行の`# noqa: C901`を消す |
 
 ### VS Code
 
