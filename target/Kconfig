@@ -26,12 +26,11 @@ config ZRI_AGENT_BEAT_INTERVAL_MS
 	  intervals, raise its limit with --timeout.
 
 # The agent needed up to 1916 bytes on qemu_riscv32 and 1684 on qemu_x86 with the trace recorder, and
-# 1716 and 1528 without it. Where that is over 75% of 2048, the default keeps it below the 80% at
+# 1768 and 1528 without it. Where that is over 75% of 2048, the default keeps it below the 80% at
 # which the Host warns.
 config ZRI_AGENT_STACK_SIZE
 	int "Stack size of the agent thread"
-	default 2560 if RISCV && !64BIT && ZRI_TRACE
-	default 2304 if RISCV && !64BIT
+	default 2560 if RISCV && !64BIT
 	default 2304 if X86 && !X86_64 && ZRI_TRACE
 	default 2048
 
