@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the notes of a release: its file in docs/releases, and the changes since the release before.
+"""Write the notes of a release: its files in docs/releases and docs/ja/releases, and the changes since the one before.
 
 Usage: python3 scripts/release_notes.py VERSION [output file]
 
@@ -19,17 +19,22 @@ MERGE = re.compile(r"Merge pull request (#\d+) from ")
 
 
 def notes(root: Path, version: str) -> str:
-    text = root / "docs/releases" / f"{version}.md"
     if not re.fullmatch(r"v\d+\.\d+\.\d+(-[\w.]+)?", version):
         raise ValueError(f"the version must be like v1.2.3, not {version!r}")
-    if not text.is_file():
-        raise FileNotFoundError(f"write the notes of this release first: {text} is missing")
+    english, japanese = (_text(root / folder / f"{version}.md") for folder in ("docs/releases", "docs/ja/releases"))
     if _git(root, "rev-parse", "--is-shallow-repository") == "true":
         raise ValueError("this clone has only a part of the history. Run git fetch --unshallow --tags")
     before = _tag_before(root, version)
-    title = f"## Changes since {before}" if before else "## Changes"
+    title = f"# Changes since {before} / {before}からの変更" if before else "# Changes / 変更"
     changes = "\n".join(f"- {change}" for change in _changes(root, before, version))
-    return f"{text.read_text(encoding='utf-8').strip()}\n\n{title}\n\n{changes}\n"
+    parts = ("日本語の説明は、英語の説明の後にあります。", "# English", english, "# 日本語", japanese, title, changes)
+    return "\n\n".join(parts) + "\n"
+
+
+def _text(path: Path) -> str:
+    if not path.is_file():
+        raise FileNotFoundError(f"write the notes of this release first, in English and Japanese: {path} is missing")
+    return path.read_text(encoding="utf-8").strip()
 
 
 def _tag_before(root: Path, version: str) -> str | None:

@@ -1,12 +1,13 @@
 // Which documents each language of the site has, and at which address. Both have the same addresses, so that the
 // menu of languages leads to the same page in the other one.
 
-const ONLY_ENGLISH = ["docs/releases/**/*.md", "web/README.md", "site/README.md"];
-const ONLY_JAPANESE = ["docs/{requirements,architecture,decisions,e2e,rules,STATUS}.md", "docs/{features,decisions}/*.md"];
+const ONLY_ENGLISH = ["docs/releases/README.md", "web/README.md", "site/README.md"];
+// Of the specifications, only the overall one: the site is for people who use the tool.
+const ONLY_JAPANESE = ["docs/architecture.md"];
 
 /** The files of each language. A document that exists in one language only is in both, with that in its menu. */
 export const DOCUMENTS = {
-  en: ["README.md", "docs/{board,host,demos,tools,harness}.md", "docs/guide/*.md", "docs/interfaces/*.md", ...ONLY_ENGLISH, ...ONLY_JAPANESE],
+  en: ["README.md", "docs/{board,host,demos,tools,harness}.md", "docs/{guide,interfaces}/*.md", "docs/releases/v*.md", ...ONLY_ENGLISH, ...ONLY_JAPANESE],
   ja: ["README.ja.md", "docs/ja/**/*.md", ...ONLY_ENGLISH, ...ONLY_JAPANESE],
 };
 
@@ -18,4 +19,4 @@ export const isIn = (language, file, matches) => DOCUMENTS[language].some((patte
 
 /** Return the language of a text, which is not always that of the site around it. */
 export const languageOf = (file) =>
-  /^(README\.ja\.md|docs\/(ja|features|decisions)\/.*|docs\/(requirements|architecture|decisions|e2e|rules|STATUS)\.md)$/.test(file) ? "ja" : "en";
+  file === "README.ja.md" || file.startsWith("docs/ja/") || ONLY_JAPANESE.includes(file) ? "ja" : "en";

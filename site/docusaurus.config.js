@@ -12,7 +12,7 @@ const { release, hasChanged } = version(ROOT);
 
 const TEXTS = {
   en: {
-    menus: { guide: "Guide", releases: "Releases", specification: "Specifications (Japanese)" },
+    menus: { guide: "Guide", releases: "Releases", specification: "Architecture (Japanese)" },
     version: hasChanged ? `${release} + unreleased` : release,
     about: hasChanged
       ? `These documents describe ${release} and later changes that are not released yet.`
@@ -22,7 +22,7 @@ const TEXTS = {
       "This is an unofficial project. It is not affiliated with or endorsed by the Zephyr Project or The Linux Foundation. Zephyr is a registered trademark of The Linux Foundation.",
   },
   ja: {
-    menus: { guide: "使い方", specification: "仕様", releases: "リリースノート(英語)" },
+    menus: { guide: "使い方", specification: "全体仕様", releases: "リリースノート" },
     version: hasChanged ? `${release} + 未公開の変更` : release,
     about: hasChanged
       ? `この文書は、${release}と、その後のまだ公開していない変更について説明しています。`
@@ -36,6 +36,9 @@ const TEXTS = {
 // Docusaurus builds the languages one after another, and reads this again for each.
 const language = process.env.DOCUSAURUS_CURRENT_LOCALE === "ja" ? "ja" : "en";
 const texts = TEXTS[language];
+
+// By number, so that v0.10.0 comes before v0.9.0.
+const byNewest = (one, other) => other.id.localeCompare(one.id, "en", { numeric: true });
 
 // What GitHub shows is the source. Nothing is copied or rewritten for the site.
 export default {
@@ -76,7 +79,7 @@ export default {
         sidebarPath: `./sidebars/${language}.js`,
         sidebarItemsGenerator: async ({ defaultSidebarItemsGenerator, ...folder }) => {
           const items = await defaultSidebarItemsGenerator(folder);
-          return folder.item.dirName === "docs/releases" ? items.reverse() : items; // the newest first
+          return /^docs\/(ja\/)?releases$/.test(folder.item.dirName) ? items.sort(byNewest) : items;
         },
         beforeDefaultRemarkPlugins: [[links, { root: ROOT, repository: REPOSITORY, language, siteUrl: BASE }]],
       },

@@ -129,7 +129,7 @@ Easier to read as a [website](https://sa-kei728.github.io/runtime-inspector-for-
 - [AGENTS.md](AGENTS.md): instructions for coding agents
 - [SECURITY.md](SECURITY.md): how to report a vulnerability
 
-The working documents are in Japanese only: [status](docs/STATUS.md), [requirements](docs/requirements.md), [architecture](docs/architecture.md), [feature specifications](docs/features/), [decisions](docs/decisions.md), and [rules](docs/rules.md).
+The working documents are in Japanese only: [status](docs/STATUS.md), [requirements](docs/requirements.md), [architecture](docs/architecture.md), [feature specifications](docs/features/), [decisions](docs/decisions.md), and [rules](docs/rules.md). Of these, the website shows only the architecture.
 
 ## License
 

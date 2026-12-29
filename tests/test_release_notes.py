@@ -1,6 +1,7 @@
 """Tests for scripts/release_notes.py, with a small repository of their own."""
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,13 +20,25 @@ SETTINGS = {
 }
 
 
+def write_notes(root, version, english="Text.", japanese="説明。"):
+    for folder, text in (("docs/releases", english), ("docs/ja/releases", japanese)):
+        (root / folder).mkdir(parents=True, exist_ok=True)
+        (root / folder / f"{version}.md").write_text(f"{text}\n", encoding="utf-8")
+
+
+def body(changes, english="Text.", japanese="説明。"):
+    """Return the whole notes, with what comes before the changes."""
+    start = "日本語の説明は、英語の説明の後にあります。"
+    return f"{start}\n\n# English\n\n{english}\n\n# 日本語\n\n{japanese}\n\n{changes}"
+
+
 class ReleaseNotesTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.folder = Path(directory.name)
         self.root = self.folder / "repository"
-        (self.root / "docs/releases").mkdir(parents=True)
+        self.root.mkdir()
         self.git("init", "-q", "-b", "main")
         self.commit("Start the project")
 
@@ -43,17 +56,15 @@ class ReleaseNotesTest(unittest.TestCase):
         self.git("merge", "-q", "--no-ff", "work", "-m", message, "-m", title)
         self.git("branch", "-q", "-D", "work")
 
-    def release(self, version, text="Text."):
-        (self.root / f"docs/releases/{version}.md").write_text(f"{text}\n", encoding="utf-8")
+    def release(self, version, **texts):
+        write_notes(self.root, version, **texts)
         self.git("tag", version)
 
     def test_first_release(self):
         self.merge(1, "feat: 起動時間を表示する")
-        self.release("v0.1.0", "最初の版")
-        self.assertEqual(
-            notes(self.root, "v0.1.0"),
-            "最初の版\n\n## Changes\n\n- feat: 起動時間を表示する (#1)\n- Start the project\n",
-        )
+        self.release("v0.1.0", english="The first version", japanese="最初の版")
+        changes = "# Changes / 変更\n\n- feat: 起動時間を表示する (#1)\n- Start the project\n"
+        self.assertEqual(notes(self.root, "v0.1.0"), body(changes, "The first version", "最初の版"))
 
     def test_only_the_changes_since_the_release_before(self):
         self.merge(1, "one")
@@ -63,15 +74,14 @@ class ReleaseNotesTest(unittest.TestCase):
         self.release("v0.10.0")
         self.merge(3, "three")
         self.release("v0.11.0")
-        expected = "Text.\n\n## Changes since v0.9.0\n\n- Without a pull request\n- two (#2)\n"
+        expected = body("# Changes since v0.9.0 / v0.9.0からの変更\n\n- Without a pull request\n- two (#2)\n")
         self.assertEqual(notes(self.root, "v0.10.0"), expected)
-        self.assertIn("since v0.10.0\n\n- three (#3)\n", notes(self.root, "v0.11.0"))
+        self.assertIn("since v0.10.0 / v0.10.0からの変更\n\n- three (#3)\n", notes(self.root, "v0.11.0"))
 
         # The same later, and in another clone.
         self.merge(4, "four")
         self.git("clone", "-q", ".", str(self.folder / "clone"))
-        (self.folder / "clone/docs/releases").mkdir(parents=True)
-        (self.folder / "clone/docs/releases/v0.10.0.md").write_text("Text.\n")
+        write_notes(self.folder / "clone", "v0.10.0")
         self.assertEqual(notes(self.folder / "clone", "v0.10.0"), expected)
 
     def test_release_after_a_candidate(self):
@@ -80,13 +90,17 @@ class ReleaseNotesTest(unittest.TestCase):
         self.release("v1.0.0")
         self.merge(2, "two")
         self.release("v1.1.0")
-        self.assertIn("since v1.0.0-rc1\n\n- one (#1)\n", notes(self.root, "v1.0.0"))
-        self.assertIn("since v1.0.0\n\n- two (#2)\n", notes(self.root, "v1.1.0"))
+        self.assertIn("since v1.0.0-rc1 / v1.0.0-rc1からの変更\n\n- one (#1)\n", notes(self.root, "v1.0.0"))
+        self.assertIn("since v1.0.0 / v1.0.0からの変更\n\n- two (#2)\n", notes(self.root, "v1.1.0"))
 
     def test_what_is_missing(self):
-        with self.assertRaisesRegex(FileNotFoundError, "write the notes"):
-            notes(self.root, "v0.1.0")
-        (self.root / "docs/releases/v0.1.0.md").write_text("Text.")
+        for folder in ("docs/releases", "docs/ja/releases"):
+            write_notes(self.root, "v0.1.0")
+            (self.root / folder / "v0.1.0.md").unlink()
+            missing = re.escape(str(Path(folder, "v0.1.0.md")))  # with "\\" on Windows
+            with self.subTest(folder), self.assertRaisesRegex(FileNotFoundError, f"write the notes.*{missing}"):
+                notes(self.root, "v0.1.0")
+        write_notes(self.root, "v0.1.0")
         with self.assertRaisesRegex(ValueError, "there is no tag v0.1.0"):
             notes(self.root, "v0.1.0")
         with self.assertRaisesRegex(ValueError, "must be like"):
@@ -98,8 +112,7 @@ class ReleaseNotesTest(unittest.TestCase):
         self.git("tag", "v0.2.0")
         clone = self.folder / "clone"
         self.git("clone", "-q", "--depth", "1", self.root.as_uri(), str(clone))
-        (clone / "docs/releases").mkdir(parents=True)
-        (clone / "docs/releases/v0.2.0.md").write_text("Text.")
+        write_notes(clone, "v0.2.0")
         with self.assertRaisesRegex(ValueError, "unshallow"):
             notes(clone, "v0.2.0")
 

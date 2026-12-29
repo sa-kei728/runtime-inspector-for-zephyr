@@ -11,21 +11,24 @@ const git = (...options) => execFileSync("git", options, { cwd: ROOT, encoding: 
 const FILES = git("ls-files", "--cached", "--others", "--exclude-standard")
   .split("\n")
   .filter((file) => file && fs.existsSync(path.join(ROOT, file)));
-const DOCUMENTS = FILES.filter((file) => /^(README.*|docs\/.*|web\/README|site\/README)\.md$/.test(file));
+const ALL_DOCUMENTS = FILES.filter((file) => /^(README.*|docs\/.*|web\/README|site\/README)\.md$/.test(file));
+// For the development only. People who use the tool do not need them.
+const INTERNAL = /^docs\/((requirements|decisions|e2e|rules|STATUS)\.md|(features|decisions)\/)/;
+const DOCUMENTS = ALL_DOCUMENTS.filter((file) => !INTERNAL.test(file));
 const isJapanese = (file) => /^(README\.ja\.md|docs\/ja\/)/.test(file);
 
 const LANGUAGES = {
   en: {
     folder: "",
     name: "English",
-    menus: ["Guide", "Releases", "Specifications (Japanese)"],
+    menus: ["Guide", "Releases", "Architecture (Japanese)"],
     words: ["On this page", "Next"],
     documents: DOCUMENTS.filter((file) => !isJapanese(file)),
   },
   ja: {
     folder: "ja/",
     name: "日本語",
-    menus: ["使い方", "仕様", "リリースノート(英語)"],
+    menus: ["使い方", "全体仕様", "リリースノート"],
     words: ["このページの見出し", "次へ"],
     // Of a document in both languages, only the Japanese one.
     documents: DOCUMENTS.filter((file) => isJapanese(file) || !inJapanese(file)),
@@ -69,10 +72,21 @@ for (const [language, { folder, menus, documents }] of Object.entries(LANGUAGES)
       }
     }
     const missing = documents.filter((file) => !found.has(pageOf(file).replace(/\/$/, "")));
-    expect(documents.length).toBeGreaterThan(30);
+    expect(documents.length).toBeGreaterThan(20);
     expect(missing).toEqual([]);
   });
 }
+
+test("F15-8: no internal document is in the site", () => {
+  const internal = ALL_DOCUMENTS.filter((file) => INTERNAL.test(file));
+  expect(internal.length).toBeGreaterThan(30);
+  const build = path.join(__dirname, "../build");
+  const isBuilt = (folder, file) => fs.existsSync(path.join(build, folder, pageOf(file), "index.html"));
+  for (const { folder } of Object.values(LANGUAGES)) {
+    expect(isBuilt(folder, "docs/architecture.md")).toBe(true);
+    expect(internal.filter((file) => isBuilt(folder, file))).toEqual([]);
+  }
+});
 
 // In Japanese, no space follows a word in bold. Then "**" after a sign such as "?" does not end it.
 test("F15-1: no document shows the marks for bold text", async ({ page }) => {
@@ -91,11 +105,25 @@ test("F15-1: no document shows the marks for bold text", async ({ page }) => {
   expect(marks).toEqual([]);
 });
 
-test("F15-5: the menu of languages leads to the same document in the other language", async ({ page }) => {
-  const both = DOCUMENTS.filter(inJapanese);
-  expect(both.length).toBe(DOCUMENTS.filter(isJapanese).length);
-  const title = (file) => /^# (.+)$/m.exec(read(file))[1].replaceAll("`", "");
-  for (const file of both) {
+for (const [language, { folder }] of Object.entries(LANGUAGES)) {
+  test(`F15-1: the newest release is the first in the menu in ${language}`, async ({ page }) => {
+    await page.goto(`${folder}docs/releases/v0.1.0`);
+    const versions = (await sidebar(page).getByRole("link").allInnerTexts()).filter((label) => /^v\d/.test(label));
+    const numbers = versions.map((label) => label.match(/\d+/g).map(Number));
+    expect(versions.length).toBe(FILES.filter((file) => /^docs\/releases\/v.*\.md$/.test(file)).length);
+    expect(numbers).toEqual(numbers.toSorted((one, other) => other[0] - one[0] || other[1] - one[1] || other[2] - one[2]));
+  });
+}
+
+test("F15-5: every Japanese document is the translation of an English one", () => {
+  expect(DOCUMENTS.filter(inJapanese).length).toBe(DOCUMENTS.filter(isJapanese).length);
+});
+
+// One test for each document, so that the time limit of a test does not depend on the number of releases.
+for (const file of DOCUMENTS.filter(inJapanese)) {
+  test(`F15-5: the menu of languages leads to the same document in the other language for ${file}`, async ({ page }) => {
+    // The notes of a release have no title of their own, so the site takes the name of the file.
+    const title = (name) => (name.includes("/releases/") ? path.basename(name, ".md") : /^# (.+)$/m.exec(read(name))[1].replaceAll("`", ""));
     await page.goto(pageOf(file));
     for (const [from, to, text] of [["English", "日本語", inJapanese(file)], ["日本語", "English", file]]) {
       await mainMenu(page).getByRole("button", { name: from }).hover();
@@ -104,8 +132,8 @@ test("F15-5: the menu of languages leads to the same document in the other langu
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(title(text));
       expect(await page.locator("article").evaluate((article) => article.closest("[lang]").lang)).toBe(to === "English" ? "en" : "ja");
     }
-  }
-});
+  });
+}
 
 for (const [language, { folder, menus, words, name }] of Object.entries(LANGUAGES)) {
   test(`F15-6: the menus and the words around a document are in ${language}`, async ({ page }) => {
@@ -126,7 +154,7 @@ for (const [language, { folder }] of Object.entries(LANGUAGES)) {
     const { release, hasChanged } = version(ROOT);
     const changes = { en: ["unreleased", "not released yet"], ja: ["未公開の変更", "まだ公開していない変更"] }[language];
     const label = hasChanged ? `${release} + ${changes[0]}` : release;
-    for (const address of ["", "docs/host", "docs/requirements", "docs/releases/v0.1.0"]) {
+    for (const address of ["", "docs/host", "docs/architecture", "docs/releases/v0.1.0"]) {
       await page.goto(folder + address);
       await expect(mainMenu(page).getByRole("link", { name: label, exact: true })).toBeVisible();
       const about = await page.getByRole("contentinfo").innerText();
@@ -177,7 +205,7 @@ test("F15-7: only a change of the software since the release is unreleased", () 
 });
 
 test("F15-6: a document in one language names it, whatever language is around it", async ({ page }) => {
-  for (const [address, language] of [["docs/requirements", "ja"], ["ja/docs/releases/v0.3.0", "en"], ["ja/web/", "en"]]) {
+  for (const [address, language] of [["docs/architecture", "ja"], ["ja/docs/releases/", "en"], ["ja/web/", "en"]]) {
     await page.goto(address);
     await expect(page.locator("html")).toHaveAttribute("lang", address.startsWith("ja/") ? "ja" : "en");
     expect(await page.locator("article").evaluate((article) => article.closest("[lang]").lang)).toBe(language);
@@ -220,12 +248,13 @@ for (const file of WITH_DIAGRAMS) {
   });
 }
 
-test("F15-3: links to files that are not in the site lead to GitHub", async ({ page }) => {
+test("F15-3, F15-8: links to files that are not in the site lead to GitHub", async ({ page }) => {
   await page.goto("");
   const article = page.getByRole("article");
   await expect(article.getByRole("link", { name: "AGENTS.md" })).toHaveAttribute("href", `${REPOSITORY}/blob/main/AGENTS.md`);
   await expect(article.getByRole("link", { name: "feature specifications" })).toHaveAttribute("href", `${REPOSITORY}/tree/main/docs/features`);
-  await expect(article.getByRole("link", { name: "requirements" })).toHaveAttribute("href", /\/docs\/requirements$/);
+  await expect(article.getByRole("link", { name: "requirements" })).toHaveAttribute("href", `${REPOSITORY}/blob/main/docs/requirements.md`);
+  await expect(article.getByRole("link", { name: "architecture" })).toHaveAttribute("href", /\/docs\/architecture$/);
 });
 
 for (const [what, link, message] of [

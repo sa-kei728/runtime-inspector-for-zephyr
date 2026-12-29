@@ -16,7 +16,11 @@ npm start -- --locale ja   # in Japanese
 
 ## Languages
 
-The site exists twice, in English and in Japanese, and both have the same addresses: `docs/ja/board.md` is `/ja/docs/board`. The menu of languages leads to the same page in the other one. A document that exists in one language only, such as the specifications, is in both, and the menu says so. [languages.js](languages.js) decides which file belongs where.
+The site exists twice, in English and in Japanese, and both have the same addresses: `docs/ja/board.md` is `/ja/docs/board`. The menu of languages leads to the same page in the other one. A document that exists in one language only, such as the architecture, is in both, and the menu says so. [languages.js](languages.js) decides which file belongs where.
+
+## What is not in it
+
+The site is for people who use the tool. Of the specifications, it shows only the [architecture](../docs/architecture.md). Links to the requirements, the feature specifications, the decisions, the test plan, the rules, and the status lead to GitHub. The test fails when one of them gets into the site.
 
 ## Version
 
@@ -33,8 +37,8 @@ Before the first `npm test`, install the browser with `npx playwright install ch
 
 ## Change it
 
-- **A new document** in `docs/features/`, `docs/decisions/`, `docs/guide/`, `docs/ja/guide/`, `docs/interfaces/`, `docs/ja/interfaces/`, or `docs/releases/` appears in its menu by itself. Add any other to [languages.js](languages.js) and to the menus in [sidebars/](sidebars/). The test fails when a document is in no menu.
-- **A link to a file that is not a document**, such as source code, leads to GitHub.
+- **A new document** in `docs/guide/`, `docs/ja/guide/`, `docs/interfaces/`, `docs/ja/interfaces/`, `docs/releases/`, or `docs/ja/releases/` appears in its menu by itself. Add any other to [languages.js](languages.js) and to the menus in [sidebars/](sidebars/). The test fails when a document is in no menu. If a new one is only for the development, add it to `INTERNAL` in [the test](tests/built.spec.js) instead.
+- **A link to a file that is not in the site**, such as source code, leads to GitHub.
 - **A package without a license text** stops the build. Take the text from the source of the package, and add it to [licenses/](licenses/) with a line that says where it is from.
 
 ## Versions with fixed vulnerabilities
