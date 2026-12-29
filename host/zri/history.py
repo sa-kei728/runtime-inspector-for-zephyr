@@ -15,7 +15,7 @@ from fractions import Fraction
 from operator import itemgetter
 from pathlib import Path, PurePath
 from time import monotonic, sleep
-from typing import NamedTuple
+from typing import NamedTuple, cast
 from urllib.parse import quote_from_bytes
 
 from .falling import Space
@@ -91,7 +91,7 @@ def thread_values(rows: list[Row]) -> Values:
 
 
 def metric_values(report: Report) -> Values:
-    values = {}
+    values: dict[Name, float | None] = {}
     for source, items in report.items.items():
         for item in items:
             if isinstance(item, Load):
@@ -105,7 +105,7 @@ def metric_values(report: Report) -> Values:
     return values
 
 
-def _percent(value: Fraction | None):
+def _percent(value: Fraction | None) -> float | None:
     return None if value is None else round(float(value), 2)
 
 
@@ -135,13 +135,13 @@ class History:
     def __init__(self, file: Path, limit: int):
         self.file = file.absolute()
         self.limit = limit  # bytes
-        self.error = None
+        self.error: str | None = None
         self.lock = threading.Lock()
-        self.run = None  # ID of the run that goes on now
-        self._origin = None
+        self.run: int | None = None  # ID of the run that goes on now
+        self._origin: Origin | None = None
         self._is_first_beat = False
-        self._unsaved = []
-        self._missing = {}  # why looks are missing before the next one of each kind
+        self._unsaved: list[tuple[str, int, Values, str | None]] = []  # kind, time, values, why some are missing
+        self._missing: dict[str, str] = {}  # why looks are missing before the next one of each kind
         try:
             self.file.parent.mkdir(parents=True, exist_ok=True)
             if self.file.exists():
@@ -155,7 +155,7 @@ class History:
         except (OSError, sqlite3.Error) as error:
             raise HistoryError(f"cannot keep the history in {self.file}: {error}") from error
 
-    def _open(self):
+    def _open(self) -> None:
         self._db.execute("PRAGMA auto_vacuum = INCREMENTAL")  # counts only for a new file
         _use_wal(self._db)
         self._db.execute("PRAGMA synchronous = NORMAL")
@@ -167,7 +167,7 @@ class History:
         self._db.execute("PRAGMA incremental_vacuum").fetchall()  # the limit may have been higher before
 
     @contextlib.contextmanager
-    def _transaction(self):
+    def _transaction(self) -> Iterator[None]:
         self._db.execute("BEGIN IMMEDIATE")
         try:
             yield
@@ -230,12 +230,12 @@ class History:
             self.error = None
         self._unsaved = []
 
-    def _run_that_goes_on(self, time, uptime_ms):
+    def _run_that_goes_on(self, time: int, uptime_ms: int) -> int | None:
         """Return the run that an earlier zri serve has saved, if the Target has not started again since then."""
         found = self._db.execute(
             "SELECT id, beat_time, uptime_ms FROM runs WHERE (address, fw, board, zephyr) = (?, ?, ?, ?)"
             " ORDER BY beat_time DESC LIMIT 1",
-            self._origin.columns,
+            cast(Origin, self._origin).columns,  # connected() comes before save()
         ).fetchone()
         if not found:
             return None
@@ -243,15 +243,17 @@ class History:
         elapsed = max(0, time - time_before)
         return None if has_restarted(uptime_before / 1000, elapsed / 1000, uptime_ms / 1000) else run
 
-    def _save(self, time, uptime_ms):
+    def _save(self, time: int, uptime_ms: int) -> int:
         run = self.run
         beat = time, float(uptime_ms)  # an integer of SQLite has only 63 bits
         # Another zri serve may have deleted the run, when this Target was away for long.
         if not self._db.execute("UPDATE runs SET beat_time = ?, uptime_ms = ? WHERE id = ?", (*beat, run)).rowcount:
-            run = self._db.execute(
+            added = self._db.execute(
                 "INSERT INTO runs (address, fw, board, zephyr, beat_time, uptime_ms) VALUES (?, ?, ?, ?, ?, ?)",
-                (*self._origin.columns, *beat),
-            ).lastrowid
+                (*cast(Origin, self._origin).columns, *beat),  # connected() comes before save()
+            )
+            run = cast(int, added.lastrowid)  # an INSERT that did not raise has one
+        run = cast(int, run)  # without one, the UPDATE finds nothing, and the INSERT makes one
         for kind, look_time, values, reason in self._unsaved:
             names = sorted(values)  # the threads come in the order of their load
             since = reason and _last_look(self._db, run, kind)
@@ -263,14 +265,15 @@ class History:
         self._forget_oldest()
         return run
 
-    def _layout(self, run, kind, names):
+    def _layout(self, run: int, kind: str, names: str) -> int:
         layout = run, kind, names
         found = self._db.execute("SELECT id FROM layouts WHERE (run, kind, names) = (?, ?, ?)", layout).fetchone()
         if found:
             return found[0]
-        return self._db.execute("INSERT INTO layouts (run, kind, names) VALUES (?, ?, ?)", layout).lastrowid
+        added = self._db.execute("INSERT INTO layouts (run, kind, names) VALUES (?, ?, ?)", layout)
+        return cast(int, added.lastrowid)  # an INSERT that did not raise has one
 
-    def _forget_oldest(self):
+    def _forget_oldest(self) -> None:
         """Delete the oldest looks of all runs. SQLite uses their place in the file for the next ones."""
         while self._used() > self.limit:
             deleted = self._db.execute(
@@ -281,7 +284,7 @@ class History:
             if not deleted:
                 break
 
-    def _used(self):
+    def _used(self) -> int:
         return self._db.execute(
             "SELECT (page_count - freelist_count) * page_size"
             " FROM pragma_page_count, pragma_freelist_count, pragma_page_size"
@@ -353,7 +356,7 @@ def _columns(db: sqlite3.Connection) -> set[tuple[str, str]]:
     )
 
 
-def _last_look(db, run, kind):
+def _last_look(db: sqlite3.Connection, run: int, kind: str) -> int | None:
     return db.execute(
         "SELECT max((SELECT max(time) FROM looks WHERE layout = layouts.id)) FROM layouts WHERE (run, kind) = (?, ?)",
         (run, kind),
@@ -424,7 +427,8 @@ class Reader:
         return [Run(*columns) for columns in found]
 
     def details(self, id: int) -> Details | None:
-        [run] = self.runs(id) or [None]
+        found: list[Run] | list[None] = self.runs(id) or [None]
+        [run] = found
         if run is None:
             return None
         layouts = self._db.execute(
@@ -452,7 +456,7 @@ class Reader:
         # The index has the looks of each layout in order. Sorting those of all layouts would take long.
         return heapq.merge(*(self._spaces(*layout) for layout in layouts.fetchall()), key=itemgetter(0))
 
-    def _spaces(self, layout, names):
+    def _spaces(self, layout: int, names: str) -> Iterator[tuple[float, dict[tuple[str, str], Space | None]]]:
         places = {tuple(name): place for place, name in enumerate(json.loads(names))}
         memories = [
             ((source, id), place, places[source, id, name, "used"])
@@ -509,7 +513,7 @@ class Reader:
 
 
 @contextlib.contextmanager
-def reading(file: Path):
+def reading(file: Path) -> Iterator[Reader]:
     try:
         reader = Reader(file)
         with contextlib.closing(reader._db):
@@ -518,9 +522,9 @@ def reading(file: Path):
         raise HistoryError(f"cannot read the history in {file}: {error}") from error
 
 
-def _json(value):
+def _json(value: object) -> str:
     return json.dumps(value, separators=(",", ":"))
 
 
-def _ms(time):
+def _ms(time: datetime) -> int:
     return round(time.timestamp() * 1000)

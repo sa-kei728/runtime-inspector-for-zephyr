@@ -4,8 +4,11 @@ import importlib.util
 import re
 import subprocess
 import sys
+from importlib.abc import Loader
+from importlib.machinery import ModuleSpec
 from pathlib import Path
-from typing import NamedTuple
+from types import ModuleType
+from typing import NamedTuple, cast
 
 from .reason import Reason
 
@@ -69,7 +72,7 @@ class ZephyrTree:
 
     def convert(self, folder: Path) -> None:
         folder = folder.resolve()  # does not look like an option
-        command = [sys.executable, self.root / CONVERTER, folder / SAVED_DATA, "-o", folder / SAVED_FOR_PERFETTO]
+        command: list[str | Path] = [sys.executable, self.root / CONVERTER, folder / SAVED_DATA, "-o", folder / SAVED_FOR_PERFETTO]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode != 0:
             *_, reason = result.stderr.strip().split("\n")
@@ -77,7 +80,7 @@ class ZephyrTree:
             raise ZephyrTreeError(Reason(text, "trace_not_converted", detail=reason))
 
 
-def _read_version(root):
+def _read_version(root: Path) -> str:
     """Return the version in the form that the firmware reports."""
     try:
         values = dict(re.findall(r"^(\w+) *= *(\S*)", (root / "VERSION").read_text(encoding="utf-8"), re.MULTILINE))
@@ -88,14 +91,15 @@ def _read_version(root):
     return f"{version}-{suffix}" if suffix else version
 
 
-def _load(path):
-    spec = importlib.util.spec_from_file_location(path.stem, path)
+def _load(path: Path) -> ModuleType:
+    # The casts: a path that ends in .py, as DECODER does, always gets a spec with a loader.
+    spec = cast(ModuleSpec, importlib.util.spec_from_file_location(path.stem, path))
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    cast(Loader, spec.loader).exec_module(module)
     return module
 
 
-def _printable(fields):
+def _printable(fields: dict[str, int | str]) -> dict[str, int | str]:
     """Names come from the Target, and the user sees them on a terminal."""
     return {
         key: "".join(c if c.isprintable() else "?" for c in value) if isinstance(value, str) else value

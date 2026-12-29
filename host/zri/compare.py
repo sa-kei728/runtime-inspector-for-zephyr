@@ -1,8 +1,10 @@
 """Finds what got slower between two boots, and shows it to the user."""
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import cast
 
 from .boot import show_ms, show_step
 from .measurement import Measurement, Step
@@ -37,7 +39,8 @@ class Change:
         """An increase from 0 is more than every percentage. What is not known is not slower."""
         if self.increase is None:
             return False
-        return self.increase > limits.ms and self.increase > self.old * limits.percent / 100
+        old = cast(Fraction, self.old)  # known, as the increase is
+        return self.increase > limits.ms and self.increase > old * limits.percent / 100
 
 
 @dataclass(frozen=True)
@@ -74,7 +77,8 @@ def compare(old: Measurement, new: Measurement, limits: Limits) -> Comparison:
         limits=limits,
         old=old,
         new=new,
-        changed=sorted((t for t in times if t.increase), key=lambda t: t.increase, reverse=True),
+        # The cast: only times with an increase are sorted.
+        changed=sorted((t for t in times if t.increase), key=lambda t: cast(Fraction, t.increase), reverse=True),
         same_time=sum(t.increase == 0 for t in times),
         not_comparable=[t for t in times if t.increase is None],
         added=[step for key, step in new_steps.items() if key not in old_steps],
@@ -96,9 +100,9 @@ def limit(value: str | float) -> Fraction:
     return exact
 
 
-def _by_identity(steps):
+def _by_identity(steps: Iterable[Step]) -> dict[tuple[str, str | None, int], Step]:
     """Key each step by its function, its device, and how many of the same ran before it."""
-    seen = Counter()
+    seen: Counter[tuple[str, str | None]] = Counter()
     found = {}
     for step in steps:
         same = step.function, step.device
@@ -107,7 +111,7 @@ def _by_identity(steps):
     return found
 
 
-def warnings(old: Measurement, new: Measurement) -> list[str]:
+def warnings(old: Measurement, new: Measurement) -> list[Reason]:
     """Return why the comparison may mislead."""
     found = []
     if old.board != new.board:
@@ -132,26 +136,27 @@ def warnings(old: Measurement, new: Measurement) -> list[str]:
     return found
 
 
-def _origin_identity(boot):
-    return list(_by_identity(boot.steps))[boot.origin]
+def _origin_identity(boot: Measurement) -> tuple[str, str | None, int]:
+    return list(_by_identity(boot.steps))[cast(int, boot.origin)]  # the caller has checked that there is one
 
 
-def _show_origin(boot):
-    return f"step {boot.origin + 1} ({boot.steps[boot.origin].name})"
+def _show_origin(boot: Measurement) -> str:
+    origin = cast(int, boot.origin)  # the caller has checked that there is one
+    return f"step {origin + 1} ({boot.steps[origin].name})"
 
 
 def render(comparison: Comparison) -> str:
     old, new, limits = comparison.old, comparison.new, comparison.limits
     slower = comparison.slower
 
-    def table(title, changes):
+    def table(title: str, changes: list[Change]) -> list[str]:
         rows = [f"{'OLD':>14}  {'NEW':>14}  {'DIFFERENCE':>14}  {'PERCENT':>8}  {title}"] if changes else []
         return rows + [_row(change, change in slower) for change in changes]
 
-    def section(title, rows):
+    def section(title: str, rows: list[str]) -> list[str]:
         return [title, *rows] if rows else []
 
-    def steps(boot, chosen):
+    def steps(boot: Measurement, chosen: list[Step]) -> list[str]:
         return [f"{show_ms(boot.step_ms(step)):>14}  {show_step(step)}" for step in chosen]
 
     names = ", ".join(change.name for change in slower)
@@ -176,12 +181,12 @@ def render(comparison: Comparison) -> str:
     return "\n\n".join("\n".join(lines) for lines in paragraphs if lines)
 
 
-def _describe(title, boot):
+def _describe(title: str, boot: Measurement) -> str:
     time = f"{boot.time:%Y-%m-%d %H:%M:%S} UTC"
     return f"{title}: firmware {boot.fw} on {boot.board}, Zephyr {boot.zephyr}, taken {time}"
 
 
-def _row(change, slower):
+def _row(change: Change, slower: bool) -> str:
     old, new = ("unknown" if ms is None else show_ms(ms) for ms in (change.old, change.new))
     if change.increase is None:
         return f"{old:>14}  {new:>14}  {'':14}  {'':8}  {change.name}  cannot be compared"
@@ -190,10 +195,10 @@ def _row(change, slower):
     return f"{old:>14}  {new:>14}  {difference:>14}  {percent:>8}  {change.name}{'  SLOWER' if slower else ''}"
 
 
-def _result(old, new):
+def _result(old: Step, new: Step) -> str:
     mark = "  NEWLY FAILED" if new.result and not old.result else ""
     return f"  {new.name}: {old.result} -> {new.result}{mark}"
 
 
-def show_number(value):
+def show_number(value: Fraction | float) -> str:
     return f"{float(value):.15g}"
