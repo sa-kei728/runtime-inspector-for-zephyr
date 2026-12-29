@@ -116,7 +116,7 @@ Agentは、Hostを待って報告を送る1つのスレッドです。認証と�
 |---|---|---|
 | `CONFIG_TRACING_BACKEND_NAME` | `CONFIG_ZRI_TRACE` | 記録機能の名前`zri_trace`。アプリからは指定できない |
 | `CONFIG_SYS_HEAP_ARRAY_SIZE` | `CONFIG_ZRI_ALL` | 既定値8 |
-| `CONFIG_IDLE_STACK_SIZE` | 32ビットのx86の`CONFIG_ZRI_TRACE`。カバレッジの計測がないとき | 既定値512 |
+| `CONFIG_IDLE_STACK_SIZE` | 32ビットのx86の`CONFIG_ZRI_TRACE`。カバレッジの計測がないとき | 既定値640 |
 | `CONFIG_LOG_PROCESS_THREAD_STACK_SIZE` | 32ビットのx86かRISC-Vの`CONFIG_ZRI_TRACE`。カバレッジの計測、ファイルシステムやネットワークへのログ出力、最適化の無効化、アサーション、スピンロックの検査がないとき | 既定値1024 |
 
 モジュールは、Zephyrのchoiceである`TRACING_BACKEND_CHOICE`にも、UART、USB、POSIX、RAMの順で既定値を与えます。出力先を選ばないビルドで、トレースの記録が選ばれないようにするためです。
