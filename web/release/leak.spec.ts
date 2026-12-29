@@ -85,6 +85,11 @@ test("E2E-21: the page and its help in Japanese", async ({ page, bench }) => {
   await page.getByRole("link", { name: "この画面の見方" }).click();
   await expect(page.locator("#help-metrics")).toBeInViewport();
   await expect(page.locator("#help-metrics")).toContainText("CONFIG_MEM_SLAB_TRACE_MAX_UTILIZATION");
+  // The archive has the pictures too.
+  const pictures = page.locator(".help img");
+  await expect(pictures).toHaveCount(6);
+  const areLoaded = () => pictures.evaluateAll((all: HTMLImageElement[]) => all.every((picture) => picture.complete && picture.naturalWidth > 0));
+  await expect.poll(areLoaded).toBe(true);
 
   await go(page, "概要");
   await expect(page.getByRole("region", { name: "警告" })).toContainText(
