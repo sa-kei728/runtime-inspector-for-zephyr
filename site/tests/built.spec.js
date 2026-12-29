@@ -115,12 +115,15 @@ for (const [language, { folder }] of Object.entries(LANGUAGES)) {
   });
 }
 
-test("F15-5: the menu of languages leads to the same document in the other language", async ({ page }) => {
-  const both = DOCUMENTS.filter(inJapanese);
-  expect(both.length).toBe(DOCUMENTS.filter(isJapanese).length);
-  // The notes of a release have no title of their own, so the site takes the name of the file.
-  const title = (file) => (file.includes("/releases/") ? path.basename(file, ".md") : /^# (.+)$/m.exec(read(file))[1].replaceAll("`", ""));
-  for (const file of both) {
+test("F15-5: every Japanese document is the translation of an English one", () => {
+  expect(DOCUMENTS.filter(inJapanese).length).toBe(DOCUMENTS.filter(isJapanese).length);
+});
+
+// One test for each document, so that the time limit of a test does not depend on the number of releases.
+for (const file of DOCUMENTS.filter(inJapanese)) {
+  test(`F15-5: the menu of languages leads to the same document in the other language for ${file}`, async ({ page }) => {
+    // The notes of a release have no title of their own, so the site takes the name of the file.
+    const title = (name) => (name.includes("/releases/") ? path.basename(name, ".md") : /^# (.+)$/m.exec(read(name))[1].replaceAll("`", ""));
     await page.goto(pageOf(file));
     for (const [from, to, text] of [["English", "日本語", inJapanese(file)], ["日本語", "English", file]]) {
       await mainMenu(page).getByRole("button", { name: from }).hover();
@@ -129,8 +132,8 @@ test("F15-5: the menu of languages leads to the same document in the other langu
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(title(text));
       expect(await page.locator("article").evaluate((article) => article.closest("[lang]").lang)).toBe(to === "English" ? "en" : "ja");
     }
-  }
-});
+  });
+}
 
 for (const [language, { folder, menus, words, name }] of Object.entries(LANGUAGES)) {
   test(`F15-6: the menus and the words around a document are in ${language}`, async ({ page }) => {
