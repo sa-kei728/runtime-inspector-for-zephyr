@@ -231,7 +231,7 @@ trace 1000
 - The line is `trace`, one space, digits, and a line feed. A carriage return, a sign, or another space makes it invalid.
 - With the line feed, the line is at most 32 bytes long.
 - The target ignores a line that is not a valid request, without an answer. Firmware without `CONFIG_ZRI_TRACE` ignores every request.
-- Before it records, the target waits up to 1 second until the host has confirmed the earlier messages. While it records, it sends nothing, so the host has to wait for the recording time and its usual limit.
+- Before it records, the target waits up to 1 second until the host has confirmed the earlier messages. Then it records, also when a confirmation is still missing: if that arrives during the recording, the recording can include its reception. While it records, it sends nothing, so the host has to wait for the recording time and its usual limit.
 - The target remembers a request that arrives during a recording and records again, so that a second `trace` message follows the first without a `beat`. A host can use this, but `zri` does not: it sends the next request only after the recording of the one before has ended. `zri serve` treats a `trace` that it did not ask for as an error.
 - When the host closes the connection during a recording, the target stops it. When the host had sent another request before, the target notices only after the recording time.
 
