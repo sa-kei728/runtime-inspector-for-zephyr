@@ -98,8 +98,8 @@ For a long run, this takes some time.
 
 | Name | Type | Needed | Default | Range | Meaning |
 |---|---|---|---|---|---|
-| `run` | `integer` | yes | - | `0–9223372036854775807` | Number of a run. A run that there is not gives no points, and no error |
-| `source` | `string` | yes | - | - | `source`, `id`, `name`, and `field` together are one of the `values` of `GET /api/history/run`. Other ones give no points |
+| `run` | `integer` | yes | - | `0–9223372036854775807` | Number of a run |
+| `source` | `string` | yes | - | - | `source`, `id`, `name`, and `field` together are one of the `values` of `GET /api/history/run`. Other ones, and a time without the value, give no points |
 | `id` | `string` | yes | - | - | See `source` |
 | `name` | `string` | yes | - | - | See `source` |
 | `field` | `string` | yes | - | - | See `source` |
@@ -496,7 +496,7 @@ In the table, `*` means every request, and `none` that there is no `error_reason
 | `404` | `lacks_option` | `GET /api/boot`, `GET /api/threads`, `GET /api/metrics`, `POST /api/trace` | `the firmware does not report this. Build it with <option>.` | The firmware lacks this function |
 | `404` | `no_finished_trace` | `GET /api/trace/file` | `there is no finished trace` | `state` is not `ready` |
 | `404` | `no_history` | `GET /api/history`, `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `zri serve runs with --no-history` | There is no history |
-| `404` | `no_such_run` | `GET /api/history/run`, `GET /api/history/falls` | `there is no such run. It may have been deleted for newer ones` | There is no run with this number |
+| `404` | `no_such_run` | `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `there is no such run. It may have been deleted for newer ones` | There is no run with this number |
 | `409` | `no_target_chosen`, `not_connected`, `trace_needs_zephyr`, `trace_unfinished`, `zephyr_version` | `POST /api/trace` | `<why>` | No recording can be started now |
 | `411` | `none` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request must tell its length` | No `Content-Length` |
 | `413` | `request_too_large` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request is larger than 16777216 bytes` | The body is too large, or `Content-Length` is negative |

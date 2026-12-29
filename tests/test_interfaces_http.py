@@ -487,6 +487,7 @@ class RefusalTest(ServeApiTest):
             self.refused(request, query="?run=1")
             self.refused(request, query="?run=x")
         points = valid["GET /api/history/points"]
+        self.refused("GET /api/history/points", query=query_of(points))  # no such run
         for change in {"show": "x"}, {"from_ms": "11"}, {"run": "x"}:
             self.refused("GET /api/history/points", query=query_of({**points, **change}))
         self.refused("GET /api/history/points", query="?run=1")

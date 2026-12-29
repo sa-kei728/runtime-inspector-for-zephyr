@@ -98,8 +98,8 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 
 | 名前 | 型 | 必須 | 既定値 | 範囲 | 意味 |
 |---|---|---|---|---|---|
-| `run` | `integer` | はい | - | `0–9223372036854775807` | 記録の番号。ない記録を指定すると、エラーではなく、点のない応答になる |
-| `source` | `string` | はい | - | - | `source`、`id`、`name`、`field`の4つで、`GET /api/history/run`の`values`の1つを指定する。ほかの組では、点のない応答になる |
+| `run` | `integer` | はい | - | `0–9223372036854775807` | 記録の番号 |
+| `source` | `string` | はい | - | - | `source`、`id`、`name`、`field`の4つで、`GET /api/history/run`の`values`の1つを指定する。ほかの組や、値がない時間では、点のない応答になる |
 | `id` | `string` | はい | - | - | `source`を参照 |
 | `name` | `string` | はい | - | - | `source`を参照 |
 | `field` | `string` | はい | - | - | `source`を参照 |
@@ -496,7 +496,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `404` | `lacks_option` | `GET /api/boot`, `GET /api/threads`, `GET /api/metrics`, `POST /api/trace` | `the firmware does not report this. Build it with <option>.` | FWにこの機能がない |
 | `404` | `no_finished_trace` | `GET /api/trace/file` | `there is no finished trace` | `state`が`ready`ではない |
 | `404` | `no_history` | `GET /api/history`, `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `zri serve runs with --no-history` | 履歴がない |
-| `404` | `no_such_run` | `GET /api/history/run`, `GET /api/history/falls` | `there is no such run. It may have been deleted for newer ones` | この番号の記録がない |
+| `404` | `no_such_run` | `GET /api/history/run`, `GET /api/history/falls`, `GET /api/history/points` | `there is no such run. It may have been deleted for newer ones` | この番号の記録がない |
 | `409` | `no_target_chosen`, `not_connected`, `trace_needs_zephyr`, `trace_unfinished`, `zephyr_version` | `POST /api/trace` | `<why>` | 今は記録を始められない |
 | `411` | `none` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request must tell its length` | `Content-Length`がない |
 | `413` | `request_too_large` | `POST /api/target`, `POST /api/trace`, `POST /api/compare`, `POST /api/compare-usage` | `the request is larger than 16777216 bytes` | 本文が大きすぎるか、`Content-Length`が負の数 |

@@ -315,7 +315,8 @@ def history_points(backend: Backend, query: Mapping[str, str]) -> dict:
     if start > end or most not in range(1, MOST_POINTS + 1):
         raise ApiError(HTTPStatus.BAD_REQUEST, f"from_ms must be before to_ms, and points from 1 to {MOST_POINTS}")
     with _read_history(kept) as reader:
-        points = reader.points(_whole_number(query, "run"), name, show == "change", start, end, most)
+        run = _details(reader, query).run.id
+        points = reader.points(run, name, show == "change", start, end, most)
     return {
         "points": [
             {
