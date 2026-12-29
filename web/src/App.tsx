@@ -53,16 +53,7 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
     <>
       <header>
         <h1>Runtime Inspector for Zephyr</h1>
-        <nav>
-          {SCREENS.map((screen) => (
-            <a key={screen.path} href={screen.path} aria-current={screen === current ? "page" : undefined}>
-              {t.nav[screen.name]}
-            </a>
-          ))}
-          <a href={HELP} aria-current={!current ? "page" : undefined}>
-            {t.nav.help}
-          </a>
-        </nav>
+        <Navigation current={current} />
         <Status dashboard={dashboard} />
         <LanguageSwitch />
       </header>
@@ -86,6 +77,22 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
         {!isOther && current && <CurrentScreen current={current} dashboard={dashboard} />}
       </main>
     </>
+  );
+}
+
+function Navigation({ current }: { current: (typeof SCREENS)[number] | null }) {
+  const t = useText();
+  return (
+    <nav>
+      {SCREENS.map((screen) => (
+        <a key={screen.path} href={screen.path} aria-current={screen === current ? "page" : undefined}>
+          {t.nav[screen.name]}
+        </a>
+      ))}
+      <a href={HELP} aria-current={!current ? "page" : undefined}>
+        {t.nav.help}
+      </a>
+    </nav>
   );
 }
 
@@ -129,12 +136,18 @@ function Status({ dashboard: { backend, target } }: { dashboard: Dashboard }) {
 function Staleness({ dashboard }: { dashboard: Dashboard }) {
   const t = useText();
   const { backend, target } = dashboard;
-  if (isLive(dashboard) || backend === "starting" || (backend === "answering" && !target?.address)) return null;
+  if (!isStale(dashboard)) return null;
   return (
     <p className={backend === "answering" && target?.state === "recording" ? "stale-note expected" : "stale-note"}>
       {staleReason(dashboard, t)} {target?.updated && t.stale.from(clock(target.updated))}
     </p>
   );
+}
+
+function isStale(dashboard: Dashboard): boolean {
+  const { backend, target } = dashboard;
+  if (isLive(dashboard) || backend === "starting") return false;
+  return backend !== "answering" || Boolean(target?.address); // without an address, there are no values
 }
 
 function staleReason({ backend, target }: Dashboard, t: Messages): string {

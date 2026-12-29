@@ -33,11 +33,6 @@
       "count": 1
     }
   },
-  "src/App.tsx": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/api.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 2
