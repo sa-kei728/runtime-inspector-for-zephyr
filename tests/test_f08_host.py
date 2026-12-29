@@ -594,6 +594,63 @@ class StartTest(ServeTest):
         self.assertRegex(err, re.escape("another Host, such as zri serve"))
 
 
+# A converter that says which process it is, writes a part of its result, and takes a long time.
+SLOW_CONVERTER = """\
+import os
+import sys
+import time
+from pathlib import Path
+
+Path(sys.argv[3]).write_text("a part")
+marker = Path(__file__).with_name("pid")
+marker.with_suffix(".new").write_text(str(os.getpid()))
+marker.with_suffix(".new").rename(marker)
+time.sleep(60)
+"""
+
+
+@unittest.skipUnless(sys.platform == "linux", "needs signals to one process")
+class StopWhileConvertingTest(ServeTest):
+    def test_nothing_is_left(self):
+        # A shell starts background jobs with SIGINT ignored, and the Host would inherit that.
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, previous)
+        for number, code in ((signal.SIGTERM, -signal.SIGTERM), (signal.SIGINT, 0)):
+            with self.subTest(number.name):
+                self.stop_while_converting(number, code)
+
+    def stop_while_converting(self, number, code):
+        tree = make_tree(self.folder / number.name)
+        (tree / "scripts/tracing/ctf2perfetto.py").write_text(SLOW_CONVERTER)
+        temporary = self.folder / f"{number.name}-temporary"
+        temporary.mkdir()
+        with mock.patch.dict(os.environ, {"TMPDIR": str(temporary)}):
+            backend, client = self.start(HELLO_WITH_TRACE + BEAT, "--zephyr", tree)
+        backend.post("trace", {"ms": 300})
+        client.sendall(BEAT)
+        client.recv(100)
+        client.sendall(line(TRACE_MESSAGE) + TRACE)
+        marker = tree / "scripts/tracing/pid"
+        deadline = time.monotonic() + 10
+        while not marker.exists():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.02)
+        converter = int(marker.read_text())
+        self.addCleanup(self.kill, converter)
+        self.assertTrue(list(temporary.glob("*/trace/channel0_0")))
+
+        backend.process.send_signal(number)
+        # The converter takes 60 s, so that the Host does not wait for it.
+        ended, _, err = finish(backend.process, timeout=10)
+        self.assertEqual((ended, err), (code, ""))
+        self.assertEqual(list(temporary.iterdir()), [])
+        self.assertFalse(Path(f"/proc/{converter}").exists())
+
+    def kill(self, process):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(process, signal.SIGKILL)
+
+
 class EndTest(ServeTest):
     @unittest.skipIf(sys.platform == "win32", "Windows cannot send SIGINT to one process")
     def test_ctrl_c_while_a_message_is_printed(self):
