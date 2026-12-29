@@ -27,25 +27,31 @@ export const keyOf = {
   thread: (id: string, name: string) => JSON.stringify(["thread", id, name]),
 };
 
+type Add = (key: string, value: number | null) => void;
+
 export function valuesOf(metrics: Metrics | null, threads: Threads | null): Map<string, number> {
   const values = new Map<string, number>();
-  const add = (key: string, value: number | null) => {
+  const add: Add = (key, value) => {
     if (value !== null) values.set(key, value);
   };
-  for (const { cpu, percent } of metrics?.sources.cpu.items ?? []) add(keyOf.load(cpu), percent);
+  if (metrics) addMetrics(metrics, add);
+  for (const { id, name, cpu_percent } of threads?.threads ?? []) add(keyOf.thread(id, name), cpu_percent);
+  return values;
+}
+
+function addMetrics({ sources }: Metrics, add: Add) {
+  for (const { cpu, percent } of sources.cpu.items) add(keyOf.load(cpu), percent);
   for (const source of ["heap", "slab"] as const) {
-    for (const { id, used } of metrics?.sources[source].items ?? []) add(keyOf.used(source, id), used);
+    for (const { id, used } of sources[source].items) add(keyOf.used(source, id), used);
   }
   for (const source of ["stats", "net"] as const) {
-    for (const group of metrics?.sources[source].items ?? []) {
+    for (const group of sources[source].items) {
       for (const { name, value, change } of group.values) {
         add(keyOf.value(source, group.id, group.name, name), value);
         add(keyOf.change(source, group.id, group.name, name), change);
       }
     }
   }
-  for (const { id, name, cpu_percent } of threads?.threads ?? []) add(keyOf.thread(id, name), cpu_percent);
-  return values;
 }
 
 /** Add a sample, unless it is not newer than the last one, and forget what is too old. */

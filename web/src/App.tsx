@@ -6,7 +6,7 @@ import { Help } from "./help.tsx";
 import { isSimulator } from "./simulator.ts";
 import { HistoryScreen } from "./past.tsx";
 import { LanguageProvider, LanguageSwitch, useText } from "./language.tsx";
-import { say } from "./messages.ts";
+import { say, type Messages } from "./messages.ts";
 import { TargetLine } from "./target.tsx";
 import { TraceScreen } from "./trace.tsx";
 import { MetricsScreen, Overview, ThreadsScreen } from "./screens.tsx";
@@ -36,11 +36,16 @@ function FollowingPage() {
   return <Page dashboard={useDashboard()} />;
 }
 
+/** Return null for the help. */
+function screenAt(path: string): (typeof SCREENS)[number] | null {
+  if (path === HELP || path.startsWith(`${HELP}/`)) return null;
+  return SCREENS.find((screen) => screen.path === path) ?? SCREENS[0];
+}
+
 export function Page({ dashboard }: { dashboard: Dashboard }) {
   const t = useText();
   const path = usePath();
-  const isHelp = path === HELP || path.startsWith(`${HELP}/`);
-  const current = isHelp ? null : (SCREENS.find((screen) => screen.path === path) ?? SCREENS[0]);
+  const current = screenAt(path);
   const { target } = dashboard;
   const firmware = target?.firmware;
   const isOther = dashboard.backend === "other version";
@@ -48,16 +53,7 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
     <>
       <header>
         <h1>Runtime Inspector for Zephyr</h1>
-        <nav>
-          {SCREENS.map((screen) => (
-            <a key={screen.path} href={screen.path} aria-current={screen === current ? "page" : undefined}>
-              {t.nav[screen.name]}
-            </a>
-          ))}
-          <a href={HELP} aria-current={isHelp ? "page" : undefined}>
-            {t.nav.help}
-          </a>
-        </nav>
+        <Navigation current={current} />
         <Status dashboard={dashboard} />
         <LanguageSwitch />
       </header>
@@ -78,19 +74,41 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
         {!isOther && target && <TargetLine target={target} />}
         {/* The help shows no values of the target, so it can be read in every state. */}
         {!current && <Help topic={path.slice(HELP.length + 1)} />}
-        {!isOther && current && (
-          <>
-            <Staleness dashboard={dashboard} />
-            <p className="help-link">
-              <a href={`${HELP}/${current.name}`}>{t.helpLink}</a>
-            </p>
-            <div className={current.showsNow && !isLive(dashboard) && target?.address ? "stale" : undefined}>
-              {/* A new key, so that a screen keeps nothing of the target before. */}
-              <current.Screen key={dashboard.changes} dashboard={dashboard} />
-            </div>
-          </>
-        )}
+        {!isOther && current && <CurrentScreen current={current} dashboard={dashboard} />}
       </main>
+    </>
+  );
+}
+
+function Navigation({ current }: { current: (typeof SCREENS)[number] | null }) {
+  const t = useText();
+  return (
+    <nav>
+      {SCREENS.map((screen) => (
+        <a key={screen.path} href={screen.path} aria-current={screen === current ? "page" : undefined}>
+          {t.nav[screen.name]}
+        </a>
+      ))}
+      <a href={HELP} aria-current={!current ? "page" : undefined}>
+        {t.nav.help}
+      </a>
+    </nav>
+  );
+}
+
+function CurrentScreen({ current, dashboard }: { current: (typeof SCREENS)[number]; dashboard: Dashboard }) {
+  const t = useText();
+  const isOld = current.showsNow && !isLive(dashboard) && dashboard.target?.address;
+  return (
+    <>
+      <Staleness dashboard={dashboard} />
+      <p className="help-link">
+        <a href={`${HELP}/${current.name}`}>{t.helpLink}</a>
+      </p>
+      <div className={isOld ? "stale" : undefined}>
+        {/* A new key, so that a screen keeps nothing of the target before. */}
+        <current.Screen key={dashboard.changes} dashboard={dashboard} />
+      </div>
     </>
   );
 }
@@ -118,18 +136,24 @@ function Status({ dashboard: { backend, target } }: { dashboard: Dashboard }) {
 function Staleness({ dashboard }: { dashboard: Dashboard }) {
   const t = useText();
   const { backend, target } = dashboard;
-  if (isLive(dashboard) || backend === "starting" || (backend === "answering" && !target?.address)) return null;
-  const reason =
-    backend === "silent"
-      ? t.stale.silent
-      : target?.state === "recording"
-        ? t.stale.recording
-        : t.stale.noConnection(target?.error ? say(t, target.error, target.error_reason) : null);
+  if (!isStale(dashboard)) return null;
   return (
     <p className={backend === "answering" && target?.state === "recording" ? "stale-note expected" : "stale-note"}>
-      {reason} {target?.updated && t.stale.from(clock(target.updated))}
+      {staleReason(dashboard, t)} {target?.updated && t.stale.from(clock(target.updated))}
     </p>
   );
+}
+
+function isStale(dashboard: Dashboard): boolean {
+  const { backend, target } = dashboard;
+  if (isLive(dashboard) || backend === "starting") return false;
+  return backend !== "answering" || Boolean(target?.address); // without an address, there are no values
+}
+
+function staleReason({ backend, target }: Dashboard, t: Messages): string {
+  if (backend === "silent") return t.stale.silent;
+  if (target?.state === "recording") return t.stale.recording;
+  return t.stale.noConnection(target?.error ? say(t, target.error, target.error_reason) : null);
 }
 
 function usePath(): string {
