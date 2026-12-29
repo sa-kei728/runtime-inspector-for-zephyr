@@ -121,6 +121,26 @@ def run_in_qemu(directory, last_line):
     raise AssertionError(f"QEMU did not print {last_line!r}\n{''.join(lines)}")
 
 
+def wait_for_hello(port, console, is_running, seconds=30):
+    """Return once the firmware in QEMU greets the Host on the port. console is the file with its output.
+
+    QEMU itself accepts a connection, even while the firmware has no network yet. It goes on passing that
+    connection to the firmware after the Host has given it up, and the firmware talks to one Host at a time.
+    On a busy computer, the next Host then waited for up to 9 seconds (#47). So connect only after the
+    firmware has started, and do not give up a connection.
+    """
+    deadline = time.monotonic() + seconds
+    while is_running() and (left := deadline - time.monotonic()) > 0:
+        if b"*** Booting Zephyr OS" in console.read_bytes():
+            # The firmware refuses the connection until the agent listens.
+            with contextlib.suppress(OSError):
+                with socket.create_connection(("127.0.0.1", port), timeout=left) as connection:
+                    if connection.recv(1):
+                        return
+        time.sleep(0.1)
+    raise AssertionError(f"no hello from QEMU\n{console.read_text(errors='replace')}")
+
+
 def start_in_qemu(test_class, directory, port, wait=True):
     """Run a build until the tests of the class end. Return once it greets the Host on the port.
 
@@ -137,16 +157,8 @@ def start_in_qemu(test_class, directory, port, wait=True):
         qemu.wait()
 
     test_class.addClassCleanup(stop)
-    deadline = time.monotonic() + 30
-    while wait:
-        # QEMU itself accepts the connection, even while the firmware does not listen yet.
-        with contextlib.suppress(OSError):
-            with socket.create_connection(("127.0.0.1", port), timeout=1) as connection:
-                if connection.recv(1):
-                    return stop
-        if qemu.poll() is not None or time.monotonic() > deadline:
-            raise AssertionError(f"no hello from QEMU\n{console.read_text(errors='replace')}")
-        time.sleep(0.1)
+    if wait:
+        wait_for_hello(port, console, lambda: qemu.poll() is None)
     return stop
 
 
