@@ -4,24 +4,25 @@ Each release has a file here with its notes, such as [v0.1.0.md](v0.1.0.md). `sc
 
 ## Release
 
-1. Choose the version. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. The [rules](../rules.md#版番号) (Japanese) say more. Then read the [plan of the end-to-end tests](../e2e.md) (Japanese), and add an item for what is new.
-2. Run them on `main`, in the project folder or on GitHub. They take the archive, real firmware in QEMU, and a browser:
+1. Make an issue from the [checklist](../../.github/release-checklist.md), or take the open one, and tick its items along the way. The [rules](../rules.md#リリース前のチェックリスト) (Japanese) say more.
+2. Choose the version. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. The [rules](../rules.md#版番号) (Japanese) say more. Then read the [plan of the end-to-end tests](../e2e.md) (Japanese), and add an item for what is new.
+3. Run them on `main`, in the project folder or on GitHub. They take the archive, real firmware in QEMU, and a browser:
 
    ```sh
    gh workflow run e2e.yml --ref main
    ```
 
    The page of the run shows what has passed, and what nobody has checked. Then do the items that a person has to do.
-3. Write `docs/releases/VERSION.md` with the results of those items, and merge it into `main`. The version looks like `v1.2.3`. You can start from the file of the last release.
-4. Tag that commit on `main`, and push the tag:
+4. Write `docs/releases/VERSION.md` with the results of those items, and merge it into `main`. The version looks like `v1.2.3`. You can start from the file of the last release.
+5. Tag that commit on `main`, and push the tag:
 
    ```sh
    git tag v1.2.3
    git push origin v1.2.3
    ```
 
-5. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there. If something fails, do not move the tag. Correct it on `main`, rename the file of the notes to the next version, and start again with that version. The documentation site leaves out a tag without notes.
-6. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
+6. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there. If something fails, do not move the tag. Correct it on `main`, rename the file of the notes to the next version, and start again with that version. The documentation site leaves out a tag without notes.
+7. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
 
 ## A release with a serious problem
 

@@ -30,14 +30,15 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 
 ### What to ask
 
+- Wait for the user, and notify them, only for four kinds of things: agreement on the requirements, work that needs a person such as a check with real hardware, checks before a release, and the first time of something that you cannot decide alone. Decide the rest with the option that you recommend, and write it into the issue. When you are not sure, go on if the result can be undone, and ask if it cannot. Collect the questions, and ask them at one time. Write the answer to a question of the fourth kind down as a rule, so that nobody asks it again: [利用者に聞くこと](docs/rules.md#利用者に聞くこと).
 - Go on without asking: take the next step that you recommend, put `agent:ready` on issues, merge pull requests, and do other work while the CI or another agent runs. Merge only when you have read the whole difference and all checks have passed. Read the other conditions before the first label or merge: [利用者に聞くこと](docs/rules.md#利用者に聞くこと). The agent that the Dispatcher started for an issue never labels or merges.
-- Stop and ask before you change what a requirement, an accepted decision, or a rule of work means, choose a new direction, release, tag, or publish something, change a setting on GitHub, update a dependency, install something, spend money, write to another repository of the user, or do what cannot be undone. A merge that only updates the documentation site is not such a publication. Put `needs:user` on what waits for the answer, and go on with the rest.
+- The four kinds include this. Except where `docs/rules.md` says in so many words that no question is needed, stop and ask before you change what a requirement, an accepted decision, or a rule of work means, choose a new direction, release, tag, or publish something, change a setting on GitHub, update a dependency, install something, spend money, write to another repository of the user, or do what cannot be undone. A merge that only updates the documentation site is not such a publication. Put `needs:user` on what waits for the answer, and go on with the rest.
 - In the hours when the user has said that they are away, do not wait for an answer. Go on with the rest, and report when they are back. Keep the hours out of the repository: [プルリクエストと`main`](docs/rules.md#4-プルリクエストとmain).
 
 ### Never
 
 - Never push to `main`, force push to it, or merge without the checks, also when your rights allow it, unless the user explicitly asks for it in the conversation. Never loosen a ruleset to get a change merged. Read this also before you rename or remove a required check, `All checks` or `Documentation site`: [`main`の保護](docs/rules.md#mainの保護).
-- Never move or delete a tag of a release: [タグ](docs/rules.md#タグ).
+- Never move or delete a tag of a release, and never release without the issue from `.github/release-checklist.md`: [リリース](docs/rules.md#8-リリース).
 - Never commit secrets, credentials, or personal data.
 - Never write to a project of other people, such as Zephyr or another open source project that we use: no issue, pull request, comment, review, or reaction. A person does that, so do not offer to post something either. You may leave a draft in a repository of the user: [ほかの人のプロジェクト](docs/rules.md#ほかの人のプロジェクト).
 - Never overload other sites. Read `robots.txt` and the terms first, send one request at a time, at least 5 seconds apart, and stop at an answer of 429 or 403. This also holds for `curl` and for looking something up, but not for services that are made for programs, such as the API of GitHub: [ほかのサイトへの負荷](docs/rules.md#ほかのサイトへの負荷).
@@ -49,6 +50,7 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 - Keep each change small and limited to the request.
 - Settle the concept before you build, and show the user one whole result, made by hand from real input, before you build its parts. That the user lets you go on does not mean that they agreed to the direction. Step 0 of the skill `refine-requirements` says more.
 - Update the specification, the tests, and the code in the same change.
+- Keep the state of the work in one comment `作業の記録:` of the issue, and not in the chat: what is done, what you found out and decided, the results of the checks, and what comes next. Update it after each step, and read it again instead of keeping it in the context. An agent that the Dispatcher started writes this, and what it decided, into its report instead: [作業の途中の記録](docs/rules.md#作業の途中の記録).
 - Follow the skills in `.claude/skills/`:
   - `track-work` for each bug, feature, and piece of work that you leave for later.
   - `refine-requirements` before you add or change a requirement, when you review the requirements, and when all open work waits for something outside the project, such as hardware or an answer. Update the indicators in `docs/requirements.md`.
@@ -68,6 +70,7 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
 - Correct the current state and the next step in `docs/STATUS.md` when they changed. Do not add a line to its work log for work that has an issue.
 - Write issues and pull requests in Japanese, including the headings of the body. Keep the `type(scope):` prefix of a title in English. Use the sections of `.github/pull_request_template.md`. This rule takes precedence over the format of any skill.
+- Suggest a next step only when you wait for the user, or when no work is left that you may do. Otherwise say that no answer is needed.
 - When you merge a pull request, say in a comment which session merged it, and what the user agreed to or that no question was needed.
 - When the user asks for a new rule of work, or changes one, also open a pull request with it in the template repository `sa-kei728/AgentDevelopment`: [ルールの置き場所と変え方](docs/rules.md#13-ルールの置き場所と変え方).
 
