@@ -177,9 +177,14 @@ class ExitCodesTest(unittest.TestCase):
             files[-1].write_text(json.dumps(result), encoding="utf-8")
         return files
 
-    def code_of_main(self, error):
-        """Return what main() returns when the command raises this."""
-        args = argparse.Namespace(run=mock.Mock(side_effect=error))
+    def code_of_main(self, error, run=None):
+        """Return what main() returns when the command raises this. run: the command to pretend to be."""
+        command = mock.Mock(side_effect=error)
+        if run:
+            patch = mock.patch.object(cli, run, command)
+            patch.start()
+            self.addCleanup(patch.stop)
+        args = argparse.Namespace(run=command)
         parser = mock.Mock(**{"parse_args.return_value": args})
         with (
             mock.patch.object(cli, "make_parser", return_value=parser),
@@ -194,7 +199,8 @@ class ExitCodesTest(unittest.TestCase):
             old, new = self.results(folder)
             returned = {
                 "nothing worse": (run("compare", old, old), 0),
-                "Ctrl+C": (self.code_of_main(KeyboardInterrupt()), 0),
+                "Ctrl+C on a command that runs until then": (self.code_of_main(KeyboardInterrupt(), "watch"), 0),
+                "Ctrl+C before the result": (self.code_of_main(KeyboardInterrupt()), 130),
                 "a missing file": (run("compare", old, Path(folder, "none.json")), 1),
                 "an error of a command": (self.code_of_main(OSError("broken")), 1),
                 "no command": (run(), 2),
@@ -230,7 +236,7 @@ class ExitCodesTest(unittest.TestCase):
         for node in (part for value in returned for part in ast.walk(value)):
             if isinstance(node, ast.Constant) and type(node.value) is int:
                 found.add(node.value)
-            elif isinstance(node, ast.Name) and node.id in ("WORSE", "OUTPUT_CLOSED"):
+            elif isinstance(node, ast.Name) and node.id in ("WORSE", "OUTPUT_CLOSED", "INTERRUPTED"):
                 found.add(getattr(cli, node.id))
         for document in DOCUMENTS:
             with self.subTest(document):

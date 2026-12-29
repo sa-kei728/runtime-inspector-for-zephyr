@@ -177,17 +177,18 @@ Writes to the standard output what bash or zsh needs to complete the command `zr
 
 | Code | When |
 |---|---|
-| 0 | The command did what it was asked. `compare` found nothing worse. Or Ctrl+C ended the command, whichever it was (Linux) |
+| 0 | The command did what it was asked. `compare` found nothing worse. Or Ctrl+C ended `watch`, `threads`, `metrics`, or `serve` (Linux) |
 | 1 | An error, with its reason on the standard error: the target cannot be reached or is silent, a file cannot be read or written, the firmware does not report what was asked for, and so on. Also when `compare` cannot judge, and when `serve` stops because of a fault of its own |
 | 2 | The command line is wrong: an unknown command or option, a missing argument, a value out of its range, or `--save` of `boot` or `usage` without `--elf` |
 | 3 | `compare` found something worse than the limits allow |
+| 130 | Ctrl+C ended another command, such as `boot`, `usage`, or `trace`, before it was done (Linux) |
 | 141 | The program that reads the standard output from a pipe, such as `head`, closed it before the end. Nothing is added to the standard error |
 
 Warnings and errors go to the standard error.
 
 141 is the same on Linux and Windows, and takes the place of the code that the command would have ended with, such as 3 of `compare`. A shell with `set -o pipefail` takes it as a failure. `zri` finds a closed pipe only when it writes, so `serve`, which seldom writes, goes on until then. A connection to the target that breaks, and another failure to write the output, such as a full disk, are errors: 1. When the standard error goes to the same pipe (`2>&1`), a command that has a warning or an error to write there after the pipe is closed can end with another code, such as 1 or 120.
 
-On Linux, Ctrl+C gives 0 also when the command was not done: `boot`, `usage`, and `trace` end with 0 even when they have not shown or saved a result yet. A script cannot take 0 to mean that there is a result. On Windows, Ctrl+C ends `zri` at once, with the status that Windows gives such a program, not with 0.
+On Linux, Ctrl+C is the normal way to end `watch`, `threads`, `metrics`, and `serve`: they end with 0, also when `--count` was not reached. Every other command ends with 130 when Ctrl+C stops it before it is done, without showing an exception. A script cannot take its result as complete then; `trace`, for example, can leave the folder of `--save` with only a part of its files. On Windows, Ctrl+C ends `zri` at once, with the status that Windows gives such a program, not with 0 or 130.
 
 ## Environment variables
 

@@ -45,6 +45,7 @@ if sys.platform == "win32":
     from ctypes import wintypes
 
 WORSE = 3  # exit code of compare
+INTERRUPTED = 130  # exit code of a command that Ctrl+C ended before it was done, as after SIGINT in a shell
 LIMIT_HELP = "allow {} (default: %(default)s)"
 
 
@@ -504,12 +505,15 @@ def run_command() -> int:
         # Let Windows end the program at once instead.
         signal.signal(signal.SIGINT, signal.SIG_DFL)
     try:
-        return args.run(args) or 0
+        code = args.run(args) or 0
+        sys.stdout.flush()  # Ctrl+C can also come while the result waits for its reader
+        return code
     except (OSError, ProtocolError, ElfError, HistoryError, ResultFileError, ThreadChoiceError, UsageError, ZephyrTreeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        return 0
+        # Ctrl+C is how these end. The others have not given their result.
+        return 0 if args.run in (watch, threads, metrics, serve) else INTERRUPTED
 
 
 if __name__ == "__main__":
