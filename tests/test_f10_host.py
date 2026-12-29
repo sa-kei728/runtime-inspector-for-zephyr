@@ -11,6 +11,7 @@ import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from unittest import mock
 from urllib.parse import urlencode
@@ -409,9 +410,35 @@ class HistoryTest(ServeTest):
                 ]
                 for host in hosts:
                     out, err = host.communicate(timeout=30)
-                    self.assertEqual((host.returncode, out, err), (0, "", ""))
+                    self.assertEqual((host.returncode, out, err), (0, "", ""), err)
                 with reading(file) as reader:
                     self.assertEqual(len(reader.runs()), 2)
+
+    def test_file_that_another_host_switches_to_wal(self):
+        """SQLite can say that the file is locked at any of the first statements, without waiting itself."""
+        locked = {
+            "PRAGMA user_version",
+            "PRAGMA auto_vacuum = INCREMENTAL",
+            "PRAGMA journal_mode = WAL",
+            "PRAGMA synchronous = NORMAL",
+        }
+
+        class Connection(sqlite3.Connection):
+            def execute(self, sql, *values):
+                if sql in locked:
+                    locked.remove(sql)
+                    error = sqlite3.OperationalError("database is locked")
+                    error.sqlite_errorcode = sqlite3.SQLITE_BUSY_RECOVERY
+                    raise error
+                return super().execute(sql, *values)
+
+        file = self.folder / "new.sqlite"
+        file.touch()  # the other Host has made it, and has not written yet
+        with mock.patch("sqlite3.connect", partial(sqlite3.connect, factory=Connection)):
+            history = History(file, 10**9)
+        history._db.close()
+        self.assertEqual(locked, set())
+        self.assertEqual(self.journal_mode(file), "wal")
 
 
 class OtherTarget(FakeTargetTest):

@@ -8,7 +8,7 @@ import sqlite3
 import statistics
 import sys
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
@@ -145,7 +145,7 @@ class History:
         try:
             self.file.parent.mkdir(parents=True, exist_ok=True)
             if self.file.exists():
-                _refuse_other_file(self.file)  # before anything is set or written
+                _when_free(lambda: _refuse_other_file(self.file))  # before anything is set or written
             self._db = sqlite3.connect(self.file, BUSY_S, isolation_level=None, check_same_thread=False)
             try:
                 self._open()
@@ -156,15 +156,18 @@ class History:
             raise HistoryError(f"cannot keep the history in {self.file}: {error}") from error
 
     def _open(self) -> None:
-        self._db.execute("PRAGMA auto_vacuum = INCREMENTAL")  # counts only for a new file
-        _use_wal(self._db)
-        self._db.execute("PRAGMA synchronous = NORMAL")
+        _when_free(self._prepare)
         with self._transaction():
             if _is_empty_or_history(self._db):
                 for statement in SCHEMA.split(";"):
                     self._db.execute(statement)
             self._forget_oldest()
         self._db.execute("PRAGMA incremental_vacuum").fetchall()  # the limit may have been higher before
+
+    def _prepare(self) -> None:
+        self._db.execute("PRAGMA auto_vacuum = INCREMENTAL")  # counts only for a new file
+        self._db.execute("PRAGMA journal_mode = WAL")  # readers and the writer do not wait for each other
+        self._db.execute("PRAGMA synchronous = NORMAL")
 
     @contextlib.contextmanager
     def _transaction(self) -> Iterator[None]:
@@ -291,16 +294,15 @@ class History:
         ).fetchone()[0]
 
 
-def _use_wal(db: sqlite3.Connection) -> None:
-    """Switch to the mode in which readers and the writer do not wait for each other."""
+def _when_free(do: Callable[[], None]) -> None:
+    """Do it again while another zri serve switches the same new file to WAL. SQLite does not always wait for that."""
     until = monotonic() + BUSY_S
     while True:
         try:
-            db.execute("PRAGMA journal_mode = WAL")
-            return
+            return do()
         except sqlite3.OperationalError as error:
-            # SQLite does not wait here by itself, when another zri serve switches the same new file.
-            if error.sqlite_errorcode != sqlite3.SQLITE_BUSY or monotonic() > until:
+            is_busy = error.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY  # the other bits say why
+            if not is_busy or monotonic() > until:
                 raise
         sleep(0.01)
 
@@ -326,7 +328,7 @@ def _refuse_other_file(file: Path) -> None:
         except sqlite3.OperationalError as error:
             if error.sqlite_errorcode != sqlite3.SQLITE_READONLY_ROLLBACK:
                 raise
-            raise sqlite3.OperationalError(
+            raise sqlite3.DatabaseError(
                 f"a program was stopped while it was writing to the file, and left {file.name}-journal. "
                 "Open the file once with the program that made it, or give another file to --history"
             ) from error
