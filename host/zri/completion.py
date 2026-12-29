@@ -41,8 +41,8 @@ def _command(name: str, text: str, parser: argparse.ArgumentParser) -> Command:
     for action in parser._actions:
         if action.option_strings:
             value = None if action.nargs == 0 else _value(action)
-            help = _short(cast(str, action.help))  # each option of zri has one
-            options.append(Option(list(action.option_strings), help, value))
+            short = _short(cast(str, action.help))  # each option of zri has one
+            options.append(Option(list(action.option_strings), short, value))
         else:
             arguments.append(_value(action))
     return Command(name, text, options, arguments)
