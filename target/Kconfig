@@ -210,9 +210,10 @@ config IDLE_STACK_SIZE
 	default 640 if ZRI_TRACE && X86 && !X86_64 && !COVERAGE_GCOV
 
 # The logging thread needed 900 bytes on qemu_x86 and 860 on qemu_riscv32. Zephyr's default is 768,
-# and larger in the builds that are left out here.
+# and larger in the builds that are left out here. 1280 keeps both below the 80% at which the Host
+# warns.
 config LOG_PROCESS_THREAD_STACK_SIZE
-	default 1024 if ZRI_TRACE && ((X86 && !X86_64) || (RISCV && !64BIT)) && !COVERAGE_GCOV && \
+	default 1280 if ZRI_TRACE && ((X86 && !X86_64) || (RISCV && !64BIT)) && !COVERAGE_GCOV && \
 		!LOG_BACKEND_FS && !LOG_BACKEND_NET && !NO_OPTIMIZATIONS && !ASSERT && !SPIN_VALIDATE
 
 config ZRI_TRACE_BUFFER_SIZE
