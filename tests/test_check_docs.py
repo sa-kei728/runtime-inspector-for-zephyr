@@ -204,6 +204,13 @@ class CheckDocsTest(unittest.TestCase):
                 self.assertEqual(check(self.root), expected)
                 self.write(japanese, text)
 
+    def test_release_without_japanese_notes(self):
+        self.write("docs/releases/README.md", "# Releases\n")
+        self.write("docs/releases/v0.1.0.md", "Text.\n")
+        self.write("docs/releases/v0.2.0.md", "Text.\n")
+        self.write("docs/ja/releases/v0.1.0.md", "説明。\n")
+        self.assertEqual(check(self.root), ["docs/releases/v0.2.0.md: the Japanese notes are missing in docs/ja/releases"])
+
     def test_translation_without_the_english_document(self):
         self.write("docs/ja/a.md", "")
         self.assertEqual(check(self.root), ["docs/ja/a.md: the English document is missing"])

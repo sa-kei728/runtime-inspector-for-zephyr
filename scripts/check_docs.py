@@ -375,9 +375,14 @@ def shape(text: str) -> dict[str, int]:
 
 
 def check_translations(root: Path, problems: list[str]) -> None:
-    """Check that each Japanese translation has the shape of its English document."""
+    """Check that each Japanese translation has the shape of its English document, and that all release notes have one."""
     folder = root / "docs/ja"
     pairs = [(root / "docs" / path.relative_to(folder), path) for path in sorted(folder.rglob("*.md"))]
+    problems.extend(
+        f"{path.relative_to(root).as_posix()}: the Japanese notes are missing in docs/ja/releases"
+        for path in sorted((root / "docs/releases").glob("v*.md"))
+        if not (folder / "releases" / path.name).exists()
+    )
     if (root / "README.ja.md").exists():
         pairs.append((root / "README.md", root / "README.ja.md"))
     for english, japanese in pairs:

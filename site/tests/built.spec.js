@@ -25,7 +25,7 @@ const LANGUAGES = {
   ja: {
     folder: "ja/",
     name: "日本語",
-    menus: ["使い方", "仕様", "リリースノート(英語)"],
+    menus: ["使い方", "仕様", "リリースノート"],
     words: ["このページの見出し", "次へ"],
     // Of a document in both languages, only the Japanese one.
     documents: DOCUMENTS.filter((file) => isJapanese(file) || !inJapanese(file)),
@@ -94,7 +94,8 @@ test("F15-1: no document shows the marks for bold text", async ({ page }) => {
 test("F15-5: the menu of languages leads to the same document in the other language", async ({ page }) => {
   const both = DOCUMENTS.filter(inJapanese);
   expect(both.length).toBe(DOCUMENTS.filter(isJapanese).length);
-  const title = (file) => /^# (.+)$/m.exec(read(file))[1].replaceAll("`", "");
+  // The notes of a release have no title of their own, so the site takes the name of the file.
+  const title = (file) => (file.includes("/releases/") ? path.basename(file, ".md") : /^# (.+)$/m.exec(read(file))[1].replaceAll("`", ""));
   for (const file of both) {
     await page.goto(pageOf(file));
     for (const [from, to, text] of [["English", "日本語", inJapanese(file)], ["日本語", "English", file]]) {
@@ -177,7 +178,7 @@ test("F15-7: only a change of the software since the release is unreleased", () 
 });
 
 test("F15-6: a document in one language names it, whatever language is around it", async ({ page }) => {
-  for (const [address, language] of [["docs/requirements", "ja"], ["ja/docs/releases/v0.3.0", "en"], ["ja/web/", "en"]]) {
+  for (const [address, language] of [["docs/requirements", "ja"], ["ja/docs/releases/", "en"], ["ja/web/", "en"]]) {
     await page.goto(address);
     await expect(page.locator("html")).toHaveAttribute("lang", address.startsWith("ja/") ? "ja" : "en");
     expect(await page.locator("article").evaluate((article) => article.closest("[lang]").lang)).toBe(language);

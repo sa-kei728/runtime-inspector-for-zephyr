@@ -90,8 +90,8 @@
 
 - `scripts/make_release.py`が、Hostとビルド済みの画面を1つのzipにまとめる。展開したフォルダーで`python3 -m zri`を実行できる。Pythonのほかには何もいらない。画面に含まれるライブラリのライセンスも入れる。このzipから`.deb`も作る([F17](F17-package.md))。
 - `v1.2.3`の形のタグをpushすると、GitHub Actionsがすべてのテストを実行し、通ったら、zipを付けたリリースの下書きを作る。公開は人が行う([D-036](../decisions.md))。
-- リリースノートは`scripts/release_notes.py`が作る。版ごとに書く`docs/releases/v1.2.3.md`の後に、前のリリースからの変更の一覧をGitの履歴から加える。ネットワークは使わない。同じ版なら、誰がいつ実行しても同じ内容になる([D-037](../decisions.md))。
-- GitHub Actionsも同じスクリプトを使う。`docs/releases/`にその版のファイルがなければ、テストを始める前に失敗する。
+- リリースノートは`scripts/release_notes.py`が作る。版ごとに書く`docs/releases/v1.2.3.md`(英語)と`docs/ja/releases/v1.2.3.md`(日本語)をこの順に並べ、その後に、前のリリースからの変更の一覧をGitの履歴から加える([D-285](../decisions/D-285.md))。ネットワークは使わない。同じ版なら、誰がいつ実行しても同じ内容になる([D-037](../decisions.md))。
+- GitHub Actionsも同じスクリプトを使う。どちらかの言語のファイルがなければ、テストを始める前に失敗する。プルリクエストでは、`check_docs.py`が日本語のファイルの不足を見つける。
 - 手作業でのリリースと、リリースノートの作り直しは、[docs/releases/README.md](../releases/README.md)の手順で行う。
 - ブラウザーのテストは、zipを展開したものに対して実行する。配るものそのものを確かめるため。
 

@@ -78,6 +78,6 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 
 - `README.md`, `docs/board.md`, `docs/host.md`, `docs/demos.md`, `docs/tools.md`, `docs/harness.md`, `docs/guide/`, and `docs/interfaces/` are in English, and English is the source of truth. Their Japanese translations are `README.ja.md` and the files with the same names in `docs/ja/`. Update both in the same change.
 - `docs/STATUS.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/e2e.md`, `docs/rules.md`, and `docs/features/` are in Japanese only.
-- `docs/releases/` is in English only. Write the notes of a release there before you tag it, as `docs/releases/README.md` says.
+- Write the notes of a release in English in `docs/releases/` and in Japanese in `docs/ja/releases/` before you tag it, as `docs/releases/README.md` says. That README is in English only.
 - In the guide, take commands from official documents, and say so when nobody has run them yet.
 - This file is English only.

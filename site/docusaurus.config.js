@@ -22,7 +22,7 @@ const TEXTS = {
       "This is an unofficial project. It is not affiliated with or endorsed by the Zephyr Project or The Linux Foundation. Zephyr is a registered trademark of The Linux Foundation.",
   },
   ja: {
-    menus: { guide: "使い方", specification: "仕様", releases: "リリースノート(英語)" },
+    menus: { guide: "使い方", specification: "仕様", releases: "リリースノート" },
     version: hasChanged ? `${release} + 未公開の変更` : release,
     about: hasChanged
       ? `この文書は、${release}と、その後のまだ公開していない変更について説明しています。`
@@ -76,7 +76,7 @@ export default {
         sidebarPath: `./sidebars/${language}.js`,
         sidebarItemsGenerator: async ({ defaultSidebarItemsGenerator, ...folder }) => {
           const items = await defaultSidebarItemsGenerator(folder);
-          return folder.item.dirName === "docs/releases" ? items.reverse() : items; // the newest first
+          return /^docs\/(ja\/)?releases$/.test(folder.item.dirName) ? items.reverse() : items; // the newest first
         },
         beforeDefaultRemarkPlugins: [[links, { root: ROOT, repository: REPOSITORY, language, siteUrl: BASE }]],
       },
