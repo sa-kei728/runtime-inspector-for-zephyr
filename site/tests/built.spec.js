@@ -91,6 +91,16 @@ test("F15-1: no document shows the marks for bold text", async ({ page }) => {
   expect(marks).toEqual([]);
 });
 
+for (const [language, { folder }] of Object.entries(LANGUAGES)) {
+  test(`F15-1: the newest release is the first in the menu in ${language}`, async ({ page }) => {
+    await page.goto(`${folder}docs/releases/v0.1.0`);
+    const versions = (await sidebar(page).getByRole("link").allInnerTexts()).filter((label) => /^v\d/.test(label));
+    const numbers = versions.map((label) => label.match(/\d+/g).map(Number));
+    expect(versions.length).toBe(FILES.filter((file) => /^docs\/releases\/v.*\.md$/.test(file)).length);
+    expect(numbers).toEqual(numbers.toSorted((one, other) => other[0] - one[0] || other[1] - one[1] || other[2] - one[2]));
+  });
+}
+
 test("F15-5: the menu of languages leads to the same document in the other language", async ({ page }) => {
   const both = DOCUMENTS.filter(inJapanese);
   expect(both.length).toBe(DOCUMENTS.filter(isJapanese).length);

@@ -37,6 +37,9 @@ const TEXTS = {
 const language = process.env.DOCUSAURUS_CURRENT_LOCALE === "ja" ? "ja" : "en";
 const texts = TEXTS[language];
 
+// By number, so that v0.10.0 comes before v0.9.0.
+const byNewest = (one, other) => other.id.localeCompare(one.id, "en", { numeric: true });
+
 // What GitHub shows is the source. Nothing is copied or rewritten for the site.
 export default {
   title: "Runtime Inspector for Zephyr",
@@ -76,7 +79,7 @@ export default {
         sidebarPath: `./sidebars/${language}.js`,
         sidebarItemsGenerator: async ({ defaultSidebarItemsGenerator, ...folder }) => {
           const items = await defaultSidebarItemsGenerator(folder);
-          return /^docs\/(ja\/)?releases$/.test(folder.item.dirName) ? items.reverse() : items; // the newest first
+          return /^docs\/(ja\/)?releases$/.test(folder.item.dirName) ? items.sort(byNewest) : items;
         },
         beforeDefaultRemarkPlugins: [[links, { root: ROOT, repository: REPOSITORY, language, siteUrl: BASE }]],
       },
