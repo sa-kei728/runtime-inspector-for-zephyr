@@ -28,6 +28,7 @@ from zephyr_target import (
 
 sys.path.insert(0, str(HOST_DIR))
 
+from zri.protocol import Beat, Trace, read_messages  # noqa: E402
 from zri.zephyr_tree import ZephyrTree  # noqa: E402
 
 ZEPHYR = WORKSPACE / "zephyr"
@@ -319,6 +320,15 @@ class TraceTest(unittest.TestCase):
                         # Recording needs more of the stack of each thread. A full stack was too small.
                         self.assertEqual([row.name for row in rows if row.used == row.stack], [])
 
+    def test_f05_6_no_warning_for_the_idle_thread_after_recording(self):
+        # The stack use of a thread is its largest since the start, so it keeps what recording needed (D-197).
+        _, folder = self.record(self.qemu)
+        self.assertIn("idle", self.for_perfetto(folder)[0])
+        [rows] = shown_threads(self.show(self.qemu, "threads", "--count", "1"))
+        [idle] = [row for row in rows if row.name == "idle"]
+        print(f"after recording: {[row for row in rows if row.name in ('idle', 'logging')]}", file=sys.stderr)
+        self.assertEqual((idle.stack, idle.stack_low), (640, False), idle)
+
     def test_trace_and_beats_on_one_connection(self):
         for target in self.targets:
             with self.subTest(target.board):
@@ -384,6 +394,24 @@ class TraceTest(unittest.TestCase):
                     spans.append((events[-1].time - events[0].time) / 1e6)
                 self.assertLess(spans[1], spans[2])
                 self.assertLess(spans[2], spans[0])
+
+    def test_f05_6_requests_in_a_row_are_answered_without_a_beat_between(self):
+        for target in self.targets:
+            with self.subTest(target.board):
+                connection = connect(self, target.port)
+                connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                with connection, connection.makefile("rb") as stream:
+                    messages = read_messages(stream)  # with the order check of the Host
+                    next(messages)
+                    connection.sendall(b"trace %d\n" % FITS_MS * 2)
+                    for message, data in messages:
+                        if isinstance(message, Trace):
+                            break
+                    for message, data in ((message, data), next(messages)):
+                        self.assertIsInstance(message, Trace)
+                        self.assertEqual(len(data), message.bytes)
+                        self.assertIn(b"worker\0", data)
+                    self.assertIsInstance(next(messages)[0], Beat)
 
     def test_malformed_requests_are_ignored(self):
         malformed = [

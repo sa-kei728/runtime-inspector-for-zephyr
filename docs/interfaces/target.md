@@ -116,7 +116,7 @@ These are not settings of the module, and there is nothing to choose here. The m
 |---|---|---|
 | `CONFIG_TRACING_BACKEND_NAME` | `CONFIG_ZRI_TRACE` | `zri_trace`, the name of the recorder. An application cannot set it |
 | `CONFIG_SYS_HEAP_ARRAY_SIZE` | `CONFIG_ZRI_ALL` | Default 8 |
-| `CONFIG_IDLE_STACK_SIZE` | `CONFIG_ZRI_TRACE` on 32-bit x86, without coverage | Default 512 |
+| `CONFIG_IDLE_STACK_SIZE` | `CONFIG_ZRI_TRACE` on 32-bit x86, without coverage | Default 640 |
 | `CONFIG_LOG_PROCESS_THREAD_STACK_SIZE` | `CONFIG_ZRI_TRACE` on 32-bit x86 or RISC-V, without coverage, a file system or network log backend, disabled optimization, assertions, or spinlock validation | Default 1024 |
 
 The module also gives the choice `TRACING_BACKEND_CHOICE` of Zephyr the defaults UART, USB, POSIX, and RAM, in this order, so that a build that chooses no output does not get the trace recorder.

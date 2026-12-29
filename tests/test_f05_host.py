@@ -1,5 +1,6 @@
 """F05 on the Host side, without Zephyr: message parsing, the trace command, and the intervals."""
 
+import io
 import os
 import socket
 import sys
@@ -17,7 +18,7 @@ from test_f04_host import THREAD, THREADS
 sys.path.insert(0, str(HOST_DIR))
 
 from zri.intervals import ThreadChoiceError, analyze, render  # noqa: E402
-from zri.protocol import Hello, ProtocolError, Trace, parse  # noqa: E402
+from zri.protocol import Beat, Hello, ProtocolError, Trace, parse, read_messages  # noqa: E402
 from zri.zephyr_tree import Event  # noqa: E402
 
 BUILD = "0123456789abcdef0123456789abcdef01234567"
@@ -40,6 +41,32 @@ EVENTS = [
 
 def trace_message(data, **changes):
     return line({**TRACE, "lost": 0}, bytes=len(data), **changes) + data
+
+
+class OrderTest(unittest.TestCase):
+    def read(self, data):
+        messages = read_messages(io.BytesIO(line(HELLO) + data))
+        next(messages)
+        return messages
+
+    def test_f05_6_traces_in_a_row(self):
+        first, second = b"".join(EVENTS), EVENTS[0]
+        beat = line({"type": "beat", "seq": 1, "uptime_ms": 1000})
+        messages = self.read(trace_message(first) + trace_message(second, lost=3) + beat)
+        for data, lost in ((first, 0), (second, 3)):
+            message, received = next(messages)
+            self.assertEqual((type(message), message.lost, received), (Trace, lost, data))
+        self.assertEqual(next(messages)[0], Beat(seq=1, uptime_ms=1000))
+
+    def test_only_a_beat_or_a_trace_follows_a_trace(self):
+        for kind in ("hello", "boot", "init", "threads", "thread", "metrics", "metric"):
+            for traces in (1, 2):
+                with self.subTest(kind, traces=traces):
+                    messages = self.read(trace_message(EVENTS[0]) * traces + line({"type": kind}))
+                    for _ in range(traces):
+                        next(messages)
+                    with self.assertRaisesRegex(ProtocolError, "expected a message of type beat or trace,"):
+                        next(messages)
 
 
 class ZephyrTest(FakeTargetTest):
