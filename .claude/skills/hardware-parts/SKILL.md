@@ -42,7 +42,7 @@ A part that is in no joint is not needed. A joint without a part is a missing pa
 
 ## 4. Check that it can be bought
 
-On the product page, on the same day: price with tax, stock, limit per person, and shipping. Say so when a page could not be read. Give an alternative for each part that is sold out or low in stock.
+On the product page, on the same day: price with tax, stock, limit per person, and shipping. Say so when a page could not be read. Open the pages of a shop as `docs/rules.md` says under `ほかのサイトへの負荷`: a few, slowly, and not where the shop forbids it. Give an alternative for each part that is sold out or low in stock.
 
 ## 5. Report
 

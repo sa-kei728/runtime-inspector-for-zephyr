@@ -1,13 +1,18 @@
 """Decodes and converts a trace with the source tree of Zephyr, because the format changes with its version."""
 
+import contextlib
 import importlib.util
 import re
+import signal
 import subprocess
 import sys
+import tempfile
+import threading
+from collections.abc import Callable, Iterator
 from importlib.abc import Loader
 from importlib.machinery import ModuleSpec
 from pathlib import Path
-from types import ModuleType
+from types import FrameType, ModuleType
 from typing import NamedTuple, cast
 
 from .reason import Reason
@@ -30,6 +35,13 @@ class Event(NamedTuple):
     time: int  # in ns
     name: str
     fields: dict[str, int | str]
+
+
+type Run = Callable[[list[str | Path]], subprocess.CompletedProcess[str]]
+
+
+def _run(command: list[str | Path]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, capture_output=True, text=True)
 
 
 class ZephyrTree:
@@ -70,14 +82,106 @@ class ZephyrTree:
             raise ZephyrTreeError(Reason(text, "trace_partly_decoded", decoded=decoded, size=len(data)))
         return [Event(event.ts, event.name, _printable(event.fields)) for event in events]
 
-    def convert(self, folder: Path) -> None:
+    def convert(self, folder: Path, run: Run = _run) -> None:
         folder = folder.resolve()  # does not look like an option
         command: list[str | Path] = [sys.executable, self.root / CONVERTER, folder / SAVED_DATA, "-o", folder / SAVED_FOR_PERFETTO]
-        result = subprocess.run(command, capture_output=True, text=True)
+        result = run(command)
         if result.returncode != 0:
             *_, reason = result.stderr.strip().split("\n")
             text = f"cannot convert the trace for Perfetto: {reason}"
             raise ZephyrTreeError(Reason(text, "trace_not_converted", detail=reason))
+
+
+class Stopped(OSError):
+    """stop() has been called, so nothing new is written."""
+
+
+class Conversions:
+    """The temporary folders and programs of the conversions, which stop() removes and ends from another thread."""
+
+    def __init__(self) -> None:
+        # Reentrant: a signal can call stop() while the same thread is in it.
+        self._lock = threading.RLock()
+        self._folders: set[tempfile.TemporaryDirectory[str]] = set()
+        self._programs: set[subprocess.Popen[str]] = set()
+        self._stopped = False
+
+    def convert(self, zephyr: ZephyrTree, data: bytes, address_size: int) -> tuple[list[Event], bytes]:
+        """Return the events of the trace, and the file for Perfetto. No file is left."""
+        with self._lock:
+            self._check()
+            temporary = tempfile.TemporaryDirectory()
+            self._folders.add(temporary)
+        try:
+            folder = Path(temporary.name, "trace")
+            with self._lock:  # so that stop() does not remove the folder while it is filled
+                self._check()
+                zephyr.save(folder, data, address_size)
+            events = zephyr.decode(folder)
+            zephyr.convert(folder, self._run)
+            return events, (folder / SAVED_FOR_PERFETTO).read_bytes()
+        finally:
+            with self._lock:
+                temporary.cleanup()
+                self._folders.discard(temporary)
+
+    def stop(self) -> None:
+        """End the programs, and remove the folders. Does not wait for a conversion to finish."""
+        with self._lock:
+            self._stopped = True
+            for program in list(self._programs):
+                program.kill()
+                program.wait()
+            for temporary in list(self._folders):
+                temporary.cleanup()
+
+    def _check(self) -> None:
+        if self._stopped:
+            raise Stopped("the conversion was stopped")
+
+    def _run(self, command: list[str | Path]) -> subprocess.CompletedProcess[str]:
+        with self._lock:
+            self._check()
+            program = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self._programs.add(program)
+        try:
+            with program:
+                out, err = program.communicate()
+        finally:
+            with self._lock:
+                self._programs.discard(program)
+        return subprocess.CompletedProcess(command, program.returncode, out, err)
+
+
+@contextlib.contextmanager
+def stopping(conversions: Conversions) -> Iterator[None]:
+    """Stop the conversions when the block ends, and when SIGTERM ends the program.
+
+    Not on Windows, where Ctrl+C ends the program before anything can be done (D-025).
+    """
+    if sys.platform == "win32":
+        yield
+        return
+
+    def terminate(number: int, _: FrameType | None) -> None:
+        signal.signal(number, signal.SIG_IGN)
+        conversions.stop()
+        # Now end as without this function, so that the parent sees the signal.
+        signal.signal(number, signal.SIG_DFL)
+        signal.raise_signal(number)
+
+    # Whoever started the program may have told it to ignore the signal.
+    handles = signal.getsignal(signal.SIGTERM) == signal.SIG_DFL
+    if handles:
+        signal.signal(signal.SIGTERM, terminate)
+    try:
+        yield
+    finally:
+        interrupt = signal.signal(signal.SIGINT, signal.SIG_IGN)  # a second Ctrl+C would leave files
+        conversions.stop()
+        signal.signal(signal.SIGINT, interrupt)
+        if handles:
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
 
 
 def _read_version(root: Path) -> str:

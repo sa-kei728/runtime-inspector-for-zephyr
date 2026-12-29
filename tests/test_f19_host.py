@@ -23,6 +23,7 @@ from zri import api  # noqa: E402
 from zri.backend import Link, Settings  # noqa: E402
 from zri.falling import Space, Watch, past_falls  # noqa: E402
 from zri.history import History  # noqa: E402
+from zri.zephyr_tree import Conversions  # noqa: E402
 
 SIZE = 10_000
 START = 1_800_000_000  # seconds since 1970
@@ -195,7 +196,7 @@ class LinkTest(FakeTargetTest):
         self.history = History(Path(folder.name, "history.sqlite"), 10**9)
         self.addCleanup(self.history._db.close)
         settings = Settings(10, None, None, self.history)
-        self.link = Link("127.0.0.1", self.port, settings, None, lambda text: None)
+        self.link = Link("127.0.0.1", self.port, settings, None, lambda text: None, Conversions())
         thread = threading.Thread(target=self.link.run, daemon=True)
         thread.start()
         self.addCleanup(thread.join, 10)

@@ -17,14 +17,14 @@ from unittest import mock
 HOST_DIR = Path(os.environ.get("ZRI_HOST_DIR") or Path(__file__).resolve().parent.parent / "host").resolve()
 
 
-def start_zri(*arguments, stdout=subprocess.PIPE):
+def start_zri(*arguments, stdout=subprocess.PIPE, stderr=subprocess.PIPE):
     if arguments[0] == "serve" and "--history" not in arguments:
         arguments = (*arguments, "--no-history")  # leave the file of the person who runs the tests alone
     return subprocess.Popen(
         [sys.executable, "-m", "zri", *arguments],
         cwd=HOST_DIR,
         stdout=stdout,
-        stderr=subprocess.PIPE,
+        stderr=stderr,
         text=True,
     )
 

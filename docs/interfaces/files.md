@@ -161,6 +161,12 @@ The CPU use of a thread in percent is its `cycles` × 100 / the `cycles` of [`th
 - **There is no format number.** The three files have the formats of the Zephyr version that the firmware was built with. A newer `zri` reads an older folder. Give `intervals` the Zephyr of the same version with `--zephyr`: it cannot check this, and fails when it cannot decode all of the data.
 - The dashboard saves only `trace.json`, under this name.
 
+### Temporary files of `serve`
+
+`zri serve` keeps the last trace only in memory. To convert it, it writes these three files into a new folder, such as `tmp1a2b3c4d/trace`, in the temporary folder of the system (`TMPDIR`, or else `/tmp` on Linux), and removes the folder when the conversion ends. On Linux, Ctrl+C and SIGTERM during a conversion also remove it, and end the conversion.
+
+A program cannot clean up after SIGKILL, or after Ctrl+C on Windows. Then the folder, with the data of the trace, can stay, and the conversion can go on until it ends by itself. `zri` does not remove such a folder later: delete it by hand.
+
 ## History
 
 `zri serve` keeps the metrics and threads that it receives in one [SQLite](https://www.sqlite.org) file. Choose it with `--history FILE`, or turn it off with `--no-history`. Without `--history`, it is here:

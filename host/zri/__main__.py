@@ -40,7 +40,7 @@ from .result_file import ResultFileError, from_json, to_json, usage_to_json
 from .server import PAGES, Server, read_pages
 from .threads import DEFAULT_STACK_LIMIT, Sample, compare_samples, thread_table
 from .usage import Usage, UsageError, from_looks, looks as usage_looks, report as report_usage, wait_for
-from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
+from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError, stopping
 
 if sys.platform == "win32":
     import ctypes
@@ -341,7 +341,8 @@ def serve(args: argparse.Namespace) -> int:
             backend.choose(args.host, args.port)
         else:
             print("no target yet. Choose one on the page", flush=True)
-        server.serve_forever()
+        with stopping(backend.conversions):
+            server.serve_forever()
         return 1
 
 
@@ -530,21 +531,30 @@ def add_completion(commands: Commands) -> None:
 
 
 def main() -> int:
-    if sys.stdout is None:  # closed before the start, as with >&-: there is no reader to watch
-        return run_command()
-    output = Output(sys.stdout)
-    with contextlib.redirect_stdout(cast(TextIO, output)):  # it has what zri uses
+    # None: closed before the start, as with >&- or 2>&-. There is no reader to watch.
+    output, errors = (None if stream is None else Output(stream) for stream in (sys.stdout, sys.stderr))
+    # They have what zri, argparse, and the servers of Python use.
+    with contextlib.redirect_stdout(cast(TextIO, output)), contextlib.redirect_stderr(cast(TextIO, errors)):
         try:
-            try:
-                code = run_command()
-            finally:
-                output.flush()  # what is left in the buffer would fail only when Python ends
+            code = run_and_flush()
         except OutputClosed:
             return OUTPUT_CLOSED
-        except OSError as error:  # from the flush
-            print(f"error: {error}", file=sys.stderr)
-            return 1
-    return OUTPUT_CLOSED if output.is_closed else code  # a thread of serve may have found it closed
+    # A thread of serve may have found one closed.
+    return OUTPUT_CLOSED if any(stream and stream.is_closed for stream in (output, errors)) else code
+
+
+def run_and_flush() -> int:
+    try:
+        try:
+            return run_command()
+        finally:
+            # What is left in a buffer would fail only when Python ends.
+            for stream in (sys.stdout, sys.stderr):
+                if stream is not None:
+                    stream.flush()
+    except OSError as error:  # from a flush, or from the report of an error
+        print(f"error: {error}", file=sys.stderr)
+        return 1
 
 
 def run_command() -> int:

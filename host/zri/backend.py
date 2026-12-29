@@ -2,7 +2,6 @@
 
 import contextlib
 import socket
-import tempfile
 import threading
 import time
 from collections.abc import Callable, Hashable, Mapping
@@ -21,7 +20,7 @@ from .output import OutputClosed
 from .protocol import Beat, Boot, Hello, Init, Message, Metric, Metrics, ProtocolError, Thread, Threads, Trace
 from .reason import Reason, reason_of
 from .threads import Sample, compare_samples
-from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
+from .zephyr_tree import Conversions, ZephyrTree, ZephyrTreeError
 
 RETRY_S = 1
 MOST_GAPS = 100
@@ -141,6 +140,7 @@ class Backend:
         self._lock = threading.Lock()
         self._printing = threading.Lock()
         self._link: Link | None = None
+        self.conversions = Conversions()
 
     def close(self) -> None:
         """Print nothing any more. Python cannot end properly while another thread is printing."""
@@ -175,7 +175,8 @@ class Backend:
             before = self._link
             if before and before.target == (host, port):
                 return
-            link = Link(host, port, self._settings, before.leave() if before else None, self._say)
+            recording = before.leave() if before else None
+            link = Link(host, port, self._settings, recording, self._say, self.conversions)
             self._link = link
 
         def follow() -> None:
@@ -194,7 +195,13 @@ class Link:
     """Follows one Target. Only run() talks to it. The other threads read snapshots, which never change."""
 
     def __init__(
-        self, host: str, port: int, settings: Settings, recording: Recording | None, say: Callable[[str], None]
+        self,
+        host: str,
+        port: int,
+        settings: Settings,
+        recording: Recording | None,
+        say: Callable[[str], None],
+        conversions: Conversions,
     ):
         self.target = host, port
         self._address = f"{host}:{port}"
@@ -204,6 +211,7 @@ class Link:
         self._history = settings.history
         self._settings = settings
         self._say = say
+        self._conversions = conversions
         self._lock = threading.Lock()
         self._snapshot = Snapshot(address=self._address, recording=recording)
         # The uptime of the last beat of any connection, with the time.monotonic() when it came.
@@ -405,12 +413,7 @@ class Link:
 
         def convert() -> None:
             try:
-                with tempfile.TemporaryDirectory() as parent:
-                    folder = Path(parent, "trace")
-                    zephyr.save(folder, data, trace.address)
-                    events = zephyr.decode(folder)
-                    zephyr.convert(folder)
-                    converted = (folder / SAVED_FOR_PERFETTO).read_bytes()
+                events, converted = self._conversions.convert(zephyr, data, trace.address)
             except (OSError, ZephyrTreeError) as error:
                 reason = reason_of(error)  # error is gone after this block, also for a lambda
                 self._update_recording(lambda going: replace(going, state="failed", error=reason))
