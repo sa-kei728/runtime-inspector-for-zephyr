@@ -525,9 +525,27 @@ class AccessTest(ServeTest):
         self.assertEqual(self.status("POST", "/api/boot", "{}", **json_type), 404)
         self.assertEqual(self.status("POST", "/api/trace", "{", **json_type), 400)
         self.assertEqual(self.status("POST", "/api/trace", "[" * 100_000, **json_type), 400)
-        for size, expected in ("x", 411), ("-1", 413), (str(2**40), 413):
-            self.assertEqual(self.status("POST", "/api/trace", b"", Content_Length=size, **json_type), expected)
+        self.assertEqual(self.status("POST", "/api/trace", b"", Content_Length="x", **json_type), 411)
         self.assertEqual(self.status(), 200)
+
+    def test_length_of_a_request(self):
+        def answer(length, body=b""):
+            headers = {"Content-Type": "application/json", "Content-Length": str(length)}
+            status, _, content = self.backend.request("POST", "/api/trace", body, **headers)
+            return status, json.loads(content)["error"]
+
+        # No body is sent, so a backend that tries to read one does not answer.
+        for length in (-1, -(2**40)):
+            with self.subTest(length):
+                self.assertEqual(answer(length), (400, "the length of the request must not be negative"))
+        self.assertEqual(answer(0), (400, "the request is not JSON"))
+        most = 16 * 2**20
+        # The answer is about a value in the body, so the whole body has been read.
+        expected = (400, "ms must be a whole number from 1 to 600000")
+        self.assertEqual(answer(most, b'{"ms": 0}'.ljust(most)), expected)
+        for length in (most + 1, 2**40):
+            with self.subTest(length):
+                self.assertEqual(answer(length), (413, f"the request is larger than {most} bytes"))
 
     def test_answers_come_at_once(self):
         """A page asks several times, one after the other, on the same connection."""

@@ -435,6 +435,7 @@ class RefusalTest(ServeApiTest):
             self.refused(request, [])
             self.refused(request, {}, **{"Content-Type": "text/plain"})
             self.refused(request, None, **{"Content-Length": "x"})
+            self.refused(request, None, **{"Content-Length": "-1"})
             self.refused(request, None, **{"Content-Length": str(server.MOST_BYTES + 1)})
 
     def wrong_values(self):

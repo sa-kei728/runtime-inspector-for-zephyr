@@ -154,7 +154,9 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", ""))
         except ValueError as error:
             raise ApiError(HTTPStatus.LENGTH_REQUIRED, "the request must tell its length") from error
-        if size not in range(MOST_BYTES + 1):
+        if size < 0:  # read() would take it as "until the client closes"
+            raise ApiError(HTTPStatus.BAD_REQUEST, "the length of the request must not be negative")
+        if size > MOST_BYTES:
             text = f"the request is larger than {MOST_BYTES} bytes"
             reason = Reason(text, "request_too_large", bytes=MOST_BYTES)
             raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, reason)
