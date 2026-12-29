@@ -44,6 +44,8 @@ export const test = base.extend<{ backend: Backend; mode: "small" | "no-target" 
         await lines.next();
       },
     });
+    // The page still asks for new values. A route of the test would pass that on to a server that is gone.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     process.stdin.end();
     await once(process, "exit");
     expect(problems).toEqual([]);
