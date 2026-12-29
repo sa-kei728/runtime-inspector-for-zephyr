@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { Counter, Falling, Group, Memory, Metrics, Source, Thread, Why } from "./api.ts";
+import type { Counter, Falling, Gap, Group, Memory, Metrics, Source, Thread, Why } from "./api.ts";
 import { Meter, Sparkline, Trend } from "./charts.tsx";
 import type { Dashboard } from "./dashboard.ts";
 import { HintedHeading, type MetricKind } from "./hint.tsx";
@@ -50,77 +50,86 @@ export function Overview({ dashboard }: { dashboard: Dashboard }) {
         </section>
       ))}
       <div className="columns">
-        {fullest.length > 0 && (
-          <section className="card">
-            <h2>{t.overview.fullest}</h2>
-            <div className="scroll-x">
-              <table>
-                <tbody>
-                  {fullest.map(({ source, memory }) => (
-                    <tr key={source + memory.id}>
-                      <th scope="row">
-                        {memory.name} <small>{t.memory[source]}</small>
-                      </th>
-                      <td className="number">{percent(shareOf(memory.used, sizeOf(memory)))}</td>
-                      <td>
-                        <Meter share={shareOf(memory.used, sizeOf(memory))} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-        {busiest.length > 0 && (
-          <section className="card">
-            <h2>{t.overview.busiest}</h2>
-            <div className="scroll-x">
-              <table>
-                <tbody>
-                  {busiest.map((thread) => (
-                    <tr key={thread.id + thread.name}>
-                      <th scope="row">{thread.name}</th>
-                      <td className="number">{percent(thread.cpu_percent)}</td>
-                      <td>
-                        <Meter share={thread.cpu_percent} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
+        <ShareTable
+          title={t.overview.fullest}
+          rows={fullest.map(({ source, memory }) => ({
+            key: source + memory.id,
+            name: (
+              <>
+                {memory.name} <small>{t.memory[source]}</small>
+              </>
+            ),
+            share: shareOf(memory.used, sizeOf(memory)),
+          }))}
+        />
+        <ShareTable
+          title={t.overview.busiest}
+          rows={busiest.map(({ id, name, cpu_percent }) => ({ key: id + name, name, share: cpu_percent }))}
+        />
       </div>
       {target && threads.missing && <Missing title={t.nav.threads} reason={threads.missing} why={threads.why} />}
     </>
   );
 }
 
+interface ShareTableProps {
+  title: string;
+  rows: Array<{ key: string; name: ReactNode; share: number | null }>;
+}
+
+function ShareTable({ title, rows }: ShareTableProps) {
+  if (rows.length === 0) return null;
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      <div className="scroll-x">
+        <table>
+          <tbody>
+            {rows.map(({ key, name, share }) => (
+              <tr key={key}>
+                <th scope="row">{name}</th>
+                <td className="number">{percent(share)}</td>
+                <td>
+                  <Meter share={share} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export function warningsOf({ target, threads, metrics }: Dashboard, t: Messages = en): string[] {
-  const warnings = (threads.data?.threads ?? [])
-    .filter(isStackLow)
-    .map(
-      (thread) =>
-        t.warnings.stack(
-          thread.name,
-          percent(shareOf(thread.stack_used, thread.stack_size)),
-          number(thread.stack_used),
-          bytes(thread.stack_size),
-        ),
-    );
-  const sources = metrics.data?.sources;
-  for (const memory of [...(sources?.heap.items ?? []), ...(sources?.slab.items ?? [])]) {
-    if (memory.falling) warnings.push(fallingText(memory, memory.falling, t));
-  }
-  const restarts = target?.gaps.filter((gap) => gap.restarted) ?? [];
-  const last = restarts.at(-1);
-  if (last) {
-    warnings.push(t.warnings.restarted(restarts.length, clock(last.start), last.end ? clock(last.end) : null));
-  }
+  const warnings = [
+    ...(threads.data ? stackWarnings(threads.data.threads, t) : []),
+    ...(metrics.data ? memoryWarnings(metrics.data, t) : []),
+    ...(target ? restartWarnings(target.gaps, t) : []),
+  ];
   if (target?.elf_error) warnings.push(t.warnings.noNames(say(t, target.elf_error, target.elf_error_reason)));
   return warnings;
+}
+
+function stackWarnings(threads: Thread[], t: Messages): string[] {
+  return threads
+    .filter(isStackLow)
+    .map(({ name, stack_used, stack_size }) =>
+      t.warnings.stack(name, percent(shareOf(stack_used, stack_size)), number(stack_used), bytes(stack_size)),
+    );
+}
+
+function memoryWarnings({ sources: { heap, slab } }: Metrics, t: Messages): string[] {
+  return [...heap.items, ...slab.items].flatMap((memory) =>
+    memory.falling ? [fallingText(memory, memory.falling, t)] : [],
+  );
+}
+
+function restartWarnings(gaps: readonly Gap[], t: Messages): string[] {
+  const restarts = gaps.filter((gap) => gap.restarted);
+  const last = restarts.at(-1);
+  if (!last) return [];
+  return [t.warnings.restarted(restarts.length, clock(last.start), last.end ? clock(last.end) : null)];
 }
 
 function fallingText({ name, free }: Memory, { since, left_ms }: Falling, t: Messages): string {
@@ -229,20 +238,26 @@ function ChosenTrend({ metrics, choice }: { metrics: Metrics; choice: Choice }) 
       }
     }
   }
+  const counter = findCounter(metrics, key);
+  if (!counter) return <p>{t.metrics.choose}</p>;
+  const { source, group, name } = counter;
+  return (
+    <div className="columns">
+      {draw(`${group.name}: ${name}`, keyOf.value(source, group.id, group.name, name), number)}
+      {draw(t.metrics.changeSince, keyOf.change(source, group.id, group.name, name), change)}
+    </div>
+  );
+}
+
+function findCounter({ sources }: Metrics, key: string | null) {
   for (const source of ["stats", "net"] as const) {
     for (const group of sources[source].items) {
       for (const { name } of group.values) {
-        if (keyOf.value(source, group.id, group.name, name) !== key) continue;
-        return (
-          <div className="columns">
-            {draw(`${group.name}: ${name}`, key, number)}
-            {draw(t.metrics.changeSince, keyOf.change(source, group.id, group.name, name), change)}
-          </div>
-        );
+        if (keyOf.value(source, group.id, group.name, name) === key) return { source, group, name };
       }
     }
   }
-  return <p>{t.metrics.choose}</p>;
+  return null;
 }
 
 interface SourceCardProps<Item> {

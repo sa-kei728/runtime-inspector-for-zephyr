@@ -35,16 +35,13 @@ export const START: Dashboard = {
 };
 
 export function receive(last: Dashboard, answers: Answers, now: number): Dashboard {
-  const { target, threads, metrics } = answers;
+  const { target } = answers;
   const isOther = last.target !== null && last.target.address !== target.address;
   const before = isOther ? { ...START, changes: last.changes + 1 } : last;
   const isFlowing = target.state === "connected";
   const paused = before.answeredAt > 0 && now - before.answeredAt > LONGEST_PAUSE_MS;
   const interrupted = before.interrupted || paused;
-  const updated = metrics.data?.updated ?? threads.data?.updated;
-  const history = updated
-    ? addSample(before.history, Date.parse(updated), valuesOf(metrics.data, threads.data), interrupted, target.gaps)
-    : before.history;
+  const history = addAnswers(before.history, answers, interrupted);
   return {
     backend: "answering",
     answeredAt: now,
@@ -54,6 +51,12 @@ export function receive(last: Dashboard, answers: Answers, now: number): Dashboa
     interrupted: !isFlowing || (history === before.history && interrupted),
     changes: before.changes,
   };
+}
+
+function addAnswers(history: readonly Sample[], { target, threads, metrics }: Answers, interrupted: boolean) {
+  const updated = metrics.data?.updated ?? threads.data?.updated;
+  if (!updated) return history;
+  return addSample(history, Date.parse(updated), valuesOf(metrics.data, threads.data), interrupted, target.gaps);
 }
 
 export function hearNothing(before: Dashboard, error?: unknown): Dashboard {

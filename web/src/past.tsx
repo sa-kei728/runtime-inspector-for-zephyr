@@ -110,14 +110,7 @@ function RunView({ run, choose }: { run: PastRun; choose: (run: number) => void 
   const last = (length: number): Range => [Math.max(whole[0], whole[1] - length), whole[1]];
   return (
     <section className="card" aria-label={t.history.run}>
-      <h2>{t.history.heading2(details.fw, details.board)}</h2>
-      <p className="note">
-        {t.history.at(details.zephyr, details.address)}
-        {details.interval_ms !== null && t.history.interval(number(Math.round(details.interval_ms)))}
-      </p>
-      {isSimulator(details.board) && (
-        <p>{t.history.simulator}</p>
-      )}
+      <RunHeading details={details} />
       <p className="controls">
         <label>
           {t.history.value} <ValueChoice values={details.values} chosen={shown} choose={setValue} />
@@ -154,6 +147,20 @@ function RunView({ run, choose }: { run: PastRun; choose: (run: number) => void 
       {details.values.some(isOfMemory) && <FallTable run={run} looks={looks} />}
       <GapTable details={details} />
     </section>
+  );
+}
+
+function RunHeading({ details: { fw, board, zephyr, address, interval_ms } }: { details: PastRunDetails }) {
+  const t = useText();
+  return (
+    <>
+      <h2>{t.history.heading2(fw, board)}</h2>
+      <p className="note">
+        {t.history.at(zephyr, address)}
+        {interval_ms !== null && t.history.interval(number(Math.round(interval_ms)))}
+      </p>
+      {isSimulator(board) && <p>{t.history.simulator}</p>}
+    </>
   );
 }
 

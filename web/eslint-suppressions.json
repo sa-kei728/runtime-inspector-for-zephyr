@@ -49,21 +49,10 @@
   "src/boot.tsx": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/charts.tsx": {
-    "complexity": {
-      "count": 1
     }
   },
   "src/dashboard.ts": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "complexity": {
       "count": 1
     }
   },
@@ -75,19 +64,9 @@
       "count": 5
     }
   },
-  "src/history.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/language.test.tsx": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 3
-    }
-  },
-  "src/past.tsx": {
-    "complexity": {
-      "count": 1
     }
   },
   "src/reasons.ts": {
@@ -98,9 +77,6 @@
   "src/screens.tsx": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
-    },
-    "complexity": {
-      "count": 3
     }
   },
   "src/target.tsx": {
