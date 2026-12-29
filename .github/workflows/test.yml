@@ -86,7 +86,7 @@ jobs:
     needs: choose
     if: needs.choose.outputs.tests == 'all'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30 # about 5, and more when a server that packages come from is slow
     defaults:
       run:
         working-directory: web

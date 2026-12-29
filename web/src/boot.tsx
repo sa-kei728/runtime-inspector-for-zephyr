@@ -124,15 +124,17 @@ async function read(form: FormData, field: "old" | "new"): Promise<object> {
   }
 }
 
-type Shown = { boots: Answer<Comparison> } | { usages: Answer<UsageComparison> };
+// What to say is kept as a function, so that it follows the language.
+type Outcome =
+  | { boots: Answer<Comparison> }
+  | { usages: Answer<UsageComparison> }
+  | { refused: (t: Messages) => string };
 
 export function CompareCard({ running }: { running: Boot | null }) {
   const t = useText();
   const [usesFile, setUsesFile] = useState(false);
   const [ofUsage, setOfUsage] = useState(false); // whether the old result is one of zri usage
-  // What to say is kept as a function, so that it follows the language.
-  const [missing, setMissing] = useState<{ why: (t: Messages) => string } | null>(null);
-  const [shown, setShown] = useState<Shown | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const result = running?.result ?? null;
   const canUseRunning = result !== null && !ofUsage;
   const needsFile = usesFile || !canUseRunning;
@@ -152,16 +154,11 @@ export function CompareCard({ running }: { running: Boot | null }) {
       const answer = ofUsage
         ? { usages: await post<UsageComparison>("compare-usage", request) }
         : { boots: await post<Comparison>("compare", request) };
-      setShown(answer);
-      setMissing(null);
+      setOutcome(answer);
     } catch (error) {
-      setShown(null);
-      setMissing({ why: error instanceof Refusal ? error.why : () => (error as Error).message });
+      setOutcome({ refused: error instanceof Refusal ? error.why : () => (error as Error).message });
     }
   };
-  const answered = shown && ("boots" in shown ? shown.boots : shown.usages);
-  const problem =
-    missing?.why(t) ?? (answered && answered.missing !== null ? say(t, answered.missing, answered.why) : null);
 
   return (
     <section className="card" aria-label={t.compare.title}>
@@ -182,37 +179,54 @@ export function CompareCard({ running }: { running: Boot | null }) {
           {t.compare.withRunning}
         </label>
         {needsFile && <FileField label={t.compare.new} name="new" />}
-        <label>
-          {ofUsage ? t.compare.allowMemory : t.compare.allowTime}{" "}
-          <input type="number" name="percent" min="0" step="any" defaultValue={COMPARE_LIMITS.percent} required />
-          {t.compare.or}
-        </label>
-        {ofUsage ? (
-          <>
-            <label>
-              <input type="number" name="bytes" aria-label={t.compare.bytes} min="0" step="any" defaultValue={COMPARE_LIMITS.bytes} required />{" "}
-              {t.compare.bytesAnd}
-            </label>
-            <label>
-              {t.compare.cpuBy} <input type="number" name="cpu" min="0" step="any" defaultValue={COMPARE_LIMITS.cpu} required />{" "}
-              {t.compare.points}
-            </label>
-          </>
-        ) : (
-          <label>
-            <input type="number" name="ms" aria-label={t.compare.ms} min="0" step="any" defaultValue={COMPARE_LIMITS.ms} required /> ms
-          </label>
-        )}
+        <LimitFields ofUsage={ofUsage} />
         <button type="submit">{t.compare.compare}</button>
       </form>
       {ofUsage && (
         <p className="note">{t.compare.usageNote}</p>
       )}
-      {problem && <p role="alert">{t.compare.cannot(problem)}</p>}
-      {shown && "boots" in shown && shown.boots.data && <ComparisonView comparison={shown.boots.data} />}
-      {shown && "usages" in shown && shown.usages.data && <UsageView comparison={shown.usages.data} />}
+      {outcome && <OutcomeView outcome={outcome} />}
     </section>
   );
+}
+
+function LimitFields({ ofUsage }: { ofUsage: boolean }) {
+  const t = useText();
+  return (
+    <>
+      <label>
+        {ofUsage ? t.compare.allowMemory : t.compare.allowTime}{" "}
+        <input type="number" name="percent" min="0" step="any" defaultValue={COMPARE_LIMITS.percent} required />
+        {t.compare.or}
+      </label>
+      {ofUsage ? (
+        <>
+          <label>
+            <input type="number" name="bytes" aria-label={t.compare.bytes} min="0" step="any" defaultValue={COMPARE_LIMITS.bytes} required />{" "}
+            {t.compare.bytesAnd}
+          </label>
+          <label>
+            {t.compare.cpuBy} <input type="number" name="cpu" min="0" step="any" defaultValue={COMPARE_LIMITS.cpu} required />{" "}
+            {t.compare.points}
+          </label>
+        </>
+      ) : (
+        <label>
+          <input type="number" name="ms" aria-label={t.compare.ms} min="0" step="any" defaultValue={COMPARE_LIMITS.ms} required /> ms
+        </label>
+      )}
+    </>
+  );
+}
+
+function OutcomeView({ outcome }: { outcome: Outcome }) {
+  const t = useText();
+  const cannot = (problem: string) => <p role="alert">{t.compare.cannot(problem)}</p>;
+  if ("refused" in outcome) return cannot(outcome.refused(t));
+  const { missing, why } = "boots" in outcome ? outcome.boots : outcome.usages;
+  if (missing !== null) return cannot(say(t, missing, why));
+  if ("boots" in outcome) return outcome.boots.data && <ComparisonView comparison={outcome.boots.data} />;
+  return outcome.usages.data && <UsageView comparison={outcome.usages.data} />;
 }
 
 export function ComparisonView({ comparison }: { comparison: Comparison }) {
