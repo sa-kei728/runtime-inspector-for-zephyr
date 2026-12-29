@@ -141,7 +141,7 @@ NEXT = {
     Threads: ("metrics", "beat", "trace"),
     Metrics: ("beat", "trace"),
     Beat: ("threads", "metrics", "beat", "trace"),
-    Trace: ("beat",),
+    Trace: ("beat", "trace"),  # the Target records again for a request that came during a recording (D-217)
 }
 RECORDS = {Boot: "init", Threads: "thread", Metrics: "metric"}
 

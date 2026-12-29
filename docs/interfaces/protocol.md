@@ -45,7 +45,7 @@ To connect the two, see [Board side](../board.md#connect-it-to-the-network) and 
 3. `threads` and its `thread` messages, then `metrics` and its `metric` messages
 4. Again and again: `beat`, then what step 3 lists
 
-A part that the firmware does not have is left out. Before the first beat, and between two beats, the host can ask for a trace. The target reads the request after it has sent what it is sending. It then records, and is silent. After the recording, it sends `trace` and the data, then a `beat` at once, and goes on with step 4.
+A part that the firmware does not have is left out. Before the first beat, and between two beats, the host can ask for a trace. The target reads the request after it has sent what it is sending. It then records, and is silent. After the recording, it sends `trace` and the data, then a `beat` at once, and goes on with step 4. When another [request](#trace-request) has arrived during the recording, it records again before that `beat`.
 
 `zri` treats a message that comes out of order as an error. After the records that a message announces, it accepts only these:
 
@@ -56,7 +56,7 @@ A part that the firmware does not have is left out. Before the first beat, and b
 | `threads` | `metrics`, `beat`, `trace` |
 | `metrics` | `beat`, `trace` |
 | `beat` | `threads`, `metrics`, `beat`, `trace` |
-| `trace` | `beat` |
+| `trace` | `beat`, `trace` |
 
 The interval between beats is [`CONFIG_ZRI_AGENT_BEAT_INTERVAL_MS`](target.md#agent), 1000 ms by default. It is counted from when the target has sent the previous beat and what follows it, so beats are a little further apart than the setting.
 
@@ -232,7 +232,7 @@ trace 1000
 - With the line feed, the line is at most 32 bytes long.
 - The target ignores a line that is not a valid request, without an answer. Firmware without `CONFIG_ZRI_TRACE` ignores every request.
 - Before it records, the target waits up to 1 second until the host has confirmed the earlier messages. While it records, it sends nothing, so the host has to wait for the recording time and its usual limit.
-- Send the next request after the `trace` message of the one before has come. The target remembers a request that arrives during a recording and records again, so that a second `trace` message follows the first without a `beat`. `zri` treats that as an error, and never sends such a request.
+- The target remembers a request that arrives during a recording and records again, so that a second `trace` message follows the first without a `beat`. A host can use this, but `zri` does not: it sends the next request only after the recording of the one before has ended. `zri serve` treats a `trace` that it did not ask for as an error.
 - When the host closes the connection during a recording, the target stops it. When the host had sent another request before, the target notices only after the recording time.
 
 ## A version that does not match
