@@ -183,10 +183,10 @@ zri threads 127.0.0.1
 ```text
 firmware 0.1.0 on qemu_x86
     CPU  PRIORITY        STACK USED  STACK SIZE  NAME
-  88.9%        15       272 (42.5%)         640  idle
+  89.3%        15       272 (42.5%)         640  idle
    5.2%         5       540 (52.7%)        1024  process_thread
    5.1%         6       468 (45.7%)        1024  send_thread
-   0.4%        14      1596 (77.9%)        2048  zri_agent
+   0.2%        14      1596 (69.3%)        2304  zri_agent
  ...
 ```
 

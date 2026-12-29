@@ -25,9 +25,8 @@ config ZRI_AGENT_BEAT_INTERVAL_MS
 	  The Host gives up when it hears nothing for 10 seconds. For longer
 	  intervals, raise its limit with --timeout.
 
-# The agent needed up to 1916 bytes on qemu_riscv32 and 1684 on qemu_x86 with the trace recorder, and
-# 1768 and 1528 without it. Where that is over 75% of 2048, the default keeps it below the 80% at
-# which the Host warns.
+# Where the agent needed more than 75% of 2048 bytes, the default keeps it below the 80% at which the
+# Host warns. docs/decisions/D-254.md has the measured values.
 config ZRI_AGENT_STACK_SIZE
 	int "Stack size of the agent thread"
 	default 2560 if RISCV && !64BIT
