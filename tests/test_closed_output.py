@@ -135,6 +135,20 @@ class ClosedErrorTest(FakeTargetTest):
         server.shutdown.assert_called_once_with()
 
 
+def saved_usage(test, heaps=True):
+    folder = tempfile.TemporaryDirectory()
+    test.addCleanup(folder.cleanup)
+    heap = {"name": "h", "most_used": 1, "size": 100}
+    result = {
+        "format": 2, "time": "2026-01-01T00:00:00+00:00", "fw": "1", "board": "b", "zephyr": "4.5.1",
+        "start_ms": 0, "end_ms": 1000, "threads": None,
+        "heaps": {"full": False, "items": [heap]} if heaps else None,
+    }  # fmt: skip
+    file = Path(folder.name, "usage.json")
+    file.write_text(json.dumps(result), encoding="utf-8")
+    return str(file)
+
+
 @unittest.skipUnless(os.path.exists("/dev/full"), "needs /dev/full, a device that has no space left")
 class FullDiskTest(FakeTargetTest):
     def full(self):
@@ -177,11 +191,34 @@ class NoOutputTest(unittest.TestCase):
         return done.returncode, done.stderr
 
     def test_without_the_standard_error(self):
-        for arguments, expected in ((("compare", "none.json", "none.json"), 1), (("unknown",), 2)):
+        usage, lacking = saved_usage(self), saved_usage(self, heaps=False)
+        self.assertIn("has no heaps", self.run_closing("", "compare", usage, lacking).stderr)
+        for arguments, expected in (
+            (("compare", "none.json", "none.json"), 1),
+            (("compare", usage, lacking), 1),  # an error that ends zri by sys.exit()
+            (("unknown",), 2),  # argparse
+            ((b"\xff",), 2),  # a name that the encoding does not have
+            (("boot", "host", "--save", "x.json"), 2),
+        ):
             with self.subTest(arguments):
                 done = self.run_closing("2>&-", *arguments)
+                self.assertEqual(done.returncode, self.run_closing("2>/dev/null", *arguments).returncode)
                 self.assertEqual(done.returncode, expected)
-                self.assertNotIn("Traceback", done.stdout)
+                # The result of the comparison is there before its error. Nothing else is.
+                self.assertEqual(done.stdout, self.run_closing("2>/dev/null", *arguments).stdout)
+
+    def test_a_warning_without_the_standard_error(self):
+        old, other_board = saved_boot(self), saved_boot(self, board="c")
+        done = self.run_closing("2>&-", "compare", old, other_board)
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("main", done.stdout)
+        self.assertNotIn("warning", done.stdout)
+        self.assertIn("warning", self.run_closing("", "compare", old, other_board).stderr)
+
+    def test_without_both(self):
+        for arguments, expected in ((("compare", "none.json", "none.json"), 1), (("unknown",), 2), (("--help",), 0)):
+            with self.subTest(arguments):
+                self.assertEqual(self.run_closing(">&- 2>&-", *arguments).returncode, expected)
 
     def test_one_is_missing_and_the_other_is_a_closed_pipe(self):
         old = saved_boot(self)

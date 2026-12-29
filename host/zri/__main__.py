@@ -531,16 +531,23 @@ def add_completion(commands: Commands) -> None:
 
 
 def main() -> int:
-    # None: closed before the start, as with >&- or 2>&-. There is no reader to watch.
-    output, errors = (None if stream is None else Output(stream) for stream in (sys.stdout, sys.stderr))
-    # They have what zri, argparse, and the servers of Python use.
-    with contextlib.redirect_stdout(cast(TextIO, output)), contextlib.redirect_stderr(cast(TextIO, errors)):
-        try:
-            code = run_and_flush()
-        except OutputClosed:
-            return OUTPUT_CLOSED
+    # None: closed before the start, as with 2>&-. print() and argparse would write to the standard output instead,
+    # so what is for the standard error goes nowhere. A name may have what the encoding does not: as sys.stderr does.
+    with (
+        open(os.devnull, "w", errors="backslashreplace")
+        if sys.stderr is None
+        else contextlib.nullcontext(sys.stderr)
+    ) as error_stream:
+        # None for the standard output, as with >&-, stays: run_command() reports it.
+        output, errors = None if sys.stdout is None else Output(sys.stdout), Output(error_stream)
+        # They have what zri, argparse, and the servers of Python use.
+        with contextlib.redirect_stdout(cast(TextIO, output)), contextlib.redirect_stderr(cast(TextIO, errors)):
+            try:
+                code = run_and_flush()
+            except OutputClosed:
+                return OUTPUT_CLOSED
     # A thread of serve may have found one closed.
-    return OUTPUT_CLOSED if any(stream and stream.is_closed for stream in (output, errors)) else code
+    return OUTPUT_CLOSED if errors.is_closed or (output is not None and output.is_closed) else code
 
 
 def run_and_flush() -> int:
