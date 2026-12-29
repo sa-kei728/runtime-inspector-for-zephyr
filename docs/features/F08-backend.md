@@ -60,7 +60,7 @@
 - 記録の依頼は、次に何かを受け取ったときにTargetへ送る。Targetは1つの依頼を終えるまで次を受け付けないので、同時に1つだけにする。
 - 変換には、CLIの`trace`と同じように、FWのビルドに使った版のZephyrのソースが必要([D-020](../decisions.md))。`--zephyr`か環境変数`ZEPHYR_BASE`で指定する。なくても、記録のほかは使える。
 - 最後の1件だけをメモリに持つ。`serve`を終えるか、次の記録を依頼するか、接続先を変えると消える。
-- 変換の間だけ、データを一時フォルダーに書き、変換が終わると消す。Linuxでは、変換中にCtrl+C、SIGTERM、SIGHUP(端末を閉じたとき)で`serve`が止まるときも、変換の終わりを待たずに、変換の子プロセスを終わらせ、フォルダーを消す。`nohup`のように、起動した側がSIGHUPを無視させているときは、`serve`も変換も続ける。SIGKILL、SIGQUIT、WindowsのCtrl+Cでは残ることがある([ファイルの仕様](../ja/interfaces/files.md#serveの一時ファイル)、[D-207](../decisions/D-207.md)、[D-267](../decisions/D-267.md))。
+- 変換の間だけ、データを一時フォルダーに書き、変換が終わると消す。Linuxでは、変換中にCtrl+C、SIGTERM、SIGHUP(端末を閉じたとき)で`serve`が止まるときも、変換の終わりを待たずに、変換の子プロセスを終わらせ、フォルダーを消す。`nohup`のように、起動した側がSIGHUPを無視させているときは、`serve`も変換も続ける。後片付けの間に届いたSIGINT、SIGTERM、SIGHUPは無視し、終わり方は後片付けを始めたものに従う([D-274](../decisions/D-274.md))。SIGKILL、SIGQUIT、WindowsのCtrl+Cでは残ることがある([ファイルの仕様](../ja/interfaces/files.md#serveの一時ファイル)、[D-207](../decisions/D-207.md)、[D-267](../decisions/D-267.md))。
 
 ### 安全
 
@@ -80,7 +80,7 @@
 | F08-5 | PCのほかのアドレスからは接続できず、`Host`か`Origin`の違う要求は断られる | REQ-021 |
 | F08-6 | LinuxとWindowsで動き、CLIの動作は変わらない | REQ-036 |
 
-F08-1からF08-3は、`tests/test_f08_target.py`が本物のFWで確かめます。F08-4とF08-5は、`tests/test_f08_host.py`が確かめます。F08-6は、すべてのHostのテストをGitHub Actionsの両方のOSで動かして確かめます。
+F08-1からF08-3は、`tests/test_f08_target.py`が本物のFWで確かめます。F08-4とF08-5は、`tests/test_f08_host.py`が確かめます。[トレースの記録](#トレースの記録)の後片付けも、同じファイルが確かめます。F08-6は、すべてのHostのテストをGitHub Actionsの両方のOSで動かして確かめます。
 
 F08-1のスレッドは、CLIの後でバックエンドから読みます。スタックの使用量は、その間に増えることも、数バイト小さく見えることもある([F04](F04-thread-monitor.md#分かっていることzephyr-v451で確認))ので、CLIの値より4バイト小さい値から、割り当て量までを一致とみなします([D-141](../decisions/D-141.md))。
 

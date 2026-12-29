@@ -157,19 +157,30 @@ class Conversions:
 def stopping(conversions: Conversions) -> Iterator[None]:
     """Stop the conversions when the block ends, and when SIGTERM or SIGHUP ends the program.
 
-    Not on Windows, where Ctrl+C ends the program before anything can be done (D-025).
+    While they are stopped, further signals and Ctrl+C are ignored, so that the program ends as what
+    started the stop says (D-274). Not on Windows, where Ctrl+C ends the program before anything can be done (D-025).
     """
     if sys.platform == "win32":
         yield
         return
 
-    def terminate(number: int, _: FrameType | None) -> None:
-        for other in handled:  # a second signal, also of the other kind, would interrupt stop()
-            signal.signal(other, signal.SIG_IGN)
+    def stop() -> Callable[[int, FrameType | None], object] | int | None:
+        """Stop the conversions, and return what Ctrl+C did before."""
+        # A further signal would interrupt stop(). Its handler would wait for a program that this thread
+        # already waits for, and might never return.
+        interrupt = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        for number in handled:
+            signal.signal(number, signal.SIG_IGN)
         conversions.stop()
+        return interrupt
+
+    def terminate(number: int, _: FrameType | None) -> None:
+        interrupt = stop()
         # Now end as without this function, so that the parent sees the signal.
         signal.signal(number, signal.SIG_DFL)
         signal.raise_signal(number)
+        # Only reached where the signal does not end the program, as in the first process of a container.
+        signal.signal(signal.SIGINT, interrupt)
 
     # Whoever started the program may have told it to ignore the signal.
     # SIGHUP: the terminal was closed. SIGQUIT is left alone, to end the program as it is, for a look into it.
@@ -179,8 +190,7 @@ def stopping(conversions: Conversions) -> Iterator[None]:
     try:
         yield
     finally:
-        interrupt = signal.signal(signal.SIGINT, signal.SIG_IGN)  # a second Ctrl+C would leave files
-        conversions.stop()
+        interrupt = stop()
         signal.signal(signal.SIGINT, interrupt)
         for number in handled:
             signal.signal(number, signal.SIG_DFL)

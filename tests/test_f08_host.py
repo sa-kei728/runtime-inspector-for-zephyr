@@ -11,6 +11,7 @@ import re
 import signal
 import socket
 import statistics
+import subprocess
 import sys
 import tempfile
 import time
@@ -607,6 +608,86 @@ marker.with_suffix(".new").write_text(str(os.getpid()))
 marker.with_suffix(".new").rename(marker)
 time.sleep(60)
 """
+
+
+# The end of serve with a program that it has to wait for. The wait is slow, so that a signal can come during it.
+SLOW_STOP = """\
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, sys.argv[1])
+from zri.zephyr_tree import Conversions, stopping
+
+# Whatever started the tests may ignore these.
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
+
+waitpid = os.waitpid
+
+
+def slow_waitpid(pid, options):
+    if not options:  # Popen.wait(), which holds its lock here
+        os.write(1, b"waiting\\n")  # not print: it cannot be entered again, and this may run in a signal handler
+        time.sleep(0.5)
+    return waitpid(pid, options)
+
+
+os.waitpid = slow_waitpid
+conversions = Conversions()
+conversions._programs.add(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]))
+folder = tempfile.TemporaryDirectory()
+conversions._folders.add(folder)
+print(folder.name, flush=True)
+try:
+    with stopping(conversions):
+        print("serving", flush=True)
+        if sys.argv[2] == "signal":
+            time.sleep(60)
+except KeyboardInterrupt:
+    sys.exit(0)  # as serve after Ctrl+C
+sys.exit(1)  # as serve when its server ends by itself
+"""
+
+
+@unittest.skipUnless(sys.platform == "linux", "needs signals to one process")
+class SignalWhileStoppingTest(unittest.TestCase):
+    maxDiff = None  # the traceback of the child, not cut off
+
+    def test_the_stop_is_finished(self):
+        """The program ends as what started the stop says, whatever comes during it."""
+        # None: the block ends by itself.
+        starts = {None: 1, signal.SIGINT: 0, signal.SIGTERM: -signal.SIGTERM, signal.SIGHUP: -signal.SIGHUP}
+        for start, code in starts.items():
+            for second in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                with self.subTest(start=start and start.name, second=second.name):
+                    self.stop_with_a_second_signal(start, second, code)
+
+    def stop_with_a_second_signal(self, start, second, code):
+        with tempfile.TemporaryDirectory() as temporary:
+            script = Path(temporary, "slow_stop.py")
+            script.write_text(SLOW_STOP)
+            command = [sys.executable, script, HOST_DIR, "signal" if start else "end"]
+            with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                  env={**os.environ, "TMPDIR": temporary}) as program:
+                self.addCleanup(program.kill)
+                folder = Path(program.stdout.readline().strip())
+                self.assertEqual(program.stdout.readline(), "serving\n")
+                if start:
+                    program.send_signal(start)
+                self.assertEqual(program.stdout.readline(), "waiting\n")
+                program.send_signal(second)
+                try:
+                    _, err = program.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    program.kill()  # or the end of the block would wait for it
+                    self.fail("the program does not end")
+                self.assertEqual((program.returncode, err), (code, ""))
+                self.assertFalse(folder.exists())
 
 
 @unittest.skipUnless(sys.platform == "linux", "needs signals to one process")
