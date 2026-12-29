@@ -632,7 +632,7 @@ waitpid = os.waitpid
 
 def slow_waitpid(pid, options):
     if not options:  # Popen.wait(), which holds its lock here
-        print("waiting", flush=True)
+        os.write(1, b"waiting\\n")  # not print: it cannot be entered again, and this may run in a signal handler
         time.sleep(0.5)
     return waitpid(pid, options)
 
@@ -656,6 +656,8 @@ sys.exit(1)  # as serve when its server ends by itself
 
 @unittest.skipUnless(sys.platform == "linux", "needs signals to one process")
 class SignalWhileStoppingTest(unittest.TestCase):
+    maxDiff = None  # the traceback of the child, not cut off
+
     def test_the_stop_is_finished(self):
         """The program ends as what started the stop says, whatever comes during it."""
         # None: the block ends by itself.
