@@ -298,6 +298,38 @@ test("F21-3, F21-10: each screen leads to its part of the help, which needs no n
   await expect(page.getByRole("heading", { name: "How to read the screens" })).toBeInViewport();
 });
 
+test("F09-10, F09-11: the menu stays while a page scrolls, and leads to the top of the next one", async ({ page, backend }) => {
+  const menu = page.getByRole("navigation").first();
+  const scrolled = () => page.evaluate(() => window.scrollY);
+  for (const [width, height] of [[1280, 600], [768, 600], [375, 667], [667, 375]] as const) {
+    const where = `${width} x ${height}`;
+    await page.setViewportSize({ width, height });
+    await page.goto(`${backend.url}#/help`);
+    await page.getByRole("navigation", { name: "Screens" }).getByRole("link", { name: "Trace" }).click();
+    await expect.poll(scrolled, where).toBeGreaterThan(1000);
+
+    // The menu is there as a whole, nothing lies over it, and most of the window is left for the page.
+    const box = (await menu.boundingBox())!;
+    expect(box.y, where).toBeGreaterThanOrEqual(0);
+    const covered = await page.locator("header").evaluate((header) => header.getBoundingClientRect().bottom);
+    expect(covered, where).toBeLessThan(height * 0.15);
+    // The part of the help that was asked for begins below it.
+    expect((await page.locator("#help-trace").boundingBox())!.y, where).toBeGreaterThanOrEqual(covered);
+
+    const link = menu.getByRole("link", { name: "Metrics" });
+    const isOnTop = (element: Element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return document.elementFromPoint(left + width / 2, top + height / 2) === element;
+    };
+    expect(await link.evaluate(isOnTop), where).toBe(true);
+    await link.click();
+    await expect(page.locator("#help")).toHaveCount(0); // It has a heading of this name, too.
+    await expect(page.getByRole("heading", { name: "CPU load" })).toBeVisible();
+    expect(await scrolled(), where).toBe(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("F21-10, F21-12, F21-15: the pictures of the help fit on a phone and on a wide screen, also without a network", async ({ page, backend, context }) => {
   await page.goto(`${backend.url}#/help`);
   const pictures = page.locator(".help img");

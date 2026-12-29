@@ -16,11 +16,20 @@
   background: var(--page);
 }
 
+/* The menu lies over the top of the page. What the page scrolls to, such as a part of the help, stays below it. */
+html {
+  scroll-padding-top: calc(var(--menu-height, 0px) + 8px);
+}
+
 body {
   margin: 0;
 }
 
+/* It stays while the page scrolls, except for what is above the menu (menu.ts). */
 header {
+  position: sticky;
+  top: calc(-1 * var(--above-menu, 0px));
+  z-index: 2; /* over the explanations of the headings */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -580,11 +589,13 @@ button:disabled {
 
 /*
  * Narrower than a computer screen: names and headings stay whole, and a table that is too wide scrolls in its card.
- * The menu takes a line of its own and its items stay side by side.
+ * The menu takes a line of its own and its items stay side by side. It is the last line, as only this one stays while
+ * the page scrolls.
  */
 @media (width < 1100px) {
-  nav {
-    flex: 1 1 auto;
+  header nav {
+    flex: 1 0 100%;
+    order: 1;
   }
 
   nav a,

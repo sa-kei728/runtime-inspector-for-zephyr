@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isLive, useDashboard, type Dashboard } from "./dashboard.ts";
 import { clock } from "./format.ts";
 import { BootScreen } from "./boot.tsx";
@@ -6,6 +6,7 @@ import { Help } from "./help.tsx";
 import { isSimulator } from "./simulator.ts";
 import { HistoryScreen } from "./past.tsx";
 import { LanguageProvider, LanguageSwitch, useText } from "./language.tsx";
+import { followMenu } from "./menu.ts";
 import { say, type Messages } from "./messages.ts";
 import { TargetLine } from "./target.tsx";
 import { TraceScreen } from "./trace.tsx";
@@ -49,9 +50,11 @@ export function Page({ dashboard }: { dashboard: Dashboard }) {
   const { target } = dashboard;
   const firmware = target?.firmware;
   const isOther = dashboard.backend === "other version";
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => followMenu(header.current!), []);
   return (
     <>
-      <header>
+      <header ref={header}>
         <h1>Runtime Inspector for Zephyr</h1>
         <Navigation current={current} />
         <Status dashboard={dashboard} />
@@ -159,7 +162,10 @@ function staleReason({ backend, target }: Dashboard, t: Messages): string {
 function usePath(): string {
   const [path, setPath] = useState(window.location.hash);
   useEffect(() => {
-    const follow = () => setPath(window.location.hash);
+    const follow = () => {
+      document.documentElement.scrollTop = 0; // The menu can be pressed from anywhere in the screen before.
+      setPath(window.location.hash);
+    };
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, []);
