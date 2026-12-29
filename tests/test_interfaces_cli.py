@@ -202,17 +202,16 @@ class ExitCodesTest(unittest.TestCase):
                 "--save without --elf": (run("boot", "host", "--save", Path(folder, "x.json")), 2),
                 "worse": (run("compare", old, new), 3),
             }
-            if sys.platform != "win32":
-                reading, writing = os.pipe()
-                os.close(reading)  # as head does when it has what it wants
-                try:
-                    returned["a closed pipe"] = (run("compare", old, old, stdout=writing), 120)
-                finally:
-                    os.close(writing)
+            reading, writing = os.pipe()
+            os.close(reading)  # as head does when it has what it wants
+            try:
+                returned["a closed pipe"] = (run("compare", old, old, stdout=writing), 141)
+            finally:
+                os.close(writing)
         for case, (code, expected) in returned.items():
             with self.subTest(case):
                 self.assertEqual(code, expected)
-        seen = {code for code, _ in returned.values()} | {120}
+        seen = {code for code, _ in returned.values()}
         for document in DOCUMENTS:
             with self.subTest(document):
                 self.assertEqual(exit_codes(document), seen)
@@ -231,8 +230,8 @@ class ExitCodesTest(unittest.TestCase):
         for node in (part for value in returned for part in ast.walk(value)):
             if isinstance(node, ast.Constant) and type(node.value) is int:
                 found.add(node.value)
-            elif isinstance(node, ast.Name) and node.id == "WORSE":
-                found.add(cli.WORSE)
+            elif isinstance(node, ast.Name) and node.id in ("WORSE", "OUTPUT_CLOSED"):
+                found.add(getattr(cli, node.id))
         for document in DOCUMENTS:
             with self.subTest(document):
                 self.assertLessEqual(found, exit_codes(document))

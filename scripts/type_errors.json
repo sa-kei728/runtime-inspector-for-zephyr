@@ -1,7 +1,7 @@
 {
   "host/zri/__main__.py": {
     "name-defined": 5,
-    "no-untyped-def": 36,
+    "no-untyped-def": 35,
     "union-attr": 1
   },
   "host/zri/api.py": {

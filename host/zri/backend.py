@@ -16,6 +16,7 @@ from .falling import Fall, Watch
 from .history import History, Origin, has_restarted, metric_values, thread_values
 from .measurement import Measurement, from_messages
 from .metrics import Look, compare_looks
+from .output import OutputClosed
 from .protocol import Beat, Boot, Hello, Metrics, ProtocolError, Threads, Trace
 from .reason import Reason, reason_of
 from .threads import Sample, compare_samples
@@ -178,6 +179,8 @@ class Backend:
         def follow():
             try:
                 link.run()
+            except OutputClosed:
+                pass  # nobody reads what serve says: end it, as any other command ends
             finally:
                 if not link.is_left:
                     self._failed()

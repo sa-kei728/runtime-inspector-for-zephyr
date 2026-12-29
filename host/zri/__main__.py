@@ -10,6 +10,7 @@ import signal
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TextIO, cast
 
 from .api import LONGEST_TRACE_MS
 from .backend import Backend, Settings, read_names
@@ -30,6 +31,7 @@ from .history import History, HistoryError, default_file
 from .intervals import ThreadChoiceError, analyze, render as render_intervals
 from .measurement import from_messages
 from .metrics import compare_looks, render as render_metrics
+from .output import OUTPUT_CLOSED, Output, OutputClosed
 from .protocol import Beat, Boot, Metrics, ProtocolError, Threads, Trace
 from .result_file import ResultFileError, from_json, to_json, usage_to_json
 from .server import PAGES, Server, read_pages
@@ -470,10 +472,31 @@ def make_parser():
     return parser
 
 
-def main():
+def main() -> int:
+    if sys.stdout is None:  # closed before the start, as with >&-: there is no reader to watch
+        return run_command()
+    output = Output(sys.stdout)
+    with contextlib.redirect_stdout(cast(TextIO, output)):  # it has what zri uses
+        try:
+            try:
+                code = run_command()
+            finally:
+                output.flush()  # what is left in the buffer would fail only when Python ends
+        except OutputClosed:
+            return OUTPUT_CLOSED
+        except OSError as error:  # from the flush
+            print(f"error: {error}", file=sys.stderr)
+            return 1
+    return OUTPUT_CLOSED if output.is_closed else code  # a thread of serve may have found it closed
+
+
+def run_command() -> int:
     args = make_parser().parse_args()
     if args.run in (boot, usage) and args.save and not args.elf:
         args.wrong_usage("--save needs --elf, because addresses differ in each build")
+    if sys.stdout is None:  # after what --version and --help need
+        print("error: there is no standard output", file=sys.stderr)
+        return 1
     # Names come from the Target, and the encoding of a redirected output may not have all their characters.
     sys.stdout.reconfigure(errors="backslashreplace")
     if sys.platform == "win32":
