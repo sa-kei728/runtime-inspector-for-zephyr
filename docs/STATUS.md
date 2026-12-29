@@ -41,7 +41,7 @@
 
 ボードの到着を待つ間に進めた[F15](features/F15-site.md)(文書のWebサイト)まで済み、[サイト](https://sa-kei728.github.io/runtime-inspector-for-zephyr/)を公開した。[F16](features/F16-e2e.md)(リリース前のE2Eテスト)も、自動の12項目が開発PCとGitHub Actionsで動く。
 
-[`v0.9.0`](releases/v0.9.0.md)まで公開した(`v0.8.0`は欠番)。クイックスタートは、この版の`.deb`と`pipeline`を使う。
+[`v0.10.0`](releases/v0.10.0.md)まで公開した(`v0.8.0`は欠番)。クイックスタートは、この版の`.deb`と`pipeline`を使う。
 
 [F06](features/F06-hardware.md)の実機はFRDM-MCXN947に決まった。ボード、ネットワークの部品、計測器は、[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)のリストのとおり購入済み。届く前にできる準備は終わった。
 
@@ -51,7 +51,7 @@
 
 [F20](features/F20-language.md)(WebUIを日本語と英語で使う)、[F21](features/F21-help.md)(WebUIのヘルプのページ)、[F22](features/F22-metric-hints.md)(メトリクスの見出しの説明)まで済み、`v0.9.0`で公開した。日本語の文と画面は、開発者が確かめた。画面の画像も撮り直した。
 
-次の版は`v0.10.0`で、ヘルプの画面の写真と、`v0.9.0`の後の修正が入る。[リリースノート](releases/v0.10.0.md)まで書いた。リリース前に確かめることと、その結果は、[issue #271](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/271)にある。
+`v0.10.0`には、ヘルプの画面の写真、スクロールしても残るメニューと、`v0.9.0`の後の修正が入っている。確かめたことと結果は、[issue #271](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/271)にある。
 
 残りは、次のとおり。
 
