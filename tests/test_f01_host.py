@@ -1,11 +1,16 @@
 """F01 on the Host side, without Zephyr: the command (F01-4, F01-6) and message parsing."""
 
+import contextlib
+import os
 import signal
 import socket
 import sys
+import tempfile
 import time
 import unittest
+from pathlib import Path
 
+from fake_zephyr import make_tree
 from host_cli import HOST_DIR, FakeTargetTest, finish, run_host, start_zri
 
 sys.path.insert(0, str(HOST_DIR))
@@ -104,6 +109,110 @@ class CommandTest(FakeTargetTest):
         host.send_signal(signal.SIGINT)
         code, _, err = finish(host)
         self.assertEqual((code, err), (0, ""))
+
+
+@unittest.skipUnless(sys.platform == "linux", "needs SIGINT to one process, and what Linux tells about it")
+class InterruptTest(FakeTargetTest):
+    """The exit codes after Ctrl+C."""
+
+    def setUp(self):
+        super().setUp()
+        # A shell starts background jobs with SIGINT ignored, and the Host would inherit that.
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, previous)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.folder = Path(directory.name)
+
+    def interrupt(self, host, code):
+        """Send Ctrl+C, and expect this exit code and nothing on the standard error."""
+        host.send_signal(signal.SIGINT)
+        ended, _, err = finish(host)
+        self.assertEqual((ended, err), (code, ""))
+
+    def start(self, *arguments, **streams):
+        host = start_zri(*map(str, arguments), **streams)
+        self.addCleanup(host.kill)
+        return host
+
+    def wait_until(self, is_true):
+        deadline = time.monotonic() + 10
+        while not is_true():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.02)
+
+    def test_boot_before_the_result(self):
+        host, _ = self.serve(b"", "boot")
+        self.interrupt(host, 130)
+
+    def test_usage_before_the_result(self):
+        host, _ = self.serve(HELLO, "usage")
+        self.interrupt(host, 130)
+
+    def test_trace_before_the_result(self):
+        saved = self.folder / "trace"
+        zephyr = make_tree(self.folder / "zephyr")
+        hello = HELLO.replace(b'"trace_buffer": null', b'"trace_buffer": 16384')
+        host, client = self.serve(hello, "trace", "--zephyr", zephyr, "--save", saved)
+        with client.makefile("rb") as stream:
+            self.assertEqual(stream.readline(), b"trace 1000\n")
+        self.interrupt(host, 130)
+        self.assertFalse(saved.exists())
+
+    def test_intervals_before_the_result(self):
+        zephyr = make_tree(self.folder / "zephyr")
+        (zephyr / "scripts/tracing/trace_viewer.py").write_text(
+            "import time\nprint('decoding', flush=True)\ntime.sleep(60)\n"
+        )
+        (self.folder / "channel0_0").write_bytes(b"")
+        host = self.start("intervals", "--zephyr", zephyr, self.folder, "main")
+        self.assertEqual(host.stdout.readline(), "decoding\n")
+        self.interrupt(host, 130)
+
+    def test_compare_before_the_result(self):
+        old = self.folder / "old.json"
+        os.mkfifo(old)  # nothing comes from it
+        host = self.start("compare", old, old)
+        writing = []
+
+        def is_read():
+            with contextlib.suppress(OSError):  # until the Host opens it
+                writing.append(os.open(old, os.O_WRONLY | os.O_NONBLOCK))
+            return writing
+
+        self.wait_until(is_read)
+        self.addCleanup(os.close, writing[0])
+        time.sleep(0.2)  # for the Host to wait in the read
+        self.interrupt(host, 130)
+
+    def test_completion_while_its_reader_does_not_read(self):
+        reading, writing = os.pipe()
+        self.addCleanup(os.close, reading)
+        os.set_blocking(writing, False)
+        with contextlib.suppress(BlockingIOError):
+            while True:
+                os.write(writing, b"\n" * 4096)
+        os.set_blocking(writing, True)
+        host = self.start("completion", "bash", stdout=writing)
+        os.close(writing)
+        wchan = Path(f"/proc/{host.pid}/wchan")
+        self.wait_until(lambda: "pipe_write" in wchan.read_text())
+        host.send_signal(signal.SIGINT)
+        time.sleep(0.5)  # for the Host to act on it, while the pipe is still full
+        while os.read(reading, 65536):  # lets the Host end
+            pass
+        code, _, err = finish(host)
+        self.assertEqual((code, err), (130, ""))
+
+    def test_commands_that_end_with_ctrl_c(self):
+        for command in ("watch", "threads", "metrics"):
+            with self.subTest(command):
+                host, _ = self.serve(HELLO, command)
+                self.interrupt(host, 0)
+        with self.subTest("serve"):
+            host = self.start("serve", "--http-port", "0")
+            self.assertIn("until Ctrl+C", host.stdout.readline())
+            self.interrupt(host, 0)
 
 
 class ParseTest(unittest.TestCase):
