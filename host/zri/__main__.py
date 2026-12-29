@@ -2,12 +2,15 @@
 
 import argparse
 import contextlib
+import io
 import itertools
 import math
 import os
 import shutil
 import signal
+import socket
 import sys
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TextIO, cast
@@ -29,13 +32,13 @@ from .connection import DEFAULT_PORT, open_target, request_trace
 from .elf import ElfError, OtherBuild, check_build, function_names, variable_names
 from .history import History, HistoryError, default_file
 from .intervals import ThreadChoiceError, analyze, render as render_intervals
-from .measurement import from_messages
-from .metrics import compare_looks, render as render_metrics
+from .measurement import Measurement, from_messages
+from .metrics import Look, compare_looks, render as render_metrics
 from .output import OUTPUT_CLOSED, Output, OutputClosed
-from .protocol import Beat, Boot, Metrics, ProtocolError, Threads, Trace
+from .protocol import Beat, Boot, Hello, Init, Message, Messages, Metrics, ProtocolError, Threads, Trace
 from .result_file import ResultFileError, from_json, to_json, usage_to_json
 from .server import PAGES, Server, read_pages
-from .threads import DEFAULT_STACK_LIMIT, compare_samples, thread_table
+from .threads import DEFAULT_STACK_LIMIT, Sample, compare_samples, thread_table
 from .usage import Usage, UsageError, from_looks, looks as usage_looks, report as report_usage, wait_for
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
 
@@ -48,22 +51,24 @@ WORSE = 3  # exit code of compare
 INTERRUPTED = 130  # exit code of a command that Ctrl+C ended before it was done, as after SIGINT in a shell
 LIMIT_HELP = "allow {} (default: %(default)s)"
 
+# The args of the commands are a Namespace, whose values only argparse knows: make_parser() sets their types.
+
 
 @contextlib.contextmanager
-def connect(args):
+def connect(args: argparse.Namespace) -> Iterator[tuple[Hello, Messages, socket.socket]]:
     """Show what the Target is. Give its hello, the messages that follow, and the connection."""
     with open_target(args.host, args.port, args.timeout) as (hello, messages, connection):
         print(f"firmware {hello.fw} on {hello.board}", flush=True)
         yield hello, messages, connection
 
 
-def take(count, items):
+def take[T](count: int | None, items: Iterable[T]) -> Iterator[T]:
     """Give this many of the items, or all when count is None."""
     numbers = itertools.count() if count is None else range(count)
     return (item for _, item in zip(numbers, items))
 
 
-def watch(args):
+def watch(args: argparse.Namespace) -> None:
     with connect(args) as (_, messages, _):
         beats = (message for message, _ in messages if isinstance(message, Beat))
         for beat in take(args.count, beats):
@@ -73,11 +78,11 @@ def watch(args):
 class NamesFrom:
     """The names in the file of --elf. A file that cannot be used is found before there is a connection."""
 
-    def __init__(self, file, find):
+    def __init__(self, file: Path | None, find: Callable[[bytes], dict[int, str]]):
         self.data = file.read_bytes() if file else None
-        self.names = find(self.data) if file else {}
+        self.names = {} if self.data is None else find(self.data)
 
-    def of(self, hello):
+    def of(self, hello: Hello) -> dict[int, str]:
         """Return the names, or none and a warning when the file is from another build than the firmware."""
         try:
             self.check(hello)
@@ -86,12 +91,12 @@ class NamesFrom:
             return {}
         return self.names
 
-    def check(self, hello):
+    def check(self, hello: Hello) -> None:
         if self.data is not None:
             check_build(self.data, hello.build)
 
 
-def boot(args):
+def boot(args: argparse.Namespace) -> None:
     elf = NamesFrom(args.elf, function_names)
     with connect(args) as (hello, messages, _):
         if args.save:
@@ -101,18 +106,19 @@ def boot(args):
         if not isinstance(records, Boot):
             sys.exit("error: the firmware has no boot records. Build it with CONFIG_ZRI_BOOT=y.")
     now = datetime.now(timezone.utc).replace(microsecond=0)
-    measurement = from_messages(now, hello, records, inits, names)
+    # read_messages() gives the boot with its Init records.
+    measurement = from_messages(now, hello, records, cast(list[Init], inits), names)
     print(report(measurement, args.by_time))
     if args.save:
         save_new(args.save, to_json(measurement))
 
 
-def save_new(path, text):
+def save_new(path: Path, text: str) -> None:
     with open(path, "x", encoding="utf-8", newline="\n") as file:
         file.write(text)
 
 
-def usage(args):
+def usage(args: argparse.Namespace) -> None:
     elf = NamesFrom(args.elf, variable_names)
     if args.save and args.save.exists():  # found before the wait, not after it
         raise FileExistsError(f"{args.save} already exists")
@@ -129,21 +135,27 @@ def usage(args):
         save_new(args.save, usage_to_json(found))
 
 
-def looks(messages, kind):
+def looks[M: Message, R: Message](messages: Messages, kind: type[M]) -> Iterator[tuple[M, list[R]]]:
     """Give the messages of this kind with their records, or nothing when the firmware does not send them."""
     # A Target sends all that it reports before its first beat.
     before_beat = itertools.takewhile(lambda message: not isinstance(message[0], Beat), messages)
     first = next((message for message in before_beat if isinstance(message[0], kind)), None)
     if first:
-        yield first
-        yield from (message for message in messages if isinstance(message[0], kind))
+        # read_messages() gives each message with the records of its own kind, which the casts say.
+        yield cast(tuple[M, list[R]], first)
+        yield from (cast(tuple[M, list[R]], message) for message in messages if isinstance(message[0], kind))
 
 
-def show_looks(args, kind, error, table_for):
+def show_looks[M: Message, R: Message](
+    args: argparse.Namespace,
+    kind: type[M],
+    error: str,
+    table_for: Callable[[Hello], Callable[[tuple[M, list[R]], tuple[M, list[R]]], str]],
+) -> None:
     """Show a table for each two looks in a row. table_for(hello) gives the function that makes it."""
     with connect(args) as (hello, messages, _):
         table = table_for(hello)
-        found = looks(messages, kind)
+        found: Iterator[tuple[M, list[R]]] = looks(messages, kind)
         first = next(found, None)
         if first is None:
             sys.exit(f"error: {error}")
@@ -151,21 +163,21 @@ def show_looks(args, kind, error, table_for):
         show_each(take(args.count, (table(before, after) for before, after in pairs)))
 
 
-def threads(args):
+def threads(args: argparse.Namespace) -> None:
     fits = fits_on_terminal()
 
-    def table(before, after):
+    def table(before: Sample, after: Sample) -> str:
         return thread_table(compare_samples(before, after), after[0].lost, args.stack_limit, fits)
 
     error = "the firmware does not report its threads. Build it with CONFIG_ZRI_THREADS=y."
     show_looks(args, Threads, error, lambda _: table)
 
 
-def metrics(args):
+def metrics(args: argparse.Namespace) -> None:
     elf = NamesFrom(args.elf, variable_names)
     fits = fits_on_terminal()
 
-    def table_for(hello):
+    def table_for(hello: Hello) -> Callable[[Look, Look], str]:
         names = elf.of(hello)
         return lambda before, after: render_metrics(compare_looks(before, after, names), fits)
 
@@ -173,37 +185,38 @@ def metrics(args):
     show_looks(args, Metrics, error, table_for)
 
 
-def understands_escapes(output):
+def understands_escapes(output: TextIO) -> bool:
     """Tell whether escape sequences work there. A Windows console shows them as text until they are turned on."""
     if not output.isatty():
         return False
-    if sys.platform != "win32":
-        return True
-    console = wintypes.HANDLE(msvcrt.get_osfhandle(output.fileno()))
-    mode = wintypes.DWORD()
-    ctypes.windll.kernel32.GetConsoleMode(console, ctypes.byref(mode))
-    enable_virtual_terminal_processing = 4
-    return bool(ctypes.windll.kernel32.SetConsoleMode(console, mode.value | enable_virtual_terminal_processing))
+    # mypy skips what only Windows has in such a block, but not what follows an early return.
+    if sys.platform == "win32":
+        console = wintypes.HANDLE(msvcrt.get_osfhandle(output.fileno()))
+        mode = wintypes.DWORD()
+        ctypes.windll.kernel32.GetConsoleMode(console, ctypes.byref(mode))
+        enable_virtual_terminal_processing = 4
+        return bool(ctypes.windll.kernel32.SetConsoleMode(console, mode.value | enable_virtual_terminal_processing))
+    return True
 
 
-def fits_on_terminal():
+def fits_on_terminal() -> Callable[[str], bool] | None:
     """Return a function that tells whether a text can be replaced once it is shown. None: nothing is replaced."""
     if not understands_escapes(sys.stdout):
         return None
 
-    def fits(text):
+    def fits(text: str) -> bool:
         columns, lines = shutil.get_terminal_size()
         return screen_height(text, columns) < lines  # the cursor is on the line below the text
 
     return fits
 
 
-def screen_height(text, columns):
+def screen_height(text: str, columns: int) -> int:
     """Return how many lines of a terminal the text takes."""
     return sum(max(1, math.ceil(len(line) / columns)) for line in text.split("\n"))
 
 
-def show_each(texts):
+def show_each(texts: Iterable[str]) -> None:
     """Print one text after another. On a terminal, each takes the place of the one before."""
     can_replace = understands_escapes(sys.stdout)
     separator = ""
@@ -215,14 +228,14 @@ def show_each(texts):
             separator = f"\x1b[{screen_height(text, columns)}F\x1b[J"  # go up to the first line, and erase from there
 
 
-def zephyr_tree(args):
+def zephyr_tree(args: argparse.Namespace) -> ZephyrTree:
     root = args.zephyr or os.environ.get("ZEPHYR_BASE")
     if not root:
         raise ZephyrTreeError("name the source tree of the firmware's Zephyr with --zephyr or ZEPHYR_BASE")
     return ZephyrTree(Path(root))
 
 
-def trace(args):
+def trace(args: argparse.Namespace) -> None:
     zephyr = zephyr_tree(args)
     if args.save.exists():
         raise FileExistsError(f"{args.save} already exists")
@@ -232,7 +245,8 @@ def trace(args):
         zephyr.check_version(hello.zephyr)
         print(f"recording for {args.ms} ms", flush=True)
         request_trace(connection, args.ms, args.timeout)
-        recorded, data = next(message for message in messages if isinstance(message[0], Trace))
+        found = next(message for message in messages if isinstance(message[0], Trace))
+        recorded, data = cast(tuple[Trace, bytes], found)  # read_messages() gives a trace with its data
     zephyr.save(args.save, data, recorded.address)
     try:
         events = zephyr.decode(args.save)
@@ -250,25 +264,26 @@ def trace(args):
     print(f"  {program()} intervals {args.save} THREAD")
 
 
-def intervals(args):
+def intervals(args: argparse.Namespace) -> None:
     events = zephyr_tree(args).decode(args.folder)
     print(render_intervals(analyze(events, args.thread)))
 
 
-def read_result(path):
+def read_result(path: Path) -> Measurement | Usage:
     try:
         return from_json(path.read_bytes())
     except ResultFileError as error:
         raise ResultFileError(f"{path}: {error}") from error
 
 
-def compare_results(args):
+def compare_results(args: argparse.Namespace) -> int:
     old, new = read_result(args.old), read_result(args.new)
     if type(old) is not type(new):
         made = ["usage --save" if isinstance(result, Usage) else "boot --save" for result in (old, new)]
         raise ResultFileError(f"{args.old} was made by {made[0]}, but {args.new} by {made[1]}")
     if isinstance(old, Usage):
-        return compare_usages(args, old, new)
+        return compare_usages(args, old, cast(Usage, new))  # both are of one type, as checked above
+    new = cast(Measurement, new)
     for warning in warnings(old, new):
         print(f"warning: {warning}", file=sys.stderr)
     comparison = compare(old, new, Limits(args.limit_percent, args.limit_ms))
@@ -276,7 +291,7 @@ def compare_results(args):
     return WORSE if comparison.is_worse else 0
 
 
-def compare_usages(args, old, new):
+def compare_usages(args: argparse.Namespace, old: Usage, new: Usage) -> int:
     for warning in usage_warnings(old, new):
         print(f"warning: {warning}", file=sys.stderr)
     comparison = compare_usage(old, new, UsageLimits(args.limit_percent, args.limit_bytes, args.limit_cpu))
@@ -288,29 +303,29 @@ def compare_usages(args, old, new):
     return WORSE if comparison.worse else 0
 
 
-def program():
+def program() -> str:
     """Return how the user starts this program."""
     return "zri" if Path(sys.argv[0]).stem == "zri" else "python3 -m zri"
 
 
-def version():
+def version() -> str:
     """Return the version of the release that this Host is from. scripts/make_release.py writes the file."""
     file = Path(__file__).with_name("VERSION")
     return file.read_text(encoding="utf-8").strip() if file.is_file() else "(not a release)"
 
 
-def completion(args):
+def completion(args: argparse.Namespace) -> None:
     print(write_completion(args.shell, make_parser()), end="")
 
 
-def tcp_port(text):
+def tcp_port(text: str) -> int:
     port = int(text)
     if port not in range(2**16):
         raise ValueError
     return port
 
 
-def serve(args):
+def serve(args: argparse.Namespace) -> int:
     if args.elf:
         read_names(args.elf)  # to find a wrong file at once
     has_zephyr = args.zephyr or os.environ.get("ZEPHYR_BASE")
@@ -337,28 +352,28 @@ def positive_integer(text: str) -> int:
     return value
 
 
-def recording_time(text):
+def recording_time(text: str) -> int:
     ms = int(text)
     if ms not in range(1, LONGEST_TRACE_MS + 1):
         raise ValueError
     return ms
 
 
-def megabytes(text):
+def megabytes(text: str) -> int:
     value = int(text)
     if value not in range(1, 10**6 + 1):
         raise ValueError
     return value
 
 
-def seconds(text):
+def seconds(text: str) -> float:
     value = float(text)
     if not 0 < value <= 86_400:  # false for NaN too
         raise ValueError
     return value
 
 
-def make_parser():
+def make_parser() -> argparse.ArgumentParser:
     connection = argparse.ArgumentParser(add_help=False)
     connection.add_argument("--port", type=tcp_port, default=DEFAULT_PORT, help="TCP port of the Target (default: %(default)s)")
     connection.add_argument(
@@ -506,7 +521,8 @@ def run_command() -> int:
         print("error: there is no standard output", file=sys.stderr)
         return 1
     # Names come from the Target, and the encoding of a redirected output may not have all their characters.
-    sys.stdout.reconfigure(errors="backslashreplace")
+    # It is a TextIOWrapper, or the Output around it, which has all that the one inside has.
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(errors="backslashreplace")
     if sys.platform == "win32":
         # Python would act on Ctrl+C only after the wait for the Target, which may take minutes.
         # Let Windows end the program at once instead.

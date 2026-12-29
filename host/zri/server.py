@@ -1,15 +1,18 @@
 """Serves the dashboard and its API over HTTP, to this computer only."""
 
 import json
+import socket
 import socketserver
 import sys
+from collections.abc import Callable, Mapping
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import cast
 from urllib.parse import parse_qsl
 
 from . import api
-from .api import ApiError
+from .api import Answer, ApiError
 from .backend import Backend
 from .reason import Reason, reason_of
 
@@ -17,7 +20,7 @@ FORMAT = 1
 ADDRESS = "127.0.0.1"
 MOST_BYTES = 16 * 2**20  # of a request
 
-GET = {
+GET: dict[str, Callable[[Backend], Answer]] = {
     "/api/target": api.target,
     "/api/boot": api.boot,
     "/api/threads": api.threads,
@@ -25,13 +28,13 @@ GET = {
     "/api/trace": api.trace,
 }
 # These have parameters.
-HISTORY = {
+HISTORY: dict[str, Callable[[Backend, Mapping[str, str]], Answer]] = {
     "/api/history": api.history,
     "/api/history/run": api.history_run,
     "/api/history/falls": api.history_falls,
     "/api/history/points": api.history_points,
 }
-POST = {
+POST: dict[str, Callable[[Backend, object], Answer]] = {
     "/api/compare": api.compare_results,
     "/api/compare-usage": api.compare_usages,
     "/api/target": api.choose_target,
@@ -82,28 +85,30 @@ class Server(ThreadingHTTPServer):
         # A web site can point its own name at this computer. Then its pages would send that name.
         self.hosts = {f"{name}:{self.server_port}" for name in (ADDRESS, "localhost")}
 
-    def handle_error(self, request, client_address):
+    def handle_error(self, request: socket.socket | tuple[bytes, socket.socket], client_address: object) -> None:
         if not isinstance(sys.exception(), ConnectionError):  # such as a page that was closed
             super().handle_error(request, client_address)
 
-    def server_bind(self):
+    def server_bind(self) -> None:
         # HTTPServer would look up the name of this computer, which may take long.
         socketserver.TCPServer.server_bind(self)
-        self.server_name, self.server_port = self.server_address
+        # An IPv4 socket has a name and a port as its address.
+        self.server_name, self.server_port = cast(tuple[str, int], self.server_address)
 
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 60  # for a client that stops in the middle of a request
     disable_nagle_algorithm = True  # it would hold back the body for 40 ms, until the client confirms the headers
+    server: Server  # only Server makes this Handler
 
-    def do_GET(self):
+    def do_GET(self) -> None:
         self._answer(self._get)
 
-    def do_POST(self):
+    def do_POST(self) -> None:
         self._answer(self._post)
 
-    def _answer(self, answer):
+    def _answer(self, answer: Callable[[], tuple[HTTPStatus, str, bytes]]) -> None:
         try:
             self._check_sender()
             status, kind, body = answer()
@@ -122,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _check_sender(self):
+    def _check_sender(self) -> None:
         """Refuse the pages of other web sites that are open in a browser on this computer."""
         origin = self.headers.get("Origin")
         if self.headers.get("Host") not in self.server.hosts:
@@ -130,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
         if origin is not None and origin.removeprefix("http://") not in self.server.hosts:
             raise ApiError(HTTPStatus.FORBIDDEN, "the request comes from another web site")
 
-    def _get(self):
+    def _get(self) -> tuple[HTTPStatus, str, bytes]:
         path, _, query = self.path.partition("?")
         if path in self.server.pages:
             return HTTPStatus.OK, *self.server.pages[path]
@@ -146,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
             return HTTPStatus.OK, "application/json", _json(HISTORY[path](self.server.backend, parameters))
         return HTTPStatus.OK, "application/json", _json(self._find(GET, path)(self.server.backend))
 
-    def _post(self):
+    def _post(self) -> tuple[HTTPStatus, str, bytes]:
         answer = self._find(POST, self.path)
         if self.headers.get_content_type() != "application/json":
             raise ApiError(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "the request must be application/json")
@@ -166,14 +171,14 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.BAD_REQUEST, "the request is not JSON") from error
         return HTTPStatus.OK, "application/json", _json(answer(self.server.backend, request))
 
-    def _find(self, answers, path):
+    def _find[T](self, answers: Mapping[str, T], path: str) -> T:
         if path not in answers:
             raise ApiError(HTTPStatus.NOT_FOUND, f"there is no {self.command} {path}")
         return answers[path]
 
-    def log_message(self, format, *args):
+    def log_message(self, format: str, *args: object) -> None:
         pass  # a page asks every second
 
 
-def _json(answer):
+def _json(answer: Answer) -> bytes:
     return json.dumps({"format": FORMAT, **answer}).encode()
