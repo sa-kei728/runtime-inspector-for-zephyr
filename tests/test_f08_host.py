@@ -345,6 +345,16 @@ class TraceTest(ServeTest):
 
         self.assertEqual(backend.post("trace", {"ms": 1})[0], 200)
 
+    def test_second_trace_for_one_request(self):
+        backend, client = self.start_with_zephyr()
+        backend.post("trace", {"ms": 300})
+        client.sendall(BEAT)
+        client.recv(100)
+        client.sendall((line(TRACE_MESSAGE) + TRACE) * 2)
+        target = backend.wait_for("target", lambda target: target["state"] == "disconnected")
+        self.assertIn("nobody asked for", target["error"])
+        backend.wait_for("trace", lambda trace: trace["state"] == "ready")  # the one that was asked for
+
     def test_recording_longer_than_the_timeout(self):
         tree = make_tree(self.folder / "zephyr")
         backend, client = self.start(HELLO_WITH_TRACE + BEAT, "--zephyr", tree, "--timeout", "1")
