@@ -174,7 +174,7 @@ def read_requirements(root: Path, problems: list[str]) -> Requirements:
     return requirements
 
 
-def read_features(root: Path, problems: list[str]) -> Features:  # noqa: C901
+def read_features(root: Path, problems: list[str]) -> Features:
     """Return {feature ID: {"state": str, "reqs": set, "conditions": {ID: set of requirements}, "tests": list}}, checking each file."""
     features: Features = {}
     for path in sorted((root / "docs/features").glob("F*.md")):
@@ -185,36 +185,47 @@ def read_features(root: Path, problems: list[str]) -> Features:  # noqa: C901
         feature = match.group()
         if feature in features:
             problems.append(f"{path.name}: {feature} is used by two files")
-        rows = table_rows(path.read_text(encoding="utf-8"))
-        fields = {row[0]: row[1] for row in rows if len(row) == 2}
-        state = fields.get("状態", "")
-        if state not in STATES:
-            problems.append(f"{path.name}: 状態 must be one of {', '.join(STATES)}, found '{state}'")
-
-        tests = re.findall(r"\b(?:tests|web|site)/[\w./-]+", fields.get("テスト", ""))
-        for test in tests:
-            if not (root / test).is_file():
-                problems.append(f"{path.name}: test file {test} does not exist")
-        if state == "完了" and not tests:
-            problems.append(f"{path.name}: 完了 needs at least one test file")
-
-        condition_rows = [row for row in rows if CONDITION_ID.fullmatch(row[0])]
-        conditions = [row[0] for row in condition_rows]
-        for condition in conditions:
-            if not condition.startswith(f"{feature}-"):
-                problems.append(f"{path.name}: {condition} belongs to another feature")
-        for condition in sorted({c for c in conditions if conditions.count(c) > 1}):
-            problems.append(f"{path.name}: {condition} is defined twice")
-        if state == "完了" and not conditions:
-            problems.append(f"{path.name}: 完了 needs at least one acceptance condition")
-
-        features[feature] = {
-            "state": state,
-            "reqs": set(REQ_ID.findall(fields.get("対応する要求", ""))),
-            "conditions": {row[0]: set(REQ_ID.findall(row[2] if len(row) > 2 else "")) for row in condition_rows},
-            "tests": [test for test in tests if (root / test).is_file()],
-        }
+        features[feature] = read_feature(root, path, feature, problems)
     return features
+
+
+def read_feature(root: Path, path: Path, feature: str, problems: list[str]) -> Feature:
+    """Read and check the specification of one feature."""
+    rows = table_rows(path.read_text(encoding="utf-8"))
+    fields = {row[0]: row[1] for row in rows if len(row) == 2}
+    state = fields.get("状態", "")
+    if state not in STATES:
+        problems.append(f"{path.name}: 状態 must be one of {', '.join(STATES)}, found '{state}'")
+    tests = read_tests(root, path, state, fields.get("テスト", ""), problems)
+    condition_rows = [row for row in rows if CONDITION_ID.fullmatch(row[0])]
+    check_condition_ids(path, feature, state, [row[0] for row in condition_rows], problems)
+    return {
+        "state": state,
+        "reqs": set(REQ_ID.findall(fields.get("対応する要求", ""))),
+        "conditions": {row[0]: set(REQ_ID.findall(row[2] if len(row) > 2 else "")) for row in condition_rows},
+        "tests": tests,
+    }
+
+
+def read_tests(root: Path, path: Path, state: str, cell: str, problems: list[str]) -> list[str]:
+    """Return the test files that a specification names and that exist."""
+    tests = re.findall(r"\b(?:tests|web|site)/[\w./-]+", cell)
+    for test in tests:
+        if not (root / test).is_file():
+            problems.append(f"{path.name}: test file {test} does not exist")
+    if state == "完了" and not tests:
+        problems.append(f"{path.name}: 完了 needs at least one test file")
+    return [test for test in tests if (root / test).is_file()]
+
+
+def check_condition_ids(path: Path, feature: str, state: str, conditions: list[str], problems: list[str]) -> None:
+    for condition in conditions:
+        if not condition.startswith(f"{feature}-"):
+            problems.append(f"{path.name}: {condition} belongs to another feature")
+    for condition in sorted({c for c in conditions if conditions.count(c) > 1}):
+        problems.append(f"{path.name}: {condition} is defined twice")
+    if state == "完了" and not conditions:
+        problems.append(f"{path.name}: 完了 needs at least one acceptance condition")
 
 
 def check_traceability(requirements: Requirements, features: Features, problems: list[str]) -> None:
@@ -234,30 +245,38 @@ def check_traceability(requirements: Requirements, features: Features, problems:
                 problems.append(f"requirements.md: {req} does not list {feature}")
 
 
-def check_conditions(root: Path, features: Features, problems: list[str]) -> None:  # noqa: C901
+def check_conditions(root: Path, features: Features, problems: list[str]) -> None:
     """Check that conditions and requirements belong together, and that the tests of finished features name each condition."""
     defined = {condition for spec in features.values() for condition in spec["conditions"]}
     for feature, spec in features.items():
-        for condition, reqs in spec["conditions"].items():
-            if not reqs:
-                problems.append(f"{feature}: {condition} names no requirement")
-            for req in sorted(reqs - spec["reqs"]):
-                problems.append(f"{feature}: {condition} names {req}, which is missing from 対応する要求")
-        if spec["conditions"]:
-            for req in sorted(spec["reqs"].difference(*spec["conditions"].values())):
-                problems.append(f"{feature}: no acceptance condition is for {req}")
+        check_condition_requirements(feature, spec, problems)
+        check_named_conditions(root, feature, spec, defined, problems)
 
-        named = set()
-        for test in spec["tests"]:
-            found = CONDITION_IN_TEST.findall((root / test).read_text(encoding="utf-8"))
-            in_test = {f"F{number}-{condition}" for number, condition in found}
-            for condition in sorted(in_test - defined):
-                problems.append(f"{test}: {condition} is not defined in any specification")
-            named |= in_test
-        if spec["state"] == "完了":
-            for condition in spec["conditions"]:
-                if condition not in named:
-                    problems.append(f"{feature}: no test of this feature names {condition}")
+
+def check_condition_requirements(feature: str, spec: Feature, problems: list[str]) -> None:
+    for condition, reqs in spec["conditions"].items():
+        if not reqs:
+            problems.append(f"{feature}: {condition} names no requirement")
+        for req in sorted(reqs - spec["reqs"]):
+            problems.append(f"{feature}: {condition} names {req}, which is missing from 対応する要求")
+    if spec["conditions"]:
+        for req in sorted(spec["reqs"].difference(*spec["conditions"].values())):
+            problems.append(f"{feature}: no acceptance condition is for {req}")
+
+
+def check_named_conditions(root: Path, feature: str, spec: Feature, defined: set[str], problems: list[str]) -> None:
+    """Check the conditions that the tests of a feature name. defined: those of all features."""
+    named = set()
+    for test in spec["tests"]:
+        found = CONDITION_IN_TEST.findall((root / test).read_text(encoding="utf-8"))
+        in_test = {f"F{number}-{condition}" for number, condition in found}
+        for condition in sorted(in_test - defined):
+            problems.append(f"{test}: {condition} is not defined in any specification")
+        named |= in_test
+    if spec["state"] == "完了":
+        for condition in spec["conditions"]:
+            if condition not in named:
+                problems.append(f"{feature}: no test of this feature names {condition}")
 
 
 def check_status(root: Path, features: Features, problems: list[str]) -> None:

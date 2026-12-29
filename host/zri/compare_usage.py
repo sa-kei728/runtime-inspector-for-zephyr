@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import cast
 
@@ -56,48 +56,71 @@ class UsageComparison:
         return [(kind, change) for kind, changes in kinds for change in changes if change.worse]
 
 
-def compare_usage(old: Usage, new: Usage, limits: UsageLimits) -> UsageComparison:  # noqa: C901
-    # The casts: mypy does not see that "None not in" leaves only numbers. A growth above the limit has a number before.
-    def memory(name: str, before: int | None, after: int | None) -> Change:
-        grown = None not in (before, after) and cast(int, after) - cast(int, before)
-        return Change(name, before, after, grown > limits.bytes and grown > cast(int, before) * limits.percent / 100)
+def compare_usage(old: Usage, new: Usage, limits: UsageLimits) -> UsageComparison:
+    found = _Found()
+    _compare_threads(found, old, new, limits)
+    _compare_heaps(found, old, new, limits)
+    for changes in (found.cpu, found.stacks, found.heaps, found.sizes):
+        changes.sort(key=lambda change: (change.increase is None, -(change.increase or 0)))
+    return UsageComparison(limits, old, new, **vars(found))
 
-    def cpu(name: str, before: Fraction | None, after: Fraction | None, is_idle: bool = False) -> Change:
-        known = None not in (before, after)
-        worse = known and not is_idle and cast(Fraction, after) - cast(Fraction, before) > limits.cpu
-        return Change(name, before, after, worse)
 
-    changes: dict[str, list[Change]] = {"cpu": [], "stacks": [], "heaps": [], "sizes": []}
-    added: list[str] = []
-    removed: list[str] = []
-    lacking: list[str] = []
+@dataclass
+class _Found:
+    """What compare_usage() has found so far. The fields are those of UsageComparison."""
 
-    def pairs[T: (ThreadUse, HeapUse)](kind: str, before: Iterable[T], after: Iterable[T]) -> list[tuple[T, T]]:
-        """Give the pairs of the same name. Remember what is only in one of the two."""
-        old_items, new_items = _by_name(before), _by_name(after)
-        added.extend(f"{kind} {key[0]}" for key in new_items if key not in old_items)
-        removed.extend(f"{kind} {key[0]}" for key in old_items if key not in new_items)
-        return [(old_items[key], item) for key, item in new_items.items() if key in old_items]
+    cpu: list[Change] = field(default_factory=list)
+    stacks: list[Change] = field(default_factory=list)
+    heaps: list[Change] = field(default_factory=list)
+    sizes: list[Change] = field(default_factory=list)
+    added: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+    lacking: list[str] = field(default_factory=list)
 
+
+def _compare_threads(found: _Found, old: Usage, new: Usage, limits: UsageLimits) -> None:
     if old.threads and new.threads:
-        changes["cpu"].append(cpu(LOAD, old.threads.load, new.threads.load))
-        for before, after in pairs("thread", old.threads.items, new.threads.items):
+        found.cpu.append(_cpu_change(LOAD, old.threads.load, new.threads.load, limits))
+        for before, after in _pairs(found, "thread", old.threads.items, new.threads.items):
             use = old.threads.cpu(before), new.threads.cpu(after)
-            changes["cpu"].append(cpu(after.name, *use, is_idle=after.is_idle))
-            changes["stacks"].append(memory(after.name, before.used, after.used))
+            found.cpu.append(_cpu_change(after.name, *use, limits, is_idle=after.is_idle))
+            found.stacks.append(_memory_change(after.name, before.used, after.used, limits))
             if before.stack != after.stack:
-                changes["sizes"].append(Change(after.name, before.stack, after.stack, False))
+                found.sizes.append(Change(after.name, before.stack, after.stack, False))
     elif old.threads:
-        lacking.append("threads")
-    if old.heaps and new.heaps:
-        for old_heap, new_heap in pairs("heap", old.heaps.items, new.heaps.items):
-            changes["heaps"].append(memory(new_heap.name, old_heap.most_used, new_heap.most_used))
-    elif old.heaps:
-        lacking.append("heaps")
+        found.lacking.append("threads")
 
-    for found in changes.values():
-        found.sort(key=lambda change: (change.increase is None, -(change.increase or 0)))
-    return UsageComparison(limits, old, new, **changes, added=added, removed=removed, lacking=lacking)
+
+def _compare_heaps(found: _Found, old: Usage, new: Usage, limits: UsageLimits) -> None:
+    if old.heaps and new.heaps:
+        for old_heap, new_heap in _pairs(found, "heap", old.heaps.items, new.heaps.items):
+            found.heaps.append(_memory_change(new_heap.name, old_heap.most_used, new_heap.most_used, limits))
+    elif old.heaps:
+        found.lacking.append("heaps")
+
+
+def _pairs[T: (ThreadUse, HeapUse)](
+    found: _Found, kind: str, before: Iterable[T], after: Iterable[T]
+) -> list[tuple[T, T]]:
+    """Give the pairs of the same name. Remember what is only in one of the two."""
+    old_items, new_items = _by_name(before), _by_name(after)
+    found.added.extend(f"{kind} {key[0]}" for key in new_items if key not in old_items)
+    found.removed.extend(f"{kind} {key[0]}" for key in old_items if key not in new_items)
+    return [(old_items[key], item) for key, item in new_items.items() if key in old_items]
+
+
+# The casts: mypy does not see that "None not in" leaves only numbers. A growth above the limit has a number before.
+def _memory_change(name: str, before: int | None, after: int | None, limits: UsageLimits) -> Change:
+    grown = None not in (before, after) and cast(int, after) - cast(int, before)
+    return Change(name, before, after, grown > limits.bytes and grown > cast(int, before) * limits.percent / 100)
+
+
+def _cpu_change(
+    name: str, before: Fraction | None, after: Fraction | None, limits: UsageLimits, is_idle: bool = False
+) -> Change:
+    known = None not in (before, after)
+    worse = known and not is_idle and cast(Fraction, after) - cast(Fraction, before) > limits.cpu
+    return Change(name, before, after, worse)
 
 
 def _by_name[T: (ThreadUse, HeapUse)](items: Iterable[T]) -> dict[tuple[str, int], T]:
