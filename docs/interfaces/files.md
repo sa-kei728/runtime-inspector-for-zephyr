@@ -163,9 +163,9 @@ The CPU use of a thread in percent is its `cycles` × 100 / the `cycles` of [`th
 
 ### Temporary files of `serve`
 
-`zri serve` keeps the last trace only in memory. To convert it, it writes these three files into a new folder, such as `tmp1a2b3c4d/trace`, in the temporary folder of the system (`TMPDIR`, or else `/tmp` on Linux), and removes the folder when the conversion ends. On Linux, Ctrl+C and SIGTERM during a conversion also remove it, and end the conversion.
+`zri serve` keeps the last trace only in memory. To convert it, it writes these three files into a new folder, such as `tmp1a2b3c4d/trace`, in the temporary folder of the system (`TMPDIR`, or else `/tmp` on Linux), and removes the folder when the conversion ends. On Linux, Ctrl+C, SIGTERM, and SIGHUP (the terminal was closed) during a conversion also remove it, and end the conversion. When whoever started `serve` has told it to ignore SIGHUP, as `nohup` does, `serve` goes on, and so does the conversion.
 
-A program cannot clean up after SIGKILL, or after Ctrl+C on Windows. Then the folder, with the data of the trace, can stay, and the conversion can go on until it ends by itself. `zri` does not remove such a folder later: delete it by hand.
+A program cannot clean up after SIGKILL, or after Ctrl+C on Windows. `zri` also does not clean up after SIGQUIT (Ctrl+\ in a terminal), which is there to end a program as it is, to look into it. Then the folder, with the data of the trace, can stay, and the conversion can go on until it ends by itself. `zri` does not remove such a folder later: delete it by hand.
 
 ## History
 
