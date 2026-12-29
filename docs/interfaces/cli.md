@@ -182,11 +182,11 @@ Writes to the standard output what bash or zsh needs to complete the command `zr
 | 2 | The command line is wrong: an unknown command or option, a missing argument, a value out of its range, or `--save` of `boot` or `usage` without `--elf` |
 | 3 | `compare` found something worse than the limits allow |
 | 130 | Ctrl+C ended another command, such as `boot`, `usage`, or `trace`, before it was done (Linux) |
-| 141 | The program that reads the standard output from a pipe, such as `head`, closed it before the end. Nothing is added to the standard error |
+| 141 | The program that reads the standard output or the standard error from a pipe, such as `head`, closed it before `zri` wrote to it. `zri` adds no message and no exception |
 
 Warnings and errors go to the standard error.
 
-141 is the same on Linux and Windows, and takes the place of the code that the command would have ended with, such as 3 of `compare`. A shell with `set -o pipefail` takes it as a failure. `zri` finds a closed pipe only when it writes, so `serve`, which seldom writes, goes on until then. A connection to the target that breaks, and another failure to write the output, such as a full disk, are errors: 1. When the standard error goes to the same pipe (`2>&1`), a command that has a warning or an error to write there after the pipe is closed can end with another code, such as 1 or 120.
+141 is the same on Linux and Windows, and takes the place of the code that the command would have ended with, such as 3 of `compare`. A shell with `set -o pipefail` takes it as a failure. `zri` finds a closed pipe only when it writes, so `serve`, which seldom writes, goes on until then. A connection to the target that breaks, and another failure to write the output, such as a full disk, are errors: 1. The same is true for the standard error, and for both in one pipe (`2>&1`): a command ends with 141 as soon as it writes a warning, an error, or a message about a wrong command line (instead of 2) to a closed pipe. A command that writes nothing there ends with its usual code, also when the standard error is closed. When a shell closes the standard error before the start (`2>&-`), `zri` shows no exception.
 
 On Linux, Ctrl+C is the normal way to end `watch`, `threads`, `metrics`, and `serve`: they end with 0, also when `--count` was not reached. Every other command ends with 130 when Ctrl+C stops it before it is done, without showing an exception. A script cannot take its result as complete then; `trace`, for example, can leave the folder of `--save` with only a part of its files. On Windows, Ctrl+C ends `zri` at once, with the status that Windows gives such a program, not with 0 or 130.
 

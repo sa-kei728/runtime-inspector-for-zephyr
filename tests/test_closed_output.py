@@ -1,4 +1,4 @@
-"""What zri does when its standard output cannot be written, as docs/interfaces/cli.md says under "Exit codes"."""
+"""What zri does when its standard output or error cannot be written, as docs/interfaces/cli.md says under "Exit codes"."""
 
 import errno
 import io
@@ -18,6 +18,7 @@ sys.path.insert(0, str(HOST_DIR))
 
 from zri import __main__ as cli  # noqa: E402
 from zri.output import Output, OutputClosed  # noqa: E402
+from zri.server import Server  # noqa: E402
 
 
 def closed_pipe(test):
@@ -28,12 +29,12 @@ def closed_pipe(test):
     return writing
 
 
-def saved_boot(test, name="boot.json", end=1000):
+def saved_boot(test, name="boot.json", end=1000, board="b"):
     folder = tempfile.TemporaryDirectory()
     test.addCleanup(folder.cleanup)
     step = {"level": "EARLY", "function": "a", "device": None, "start": 0, "end": end, "result": 0}
     result = {
-        "format": 1, "time": "2026-01-01T00:00:00+00:00", "fw": "1", "board": "b", "zephyr": "4.5.1",
+        "format": 1, "time": "2026-01-01T00:00:00+00:00", "fw": "1", "board": board, "zephyr": "4.5.1",
         "hz": 1_000_000, "lost": 0, "main": end, "ready": None, "steps": [step],
     }  # fmt: skip
     file = Path(folder.name, name)
@@ -84,6 +85,56 @@ class ClosedPipeTest(FakeTargetTest):
         host.stdout = None  # so that finish() does not read it
 
 
+class ClosedErrorTest(FakeTargetTest):
+    def end(self, *arguments, both=False):
+        """Run zri with a closed pipe for the standard error, and for the standard output too when both."""
+        writing = closed_pipe(self)
+        stdout = writing if both else subprocess.PIPE
+        return finish(start_zri(*arguments, stdout=stdout, stderr=writing))
+
+    def test_a_command_that_has_an_error_or_a_warning(self):
+        old, other_board = saved_boot(self), saved_boot(self, board="c")
+        for arguments in (
+            ("compare", "none.json", "none.json"),  # instead of 1
+            ("compare", old, other_board),  # a warning, before anything else
+            ("unknown",),  # argparse, instead of 2
+            ("boot", "host", "--save", "x.json"),  # instead of 2
+        ):
+            for both in (False, True):
+                with self.subTest(arguments, both=both):
+                    code, out, _ = self.end(*arguments, both=both)
+                    self.assertEqual(code, 141)
+                    self.assertFalse(out)  # it ended when it tried to write the warning
+
+    def test_an_error_as_it_goes(self):
+        host = start_zri("watch", "127.0.0.1", "--port", str(self.port), stderr=closed_pipe(self))
+        self.addCleanup(host.kill)
+        client, _ = self.server.accept()
+        client.sendall(HELLO)
+        client.close()  # the connection ends, which watch reports
+        self.assertEqual(finish(host)[0], 141)
+
+    def test_a_command_that_writes_nothing_there(self):
+        old, slower = saved_boot(self), saved_boot(self, end=9000)
+        for new, expected in ((old, 0), (slower, 3)):
+            with self.subTest(expected):
+                code, out, _ = self.end("compare", old, new)
+                self.assertEqual(code, expected)
+                self.assertIn("main", out)
+
+    def test_serve_ends_when_it_reports_a_fault_of_a_request(self):
+        server = Server.__new__(Server)  # without a port: only how it reports a fault counts
+        server.shutdown = mock.Mock()
+        with mock.patch.object(sys, "stderr", Output(open(os.dup(closed_pipe(self)), "w", buffering=1))) as errors:
+            self.addCleanup(errors.close)
+            try:
+                raise ValueError("a bug")
+            except ValueError:
+                Server.handle_error(server, None, ("127.0.0.1", 1))
+        self.assertTrue(errors.is_closed)
+        server.shutdown.assert_called_once_with()
+
+
 @unittest.skipUnless(os.path.exists("/dev/full"), "needs /dev/full, a device that has no space left")
 class FullDiskTest(FakeTargetTest):
     def full(self):
@@ -99,6 +150,12 @@ class FullDiskTest(FakeTargetTest):
         old = saved_boot(self)
         self.assert_one_error(finish(start_zri("compare", old, old, stdout=self.full())))
 
+    def test_of_the_standard_error(self):
+        for arguments, expected in ((("compare", "none.json", "none.json"), 1), (("unknown",), 2)):
+            with self.subTest(arguments):
+                code, out, _ = finish(start_zri(*arguments, stderr=self.full()))
+                self.assertEqual((code, out), (expected, ""))
+
     def test_as_it_goes(self):
         host = start_zri("watch", "127.0.0.1", "--port", str(self.port), stdout=self.full())
         self.addCleanup(host.kill)
@@ -110,10 +167,26 @@ class FullDiskTest(FakeTargetTest):
 
 @unittest.skipIf(sys.platform == "win32", "needs a shell that can close the standard output")
 class NoOutputTest(unittest.TestCase):
+    def run_closing(self, redirection, *arguments, **streams):
+        command = ["sh", "-c", f'exec "$@" {redirection}', "sh", sys.executable, "-m", "zri", *arguments]
+        streams = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, **streams}
+        return subprocess.run(command, cwd=HOST_DIR, text=True, timeout=20, **streams)
+
     def run_without_output(self, *arguments):
-        command = ["sh", "-c", 'exec "$@" >&-', "sh", sys.executable, "-m", "zri", *arguments]
-        done = subprocess.run(command, cwd=HOST_DIR, capture_output=True, text=True, timeout=20)
+        done = self.run_closing(">&-", *arguments)
         return done.returncode, done.stderr
+
+    def test_without_the_standard_error(self):
+        for arguments, expected in ((("compare", "none.json", "none.json"), 1), (("unknown",), 2)):
+            with self.subTest(arguments):
+                done = self.run_closing("2>&-", *arguments)
+                self.assertEqual(done.returncode, expected)
+                self.assertNotIn("Traceback", done.stdout)
+
+    def test_one_is_missing_and_the_other_is_a_closed_pipe(self):
+        old = saved_boot(self)
+        self.assertEqual(self.run_closing("2>&-", "compare", old, old, stdout=closed_pipe(self)).returncode, 141)
+        self.assertEqual(self.run_closing(">&-", "completion", "bash", stderr=closed_pipe(self)).returncode, 141)
 
     def test_version_and_help_end_as_usual(self):
         for argument in ("--version", "--help"):
