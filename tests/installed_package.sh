@@ -5,7 +5,12 @@ apt() { apt-get -qq -o Dpkg::Use-Pty=0 "$@"; }
 
 echo "F17-1: one package brings everything, and works in any folder"
 cp /zri.deb /tmp/zri.deb
-apt update
+# The server of the packages gives no usable list while it is being updated. Any: a list that is missing is an error too.
+for pause in 10 30 60 0; do
+  apt -o APT::Update::Error-Mode=any update && break
+  test "$pause" != 0
+  sleep "$pause"
+done
 apt install -y --no-install-recommends /tmp/zri.deb
 cd /tmp
 zri compare /repository/tests/saved/boot-v0.1.0.json /repository/tests/saved/boot-v0.1.0.json
