@@ -25,8 +25,12 @@ config ZRI_AGENT_BEAT_INTERVAL_MS
 	  The Host gives up when it hears nothing for 10 seconds. For longer
 	  intervals, raise its limit with --timeout.
 
+# Where the agent needed more than 75% of 2048 bytes, the default keeps it below the 80% at which the
+# Host warns. docs/decisions/D-254.md has the measured values.
 config ZRI_AGENT_STACK_SIZE
 	int "Stack size of the agent thread"
+	default 2560 if RISCV && !64BIT
+	default 2304 if X86 && !X86_64 && ZRI_TRACE
 	default 2048
 
 config ZRI_AGENT_PRIORITY_OVERRIDE

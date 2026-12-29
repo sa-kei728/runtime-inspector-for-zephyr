@@ -46,7 +46,7 @@ Agentは、Hostを待って報告を送る1つのスレッドです。認証と�
 | `CONFIG_ZRI_AGENT` | bool | `n` | - | `CONFIG_NET_SOCKETS`、`CONFIG_NET_IPV4`、`CONFIG_NET_TCP` | AgentをFWに組み込む。リンカーがGNU ldやLLDのように`--build-id`に対応している必要がある。FWの版は、アプリの`VERSION`ファイルから決まる |
 | `CONFIG_ZRI_AGENT_TCP_PORT` | int | `4243` | 1–65535 | `CONFIG_ZRI_AGENT` | AgentがIPv4で待つTCPポート。同時につなげるHostは1つ。`qemu_x86`では、QEMUが転送するポート(`CONFIG_NET_QEMU_USER_EXTRA_ARGS`)も合わせて変える |
 | `CONFIG_ZRI_AGENT_BEAT_INTERVAL_MS` | int | `1000` | 1–3600000 | `CONFIG_ZRI_AGENT` | beatの間隔(ミリ秒)。スレッドとメトリクスは、beatのたびに送る。Hostは10秒間何も届かないとあきらめるので、長くするときは`--timeout`で上限を上げる |
-| `CONFIG_ZRI_AGENT_STACK_SIZE` | int | `2048` | - | `CONFIG_ZRI_AGENT` | Agentのスレッドのスタックの大きさ(バイト) |
+| `CONFIG_ZRI_AGENT_STACK_SIZE` | int | `2560 if RISCV && !64BIT; 2304 if X86 && !X86_64 && ZRI_TRACE; 2048` | - | `CONFIG_ZRI_AGENT` | Agentのスレッドのスタックの大きさ(バイト)。既定は、32ビットのRISC-Vでは2560、32ビットのx86で`CONFIG_ZRI_TRACE`が有効なら2304、ほかは2048。2048より、RAMをそれぞれ512バイト、256バイト多く使う |
 | `CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE` | bool | `n` | - | `CONFIG_ZRI_AGENT` | Agentのスレッドの優先度を自分で選ぶ。無効なら、アプリをなるべく妨げないように、アプリの中で最も低い優先度になる。その場合、休まないスレッドがあるとAgentが動けず、Hostに何も表示されない |
 | `CONFIG_ZRI_AGENT_PRIORITY` | int | `0` | - | `CONFIG_ZRI_AGENT_PRIORITY_OVERRIDE` | AgentのスレッドのZephyrの優先度。数が小さいほど高い |
 

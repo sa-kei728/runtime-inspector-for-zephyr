@@ -320,17 +320,19 @@ class TraceTest(unittest.TestCase):
                         # Recording needs more of the stack of each thread. A full stack was too small.
                         self.assertEqual([row.name for row in rows if row.used == row.stack], [])
 
-    def test_f05_6_no_warning_for_the_threads_of_zephyr_after_recording(self):
+    def test_f05_6_no_warning_for_the_threads_of_zephyr_and_the_agent_after_recording(self):
         # The stack use of a thread is its largest since the start, so it keeps what recording needed
-        # (D-197, D-245). The app logs, so the logging thread has worked while it was recorded.
-        _, folder = self.record(self.qemu)
+        # (D-197, D-245, D-254). The app logs, so the logging thread has worked while it was recorded.
+        for i in range(3):
+            _, folder = self.record(self.qemu, f"trace{i}")
         self.assertIn("idle", self.for_perfetto(folder)[0])
         [rows] = shown_threads(self.show(self.qemu, "threads", "--count", "1"))
         by_name = {row.name: row for row in rows}
-        idle, logging = by_name["idle"], by_name["logging"]
-        print(f"after recording: {[idle, logging]}", file=sys.stderr)
+        idle, logging, agent = by_name["idle"], by_name["logging"], by_name["zri_agent"]
+        print(f"after recording: {[idle, logging, agent]}", file=sys.stderr)
         self.assertEqual((idle.stack, idle.stack_low), (640, False), idle)
         self.assertEqual((logging.stack, logging.stack_low), (1280, False), logging)
+        self.assertEqual((agent.stack, agent.stack_low), (2304, False), agent)
 
     def test_trace_and_beats_on_one_connection(self):
         for target in self.targets:
