@@ -185,7 +185,7 @@ Writes to the standard output what bash or zsh needs to complete the command `zr
 
 Warnings and errors go to the standard error.
 
-141 is the same on Linux and Windows, and takes the place of the code that the command would have ended with, such as 3 of `compare`. A shell with `set -o pipefail` takes it as a failure. `zri` finds a closed pipe only when it writes, so `serve`, which seldom writes, goes on until then. A connection to the target that breaks, and another failure to write the output, such as a full disk, are errors: 1.
+141 is the same on Linux and Windows, and takes the place of the code that the command would have ended with, such as 3 of `compare`. A shell with `set -o pipefail` takes it as a failure. `zri` finds a closed pipe only when it writes, so `serve`, which seldom writes, goes on until then. A connection to the target that breaks, and another failure to write the output, such as a full disk, are errors: 1. When the standard error goes to the same pipe (`2>&1`), a command that has a warning or an error to write there after the pipe is closed can end with another code, such as 1 or 120.
 
 On Linux, Ctrl+C gives 0 also when the command was not done: `boot`, `usage`, and `trace` end with 0 even when they have not shown or saved a result yet. A script cannot take 0 to mean that there is a result. On Windows, Ctrl+C ends `zri` at once, with the status that Windows gives such a program, not with 0.
 
