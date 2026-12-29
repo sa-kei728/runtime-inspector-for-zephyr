@@ -1,10 +1,12 @@
 """F08-1 to F08-3 with real firmware: the demo app on native_sim, and in QEMU, where threads can be shown."""
 
+import contextlib
 import json
 import re
-import signal
+import socket
 import subprocess
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -163,12 +165,13 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(backend.get("boot")[0], 200)
 
     def test_connection_lost_while_the_target_runs_on(self):
-        """The Target is stopped for longer than the backend waits, and then goes on."""
-        backend = Backend(self, self.port, "--timeout", "1")
+        """Nothing of the Target arrives for longer than the backend waits, and then it does again."""
+        relay = Relay(self, self.port)
+        backend = Backend(self, relay.port, "--timeout", "1")
         backend.wait_for("target", lambda target: (target["uptime_ms"] or 0) >= 3000)
-        self.target.send_signal(signal.SIGSTOP)
+        relay.passes.clear()
         backend.wait_for("target", lambda target: target["state"] == "disconnected")
-        self.target.send_signal(signal.SIGCONT)
+        relay.passes.set()
         target = backend.wait_for("target", lambda target: target["gaps"][-1]["restarted"] is not None)
         self.assertIs(target["gaps"][-1]["restarted"], False)
 
@@ -182,6 +185,40 @@ class BackendTest(unittest.TestCase):
         self.assertIn("traceEvents", json.loads(data))
         target = backend.get("target")[1]
         self.assertEqual((target["state"], target["gaps"]), ("connected", []))
+
+
+class Relay:
+    """Stands between the backend and the Target, and passes on what the Target sends while `passes` is set.
+
+    Stopping the Target itself would also stop its clock. When a busy computer let it go on late, its
+    uptime was so far behind that the backend took it for a new start (issue #252).
+    """
+
+    def __init__(self, test, target_port):
+        self.target_port = target_port
+        self.passes = threading.Event()
+        self.passes.set()
+        self.server = socket.create_server(("127.0.0.1", 0))
+        test.addCleanup(self.server.close)
+        test.addCleanup(self.server.shutdown, socket.SHUT_RDWR)  # ends the wait in accept()
+        self.port = self.server.getsockname()[1]
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self):
+        with contextlib.suppress(OSError):  # when the test closes the server
+            while True:
+                backend, _ = self.server.accept()
+                with backend, contextlib.suppress(OSError):  # when an end closes its connection
+                    self.pass_on(backend)
+
+    def pass_on(self, backend):
+        self.passes.wait()
+        with socket.create_connection(("127.0.0.1", self.target_port), timeout=10) as target:
+            while data := target.recv(4096):
+                if not self.passes.is_set():
+                    backend.recv(1)  # stays silent until the backend gives up
+                    return
+                backend.sendall(data)
 
 
 def state_at_a_failure(port, console):
