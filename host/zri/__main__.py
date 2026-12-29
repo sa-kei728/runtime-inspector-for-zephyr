@@ -10,6 +10,7 @@ import signal
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TextIO, cast
 
 from .api import LONGEST_TRACE_MS
 from .backend import Backend, Settings, read_names
@@ -471,9 +472,9 @@ def make_parser():
     return parser
 
 
-def main():
+def main() -> int:
     output = Output(sys.stdout)
-    with contextlib.redirect_stdout(output):
+    with contextlib.redirect_stdout(cast(TextIO, output)):  # it has what zri uses
         try:
             try:
                 code = run_command()
@@ -487,7 +488,7 @@ def main():
     return OUTPUT_CLOSED if output.is_closed else code  # a thread of serve may have found it closed
 
 
-def run_command():
+def run_command() -> int:
     args = make_parser().parse_args()
     if args.run in (boot, usage) and args.save and not args.elf:
         args.wrong_usage("--save needs --elf, because addresses differ in each build")
