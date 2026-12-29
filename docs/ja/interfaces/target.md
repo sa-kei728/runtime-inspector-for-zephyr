@@ -105,8 +105,12 @@ Agentは、Hostを待って報告を送る1つのスレッドです。認証と�
 
 `CONFIG_ZRI_TRACE=n`は、choiceの1つなので扱いが違います。`CONFIG_ZRI_TRACE=y`を指定しない自分のアプリでは、何もする必要はありません。スニペットか`.conf`ファイルが`y`を指定している場合は、後から`=n`を指定しても、ビルドコマンドであっても無効になりません。代わりに次のようにします。
 
-- `-DCONFIG_TRACING_BACKEND_RAM=y`のように、別の出力先を選びます。起動の記録は残ります。この場合、Zephyrは自分のRAMのバッファ(`CONFIG_RAM_TRACING_BUFFER_SIZE`バイト)にトレースを書きます。
+- ビルドコマンドに`-DCONFIG_TRACING_USER=y`を加えます。起動の記録は残ります。この場合、Zephyrはイベントのたびに利用者の関数を呼びます。関数を書かなければ何もしないので、トレースがCPUの時間、RAMのバッファ、スタックを使うことはありません。ビルドのときに、`ZRI_TRACE`に`y`を指定したが別の選択肢が選ばれた、というKconfigの警告が出ます。想定どおりで、問題ありません。
 - または`CONFIG_TRACING=n`にします。起動の記録はZephyrのトレース機能を使うので、一緒に無効になります。
+
+### CTFのトレースを別の出力先に書くとき
+
+`CONFIG_TRACING_BACKEND_RAM=y`などで、ZephyrのCTFのトレースを、自分の目的で別の出力先に書けます。これはトレースを外す方法ではありません。Zephyrは起動から常にトレースを書き、どのスレッドもスタックを余分に使います。`idle`(`CONFIG_IDLE_STACK_SIZE`)、ログ用スレッド(`CONFIG_LOG_PROCESS_THREAD_STACK_SIZE`)、アプリのスレッドのスタックを大きくしてください。Agentのスレッド(`CONFIG_ZRI_AGENT_STACK_SIZE`)も、足りなくなることがあります。モジュールが`idle`とログ用スレッドの既定値を上げるのは、`CONFIG_ZRI_TRACE`が有効なときだけです。スタックが足りないと、FWがHostに応答しなくなることがあります。
 
 ## モジュールがZephyrに指定するもの(内部)
 

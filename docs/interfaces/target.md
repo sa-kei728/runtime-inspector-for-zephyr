@@ -105,8 +105,12 @@ Set it to `n`, such as `CONFIG_ZRI_THREADS=n`. A part that is left out is not co
 
 `CONFIG_ZRI_TRACE=n` is different, because it is one entry of a choice. In an application of your own that does not set `CONFIG_ZRI_TRACE=y`, there is nothing to do. But when the snippet or a `.conf` file sets `y`, a later `=n`, also in the build command, does not turn it off. Instead:
 
-- Choose another output, such as `-DCONFIG_TRACING_BACKEND_RAM=y`. The boot recorder stays. Zephyr then traces into a RAM buffer of its own, of `CONFIG_RAM_TRACING_BUFFER_SIZE` bytes.
+- Add `-DCONFIG_TRACING_USER=y` to the build command. The boot recorder stays. Zephyr then calls functions of yours for its events, which do nothing unless you write them, so no trace takes CPU time, a RAM buffer, or stack. The build shows a Kconfig warning that `ZRI_TRACE` was set to `y`, but that another choice was selected. It is expected, and you can ignore it.
 - Or set `CONFIG_TRACING=n`. The boot recorder is then off too, because it needs Zephyr's tracing.
+
+### Your own output for CTF traces
+
+You can send Zephyr's CTF traces to another output for your own use, such as with `CONFIG_TRACING_BACKEND_RAM=y`. This does not turn tracing off: from the start of the firmware, Zephyr writes every trace, and each thread needs more of its stack. Enlarge the stacks of `idle` (`CONFIG_IDLE_STACK_SIZE`), of logging (`CONFIG_LOG_PROCESS_THREAD_STACK_SIZE`), and of the threads of your application. The agent may need more too (`CONFIG_ZRI_AGENT_STACK_SIZE`). The larger defaults of the module for `idle` and logging apply only with `CONFIG_ZRI_TRACE`. With stacks that are too small, the firmware may stop answering the host.
 
 ## What the module sets in Zephyr (internal)
 

@@ -57,7 +57,7 @@ west build -d ~/zri-try -t run
 ```
 
 - **The board needs a network and memory.** On `qemu_x86` and `native_sim`, the snippet sets up the network. On another board, your application must have a working IPv4 connection, or you add [its settings](#connect-it-to-the-network), in a file that you name with `-DEXTRA_CONF_FILE=<file>`. The network of Zephyr also needs a source of random numbers. See [what it costs](#what-it-costs) for the memory.
-- **To leave something out,** set it to `n` in your `prj.conf`, such as `CONFIG_ZRI_THREADS=n`. For the trace, add `-DCONFIG_TRACING_BACKEND_RAM=y` to the build command instead: [`=n` does not turn it off](interfaces/target.md#leave-a-part-out).
+- **To leave something out,** set it to `n` in your `prj.conf`, such as `CONFIG_ZRI_THREADS=n`. For the trace, add `-DCONFIG_TRACING_USER=y` to the build command instead: [`=n` does not turn it off](interfaces/target.md#leave-a-part-out). The boot report stays. The Kconfig warning about `ZRI_TRACE` that the build then shows is expected.
 - The snippet chooses the CTF format for Zephyr's tracing. If your application uses another one, such as SystemView, that one is off in this build.
 
 ### Tell it more
