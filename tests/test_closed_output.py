@@ -87,7 +87,7 @@ class ClosedPipeTest(FakeTargetTest):
 @unittest.skipUnless(os.path.exists("/dev/full"), "needs /dev/full, a device that has no space left")
 class FullDiskTest(FakeTargetTest):
     def full(self):
-        file = open("/dev/full", "w")  # noqa: SIM115
+        file = open("/dev/full", "w")
         self.addCleanup(file.close)
         return file
 
@@ -106,6 +106,24 @@ class FullDiskTest(FakeTargetTest):
         self.addCleanup(client.close)
         client.sendall(HELLO)
         self.assert_one_error(finish(host))
+
+
+@unittest.skipIf(sys.platform == "win32", "needs a shell that can close the standard output")
+class NoOutputTest(unittest.TestCase):
+    def run_without_output(self, *arguments):
+        command = ["sh", "-c", 'exec "$@" >&-', "sh", sys.executable, "-m", "zri", *arguments]
+        done = subprocess.run(command, cwd=HOST_DIR, capture_output=True, text=True, timeout=20)
+        return done.returncode, done.stderr
+
+    def test_version_and_help_end_as_usual(self):
+        for argument in ("--version", "--help"):
+            with self.subTest(argument):
+                code, err = self.run_without_output(argument)
+                self.assertEqual(code, 0, err)
+                self.assertNotIn("Traceback", err)
+
+    def test_a_command_reports_an_error(self):
+        self.assertEqual(self.run_without_output("completion", "bash"), (1, "error: there is no standard output\n"))
 
 
 class BrokenConnectionTest(unittest.TestCase):

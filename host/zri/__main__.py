@@ -473,6 +473,8 @@ def make_parser():
 
 
 def main() -> int:
+    if sys.stdout is None:  # closed before the start, as with >&-: there is no reader to watch
+        return run_command()
     output = Output(sys.stdout)
     with contextlib.redirect_stdout(cast(TextIO, output)):  # it has what zri uses
         try:
@@ -492,6 +494,9 @@ def run_command() -> int:
     args = make_parser().parse_args()
     if args.run in (boot, usage) and args.save and not args.elf:
         args.wrong_usage("--save needs --elf, because addresses differ in each build")
+    if sys.stdout is None:  # after what --version and --help need
+        print("error: there is no standard output", file=sys.stderr)
+        return 1
     # Names come from the Target, and the encoding of a redirected output may not have all their characters.
     sys.stdout.reconfigure(errors="backslashreplace")
     if sys.platform == "win32":
