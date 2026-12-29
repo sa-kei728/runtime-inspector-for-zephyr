@@ -155,7 +155,7 @@ class Conversions:
 
 @contextlib.contextmanager
 def stopping(conversions: Conversions) -> Iterator[None]:
-    """Stop the conversions when the block ends, and when SIGTERM ends the program.
+    """Stop the conversions when the block ends, and when SIGTERM or SIGHUP ends the program.
 
     Not on Windows, where Ctrl+C ends the program before anything can be done (D-025).
     """
@@ -164,24 +164,26 @@ def stopping(conversions: Conversions) -> Iterator[None]:
         return
 
     def terminate(number: int, _: FrameType | None) -> None:
-        signal.signal(number, signal.SIG_IGN)
+        for other in handled:  # a second signal, also of the other kind, would interrupt stop()
+            signal.signal(other, signal.SIG_IGN)
         conversions.stop()
         # Now end as without this function, so that the parent sees the signal.
         signal.signal(number, signal.SIG_DFL)
         signal.raise_signal(number)
 
     # Whoever started the program may have told it to ignore the signal.
-    handles = signal.getsignal(signal.SIGTERM) == signal.SIG_DFL
-    if handles:
-        signal.signal(signal.SIGTERM, terminate)
+    # SIGHUP: the terminal was closed. SIGQUIT is left alone, to end the program as it is, for a look into it.
+    handled = [number for number in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(number) == signal.SIG_DFL]
+    for number in handled:
+        signal.signal(number, terminate)
     try:
         yield
     finally:
         interrupt = signal.signal(signal.SIGINT, signal.SIG_IGN)  # a second Ctrl+C would leave files
         conversions.stop()
         signal.signal(signal.SIGINT, interrupt)
-        if handles:
-            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        for number in handled:
+            signal.signal(number, signal.SIG_DFL)
 
 
 def _read_version(root: Path) -> str:

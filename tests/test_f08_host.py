@@ -612,17 +612,35 @@ time.sleep(60)
 @unittest.skipUnless(sys.platform == "linux", "needs signals to one process")
 class StopWhileConvertingTest(ServeTest):
     def test_nothing_is_left(self):
-        # A shell starts background jobs with SIGINT ignored, and the Host would inherit that.
-        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
-        self.addCleanup(signal.signal, signal.SIGINT, previous)
-        for number, code in ((signal.SIGTERM, -signal.SIGTERM), (signal.SIGINT, 0)):
+        # A shell starts background jobs with SIGINT ignored, and nohup ignores SIGHUP. The Host would inherit that.
+        self.handle(signal.SIGINT, signal.default_int_handler)
+        self.handle(signal.SIGHUP, signal.SIG_DFL)
+        # A shell shows 128 + the number for a program that a signal ended: 129 for SIGHUP.
+        cases = ((signal.SIGTERM, -signal.SIGTERM), (signal.SIGHUP, -signal.SIGHUP), (signal.SIGINT, 0))
+        for number, code in cases:
             with self.subTest(number.name):
                 self.stop_while_converting(number, code)
 
-    def stop_while_converting(self, number, code):
-        tree = make_tree(self.folder / number.name)
+    def test_ignored_sighup_stops_nothing(self):
+        """As with nohup."""
+        self.handle(signal.SIGHUP, signal.SIG_IGN)
+        backend, converter, temporary = self.start_converting("ignored")
+        backend.process.send_signal(signal.SIGHUP)
+        time.sleep(1)  # for the Host to end, if it acted on the signal
+        self.assertIsNone(backend.process.poll())
+        self.assertTrue(Path(f"/proc/{converter}").exists())
+        self.assertTrue(list(temporary.glob("*/trace/channel0_0")))
+        self.assertEqual(backend.get("trace")[1]["state"], "converting")
+        backend.process.send_signal(signal.SIGTERM)  # to leave nothing behind
+        finish(backend.process, timeout=10)
+
+    def handle(self, number, handler):
+        self.addCleanup(signal.signal, number, signal.signal(number, handler))
+
+    def start_converting(self, name):
+        tree = make_tree(self.folder / name)
         (tree / "scripts/tracing/ctf2perfetto.py").write_text(SLOW_CONVERTER)
-        temporary = self.folder / f"{number.name}-temporary"
+        temporary = self.folder / f"{name}-temporary"
         temporary.mkdir()
         with mock.patch.dict(os.environ, {"TMPDIR": str(temporary)}):
             backend, client = self.start(HELLO_WITH_TRACE + BEAT, "--zephyr", tree)
@@ -638,7 +656,10 @@ class StopWhileConvertingTest(ServeTest):
         converter = int(marker.read_text())
         self.addCleanup(self.kill, converter)
         self.assertTrue(list(temporary.glob("*/trace/channel0_0")))
+        return backend, converter, temporary
 
+    def stop_while_converting(self, number, code):
+        backend, converter, temporary = self.start_converting(number.name)
         backend.process.send_signal(number)
         # The converter takes 60 s, so that the Host does not wait for it.
         ended, _, err = finish(backend.process, timeout=10)
