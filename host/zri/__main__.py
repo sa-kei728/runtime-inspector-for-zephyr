@@ -330,6 +330,13 @@ def serve(args):
         return 1
 
 
+def positive_integer(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise ValueError
+    return value
+
+
 def recording_time(text):
     ms = int(text)
     if ms not in range(1, LONGEST_TRACE_MS + 1):
@@ -373,7 +380,7 @@ def make_parser():
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
 
     watch_parser = commands.add_parser("watch", parents=[target], help="show the beats of the Target")
-    watch_parser.add_argument("--count", type=int, metavar="N", help="exit after N beats")
+    watch_parser.add_argument("--count", type=positive_integer, metavar="N", help="exit after N beats")
     watch_parser.set_defaults(run=watch)
 
     boot_parser = commands.add_parser("boot", parents=[target], help="show how long each boot step took")
@@ -383,7 +390,7 @@ def make_parser():
     boot_parser.set_defaults(run=boot, wrong_usage=boot_parser.error)
 
     threads_parser = commands.add_parser("threads", parents=[target], help="show the CPU and stack use of each thread")
-    threads_parser.add_argument("--count", type=int, metavar="N", help="exit after N tables")
+    threads_parser.add_argument("--count", type=positive_integer, metavar="N", help="exit after N tables")
     threads_parser.add_argument(
         "--stack-limit", type=limit, default=str(DEFAULT_STACK_LIMIT), metavar="P",
         help="warn when a thread has used more than P%% of its stack (default: %(default)s)",
@@ -393,7 +400,7 @@ def make_parser():
     metrics_parser = commands.add_parser(
         "metrics", parents=[target], help="show the memory, CPU, network, and other statistics of Zephyr"
     )
-    metrics_parser.add_argument("--count", type=int, metavar="N", help="exit after N looks")
+    metrics_parser.add_argument("--count", type=positive_integer, metavar="N", help="exit after N looks")
     metrics_parser.add_argument(
         "--elf", type=Path, metavar="FILE", help="show the names of heaps and slabs from this firmware file"
     )
