@@ -1,6 +1,7 @@
 """Tests for scripts/release_notes.py, with a small repository of their own."""
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -96,7 +97,8 @@ class ReleaseNotesTest(unittest.TestCase):
         for folder in ("docs/releases", "docs/ja/releases"):
             write_notes(self.root, "v0.1.0")
             (self.root / folder / "v0.1.0.md").unlink()
-            with self.subTest(folder), self.assertRaisesRegex(FileNotFoundError, f"write the notes.*/{folder}/v0.1.0.md"):
+            missing = re.escape(str(Path(folder, "v0.1.0.md")))  # with "\\" on Windows
+            with self.subTest(folder), self.assertRaisesRegex(FileNotFoundError, f"write the notes.*{missing}"):
                 notes(self.root, "v0.1.0")
         write_notes(self.root, "v0.1.0")
         with self.assertRaisesRegex(ValueError, "there is no tag v0.1.0"):
