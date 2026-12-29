@@ -319,6 +319,15 @@ class TraceTest(unittest.TestCase):
                         # Recording needs more of the stack of each thread. A full stack was too small.
                         self.assertEqual([row.name for row in rows if row.used == row.stack], [])
 
+    def test_f05_6_no_warning_for_the_idle_thread_after_recording(self):
+        # The stack use of a thread is its largest since the start, so it keeps what recording needed (D-197).
+        _, folder = self.record(self.qemu)
+        self.assertIn("idle", self.for_perfetto(folder)[0])
+        [rows] = shown_threads(self.show(self.qemu, "threads", "--count", "1"))
+        [idle] = [row for row in rows if row.name == "idle"]
+        print(f"after recording: {[row for row in rows if row.name in ('idle', 'logging')]}", file=sys.stderr)
+        self.assertEqual((idle.stack, idle.stack_low), (640, False), idle)
+
     def test_trace_and_beats_on_one_connection(self):
         for target in self.targets:
             with self.subTest(target.board):

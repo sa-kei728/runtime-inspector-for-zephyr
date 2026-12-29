@@ -205,8 +205,9 @@ config TRACING_BACKEND_NAME
 	default "zri_trace" if ZRI_TRACE
 
 # The idle thread needed 436 bytes while recording on qemu_x86. Zephyr's default is 320 there.
+# 640 keeps that below the 80% at which the Host warns.
 config IDLE_STACK_SIZE
-	default 512 if ZRI_TRACE && X86 && !X86_64 && !COVERAGE_GCOV
+	default 640 if ZRI_TRACE && X86 && !X86_64 && !COVERAGE_GCOV
 
 # The logging thread needed 900 bytes on qemu_x86 and 860 on qemu_riscv32. Zephyr's default is 768,
 # and larger in the builds that are left out here.
