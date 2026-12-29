@@ -3,19 +3,21 @@
 import contextlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Hashable, Iterator, Mapping
 from datetime import datetime, timezone
 from fractions import Fraction
 from http import HTTPStatus
+from typing import cast
 
 from .backend import Backend, CannotRecord, Reports, Snapshot
-from .compare import DEFAULT_LIMIT_MS, DEFAULT_LIMIT_PERCENT, Limits, compare, limit, warnings
+from .compare import Change, DEFAULT_LIMIT_MS, DEFAULT_LIMIT_PERCENT, Limits, compare, limit, warnings
+from .compare_usage import Change as UsageChange
 from .compare_usage import DEFAULT_LIMIT_BYTES, DEFAULT_LIMIT_CPU, UsageLimits, compare_usage, usage_warnings
 from .connection import DEFAULT_PORT
-from .falling import past_falls
-from .history import HistoryError, Name, reading
-from .measurement import Measurement
-from .metrics import NEEDS, Group, Load, compare_looks
+from .falling import Fall, Space, past_falls
+from .history import Details, History, HistoryError, Name, Reader, Run, reading
+from .measurement import Measurement, Step
+from .metrics import NEEDS, Group, Item, Load, compare_looks
 from .reason import Reason, reason_of
 from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples
@@ -27,6 +29,9 @@ HOST = re.compile(r"[^\s:/\x00-\x1f\x7f]{1,253}")
 SQLITE_INT = range(2**63)
 TRACE_OPTION = "CONFIG_ZRI_TRACE=y"
 
+# An answer, ready to become a JSON object.
+type Answer = dict[str, object]
+
 
 class ApiError(Exception):
     def __init__(self, status: HTTPStatus, reason: str):
@@ -34,13 +39,13 @@ class ApiError(Exception):
         self.status = status
 
 
-def said(key: str, reason: str | None) -> dict:
+def said(key: str, reason: str | None) -> Answer:
     """Return the English text, and what the dashboard needs to say it in its language, when that is known."""
     code = reason.code if isinstance(reason, Reason) else None
     return {key: reason, **({f"{key}_reason": code} if code else {})}
 
 
-def target(backend: Backend) -> dict:
+def target(backend: Backend) -> Answer:
     now = backend.snapshot
     reports = now.reports
     return {
@@ -63,7 +68,7 @@ def target(backend: Backend) -> dict:
     }  # fmt: skip
 
 
-def choose_target(backend: Backend, request: object) -> dict:
+def choose_target(backend: Backend, request: object) -> Answer:
     request = _object(request)
     host, port = request.get("host"), request.get("port", DEFAULT_PORT)
     if not isinstance(host, str) or not HOST.fullmatch(host):
@@ -76,8 +81,8 @@ def choose_target(backend: Backend, request: object) -> dict:
     return target(backend)
 
 
-def boot(backend: Backend) -> dict:
-    reports, measurement = _reported(backend.snapshot, "boot", "CONFIG_ZRI_BOOT=y")
+def boot(backend: Backend) -> Answer:
+    reports, measurement = _reported(backend.snapshot, lambda reports: reports.boot, "CONFIG_ZRI_BOOT=y")
     return {
         **_origin(measurement),
         "lost": measurement.lost,
@@ -90,10 +95,11 @@ def boot(backend: Backend) -> dict:
     }
 
 
-def threads(backend: Backend) -> dict:
-    reports, looks = _reported(backend.snapshot, "threads", "CONFIG_ZRI_THREADS=y")
+def threads(backend: Backend) -> Answer:
+    reports, looks = _reported(backend.snapshot, lambda reports: reports.threads, "CONFIG_ZRI_THREADS=y")
     return {
-        "updated": reports.threads_time.isoformat(),
+        # The time is there whenever the threads are.
+        "updated": cast(datetime, reports.threads_time).isoformat(),
         "lost": looks[1][0].lost,
         "threads": [
             {
@@ -109,11 +115,12 @@ def threads(backend: Backend) -> dict:
     }
 
 
-def metrics(backend: Backend) -> dict:
-    reports, looks = _reported(backend.snapshot, "metrics", "CONFIG_ZRI_METRICS=y")
+def metrics(backend: Backend) -> Answer:
+    reports, looks = _reported(backend.snapshot, lambda reports: reports.metrics, "CONFIG_ZRI_METRICS=y")
     report = compare_looks(*looks, reports.names.variables)
     return {
-        "updated": reports.metrics_time.isoformat(),
+        # The time is there whenever the metrics are.
+        "updated": cast(datetime, reports.metrics_time).isoformat(),
         "lost_slabs": report.lost_slabs,
         "heaps_full": report.heaps_full,
         "sources": {
@@ -127,7 +134,7 @@ def metrics(backend: Backend) -> dict:
     }
 
 
-def trace(backend: Backend) -> dict:
+def trace(backend: Backend) -> Answer:
     now = backend.snapshot
     recording = now.recording
     reason = _lacks(TRACE_OPTION) if _cannot_trace(now) else backend.why_not_record(now)
@@ -150,7 +157,7 @@ def trace_file(backend: Backend) -> bytes:
     return recording.data
 
 
-def start_trace(backend: Backend, request: object) -> dict:
+def start_trace(backend: Backend, request: object) -> Answer:
     ms = _object(request).get("ms")
     if type(ms) is not int or ms not in range(1, LONGEST_TRACE_MS + 1):
         raise ApiError(HTTPStatus.BAD_REQUEST, f"ms must be a whole number from 1 to {LONGEST_TRACE_MS}")
@@ -163,14 +170,14 @@ def start_trace(backend: Backend, request: object) -> dict:
     return trace(backend)
 
 
-def compare_results(backend: Backend, request: object) -> dict:
+def compare_results(backend: Backend, request: object) -> Answer:
     old, new = _results(request, Measurement, "zri boot")
     limits = Limits(
         _limit(request, "limit_percent", DEFAULT_LIMIT_PERCENT), _limit(request, "limit_ms", DEFAULT_LIMIT_MS)
     )
     comparison = compare(old, new, limits)
 
-    def change(of):
+    def change(of: Change) -> Answer:
         return {
             "name": of.name,
             "old_ms": _number(of.old),
@@ -199,7 +206,7 @@ def compare_results(backend: Backend, request: object) -> dict:
     }
 
 
-def compare_usages(backend: Backend, request: object) -> dict:
+def compare_usages(backend: Backend, request: object) -> Answer:
     old, new = _results(request, Usage, "zri usage")
     limits = UsageLimits(
         _limit(request, "limit_percent", DEFAULT_LIMIT_PERCENT),
@@ -208,7 +215,7 @@ def compare_usages(backend: Backend, request: object) -> dict:
     )
     comparison = compare_usage(old, new, limits)
 
-    def rows(changes):
+    def rows(changes: list[UsageChange]) -> list[Answer]:
         return [
             {
                 "name": of.name,
@@ -237,10 +244,10 @@ def compare_usages(backend: Backend, request: object) -> dict:
     }
 
 
-def _results(request, kind, command):
+def _results[T](request: object, kind: type[T], command: str) -> list[T]:
     """Return the two results of a request, which must both be of this kind."""
     request = _object(request)
-    results = []
+    results: list[T] = []
     for key in ("old", "new"):
         try:
             result = from_json(json.dumps(request.get(key)).encode())
@@ -253,7 +260,7 @@ def _results(request, kind, command):
     return results
 
 
-def history(backend: Backend, query: Mapping[str, str]) -> dict:
+def history(backend: Backend, query: Mapping[str, str]) -> Answer:
     kept = _history(backend)
     with _read_history(kept) as reader:
         runs = reader.runs()
@@ -266,7 +273,7 @@ def history(backend: Backend, query: Mapping[str, str]) -> dict:
     }
 
 
-def history_run(backend: Backend, query: Mapping[str, str]) -> dict:
+def history_run(backend: Backend, query: Mapping[str, str]) -> Answer:
     kept = _history(backend)
     with _read_history(kept) as reader:
         details = _details(reader, query)
@@ -280,28 +287,32 @@ def history_run(backend: Backend, query: Mapping[str, str]) -> dict:
     }
 
 
-def history_falls(backend: Backend, query: Mapping[str, str]) -> dict:
+def history_falls(backend: Backend, query: Mapping[str, str]) -> Answer:
     with _read_history(_history(backend)) as reader:
         details = _details(reader, query)
-        falls = past_falls(reader.spaces(details.run.id))
+        # A dict with narrower keys is not a Mapping[Hashable, ...] for mypy, although past_falls() only reads it.
+        spaces = cast(Iterator[tuple[float, Mapping[Hashable, Space | None]]], reader.spaces(details.run.id))
+        falls = past_falls(spaces)
     names = {(name.source, name.id): name.name for name in details.names}
+    # The keys of the falls are those that spaces() gives: the source and the ID.
+    keyed = [(cast(tuple[str, str], fall.key), fall) for fall in falls]
     return {
         "falls": [
             {
-                "source": fall.key[0],
-                "id": fall.key[1],
-                "name": names[fall.key],
+                "source": key[0],
+                "id": key[1],
+                "name": names[key],
                 "since": _iso(fall.since * 1000),
                 "until": _iso(fall.until * 1000),
                 "goes_on": fall.goes_on,
                 "free": fall.free,
             }
-            for fall in falls
+            for key, fall in keyed
         ]
     }
 
 
-def history_points(backend: Backend, query: Mapping[str, str]) -> dict:
+def history_points(backend: Backend, query: Mapping[str, str]) -> Answer:
     kept = _history(backend)
     try:
         name = Name(*(query[field] for field in Name._fields))
@@ -331,14 +342,14 @@ def history_points(backend: Backend, query: Mapping[str, str]) -> dict:
     }
 
 
-def _history(backend):
+def _history(backend: Backend) -> History:
     if backend.history is None:
         raise ApiError(HTTPStatus.NOT_FOUND, Reason("zri serve runs with --no-history", "no_history"))
     return backend.history
 
 
 @contextlib.contextmanager
-def _read_history(kept):
+def _read_history(kept: History) -> Iterator[Reader]:
     try:
         with reading(kept.file) as reader:
             yield reader
@@ -347,7 +358,7 @@ def _read_history(kept):
         raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, reason) from error
 
 
-def _details(reader, query):
+def _details(reader: Reader, query: Mapping[str, str]) -> Details:
     details = reader.details(_whole_number(query, "run"))
     if details is None:
         text = "there is no such run. It may have been deleted for newer ones"
@@ -355,7 +366,7 @@ def _details(reader, query):
     return details
 
 
-def _run(kept, run):
+def _run(kept: History, run: Run) -> Answer:
     return {
         "run": run.id,
         "address": run.address,
@@ -368,21 +379,22 @@ def _run(kept, run):
     }
 
 
-def _iso(ms):
+def _iso(ms: float) -> str:
     return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat()
 
 
-def _whole_number(query, key, default=None):
+def _whole_number(query: Mapping[str, str], key: str, default: int | None = None) -> int:
     text = query.get(key, default)
     try:
-        if (value := int(text)) in SQLITE_INT:
+        # int() raises the TypeError that is caught here when there is neither a text nor a default.
+        if (value := int(cast(str | int, text))) in SQLITE_INT:
             return value
     except (TypeError, ValueError):
         pass
     raise ApiError(HTTPStatus.BAD_REQUEST, f"{key} must be a whole number")
 
 
-def _state(snapshot):
+def _state(snapshot: Snapshot) -> str:
     if snapshot.address is None:
         return "no_target"
     if not snapshot.is_connected:
@@ -391,11 +403,11 @@ def _state(snapshot):
     return "recording" if recording and recording.state in ("requested", "recording") else "connected"
 
 
-def _reported(snapshot: Snapshot, kind: str, option: str) -> tuple[Reports, object]:
-    """Return the last report of this kind, which may be from before the connection ended."""
+def _reported[T](snapshot: Snapshot, get: Callable[[Reports], T | None], option: str) -> tuple[Reports, T]:
+    """Return the last report that get() picks, which may be from before the connection ended."""
     reports = snapshot.reports
-    found = reports and getattr(reports, kind)
-    if found:
+    found = get(reports) if reports else None
+    if reports and found:
         return reports, found
     # A Target sends all that it reports before its first beat.
     if reports and reports.beat:
@@ -406,16 +418,16 @@ def _reported(snapshot: Snapshot, kind: str, option: str) -> tuple[Reports, obje
     raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, snapshot.error or waiting)
 
 
-def _cannot_trace(snapshot):
+def _cannot_trace(snapshot: Snapshot) -> bool:
     return snapshot.reports is not None and snapshot.reports.hello.trace_buffer is None
 
 
-def _lacks(option):
+def _lacks(option: str) -> Reason:
     text = f"the firmware does not report this. Build it with {option}."
     return Reason(text, "lacks_option", option=option)
 
 
-def _origin(measurement: Measurement | Usage):
+def _origin(measurement: Measurement | Usage) -> Answer:
     return {
         "time": measurement.time.isoformat(),
         "fw": measurement.fw,
@@ -424,7 +436,7 @@ def _origin(measurement: Measurement | Usage):
     }
 
 
-def _step(measurement, step):
+def _step(measurement: Measurement, step: Step) -> Answer:
     return {
         "level": step.level,
         "function": step.function,
@@ -434,7 +446,7 @@ def _step(measurement, step):
     }
 
 
-def _metric(source, item, falls):
+def _metric(source: str, item: Item, falls: Mapping[tuple[str, int], Fall]) -> Answer:
     if isinstance(item, Load):
         return {"cpu": item.cpu, "percent": _number(item.percent)}
     if isinstance(item, Group):
@@ -447,11 +459,12 @@ def _metric(source, item, falls):
         "used": item.used,
         "free": item.free,
         "most_used": item.most_used,
-        "falling": fall and _fall(fall, item.free),
+        # Only a memory that was measured has a fall.
+        "falling": fall and _fall(fall, cast(int, item.free)),
     }
 
 
-def _fall(fall, free):
+def _fall(fall: Fall, free: int) -> Answer:
     left = fall.seconds_left(free)
     return {
         "since": datetime.fromtimestamp(fall.since, timezone.utc).isoformat(),
@@ -459,22 +472,22 @@ def _fall(fall, free):
     }
 
 
-def _number(value: Fraction | int | None):
+def _number(value: Fraction | int | None) -> float | None:
     return None if value is None else float(value)
 
 
-def _object(request):
+def _object(request: object) -> dict[str, object]:
     if type(request) is not dict:
         raise ApiError(HTTPStatus.BAD_REQUEST, "expected a JSON object")
     return request
 
 
-def _limit(request, key, default):
-    value = request.get(key, default)
+def _limit(request: object, key: str, default: int) -> Fraction:
+    value = _object(request).get(key, default)
     try:
         if type(value) not in (int, float):
             raise ValueError
-        return limit(value)
+        return limit(cast(float, value))  # an int or a float, as checked above
     except (ValueError, OverflowError) as error:
         reason = Reason(f"{key} must be a number of at least 0", "limit_invalid", key=key)
         raise ApiError(HTTPStatus.BAD_REQUEST, reason) from error
