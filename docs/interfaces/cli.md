@@ -50,7 +50,7 @@ It also takes the [connection options](#connection-options).
 | Argument | Required | Default | Values | What it is |
 |---|---|---|---|---|
 | `host` | yes | - | name or address | Address of the target |
-| `--count N` | no | - | integer | Exit after N beats. 0 or less exits without showing one. Without it, go on until Ctrl+C |
+| `--count N` | no | - | integer, 1 or more | Exit after N beats. Without it, go on until Ctrl+C |
 
 ### `zri boot`
 
@@ -76,7 +76,7 @@ It also takes the [connection options](#connection-options).
 | Argument | Required | Default | Values | What it is |
 |---|---|---|---|---|
 | `host` | yes | - | name or address | Address of the target |
-| `--count N` | no | - | integer | Exit after N tables. 0 or less exits without showing one. Without it, go on until Ctrl+C |
+| `--count N` | no | - | integer, 1 or more | Exit after N tables. Without it, go on until Ctrl+C |
 | `--stack-limit P` | no | `80` | number, 0 or more | Warn when a thread has used more than P% of its stack |
 
 ### `zri metrics`
@@ -88,7 +88,7 @@ It also takes the [connection options](#connection-options).
 | Argument | Required | Default | Values | What it is |
 |---|---|---|---|---|
 | `host` | yes | - | name or address | Address of the target |
-| `--count N` | no | - | integer | Exit after N looks. 0 or less exits without showing one. Without it, go on until Ctrl+C |
+| `--count N` | no | - | integer, 1 or more | Exit after N looks. Without it, go on until Ctrl+C |
 | `--elf FILE` | no | - | file | Firmware file of the build that runs, to show the names of heaps and slabs |
 
 ### `zri usage`

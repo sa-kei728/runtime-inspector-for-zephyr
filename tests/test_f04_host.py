@@ -5,7 +5,7 @@ import sys
 import unittest
 from unittest import mock
 
-from host_cli import HOST_DIR, FakeTargetTest, ThreadRow, finish, last_screen, shown_threads, start_zri
+from host_cli import HOST_DIR, FakeTargetTest, ThreadRow, finish, last_screen, shown_threads, start_host, start_zri
 from test_f02_host import BEAT, HELLO, boot_messages, line
 
 sys.path.insert(0, str(HOST_DIR))
@@ -306,6 +306,22 @@ class OtherCommandsTest(FakeTargetTest):
             with self.subTest(name):
                 host, _ = self.serve(HELLO + data + BEAT, "watch", "--count", "1")
                 self.assert_reports_error(finish(host))
+
+
+class CountTest(FakeTargetTest):
+    """--count of watch, threads, and metrics."""
+
+    def test_less_than_1_or_no_integer_is_wrong_usage_before_the_connection(self):
+        for command in ("watch", "threads", "metrics"):
+            for value in ("0", "-1", "1.5", "-1.5", "x", ""):
+                with self.subTest(command, value=value):
+                    host = start_host(self.port, command, "--count", value)
+                    code, out, err = finish(host)
+                    self.assertEqual((code, out), (2, ""), err)
+                    self.assertIn("argument --count: invalid positive_integer value", err)
+        self.server.settimeout(0)
+        with self.assertRaises(BlockingIOError):  # nobody has connected
+            self.server.accept()
 
 
 class ParseTest(unittest.TestCase):
