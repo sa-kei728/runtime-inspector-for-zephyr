@@ -40,7 +40,7 @@ from .result_file import ResultFileError, from_json, to_json, usage_to_json
 from .server import PAGES, Server, read_pages
 from .threads import DEFAULT_STACK_LIMIT, Sample, compare_samples, thread_table
 from .usage import Usage, UsageError, from_looks, looks as usage_looks, report as report_usage, wait_for
-from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError
+from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError, stopping
 
 if sys.platform == "win32":
     import ctypes
@@ -341,7 +341,8 @@ def serve(args: argparse.Namespace) -> int:
             backend.choose(args.host, args.port)
         else:
             print("no target yet. Choose one on the page", flush=True)
-        server.serve_forever()
+        with stopping(backend.conversions):
+            server.serve_forever()
         return 1
 
 
