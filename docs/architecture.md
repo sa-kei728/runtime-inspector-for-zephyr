@@ -103,7 +103,7 @@ flowchart TB
 ```
 
 - CLIと`zri serve`は、同じ処理でTargetとつながります。`backend.py`、`server.py`、`api.py`を通るのは`zri serve`だけです。
-- `output.py`は、標準出力の読み手が先に閉じたことを、Targetとの接続の失敗と分けます。`backend.py`も使います。
+- `output.py`は、標準出力か標準エラー出力の読み手が先に閉じたことを、Targetとの接続の失敗と分けます。`backend.py`と`server.py`も使います。
 - `reason.py`は、失敗と警告の理由に、画面がほかの言語で表示するための種類を付けます([F20](features/F20-language.md))。CLIの文は変わりません。どの層からも使います。
 - `server.py`は、`Host`と`Origin`のヘッダーを第7層で検査し、ほかのWebサイトからの要求を断ります。
 

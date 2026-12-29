@@ -1,7 +1,7 @@
-"""Tells a standard output that its reader has closed apart from every other failure.
+"""Tells a standard output or error that its reader has closed apart from every other failure.
 
 A connection to the Target that breaks can raise BrokenPipeError too, so the kind of the error is not enough:
-only what the writes to the standard output raise counts.
+only what the writes to these two raise counts.
 """
 
 import contextlib
@@ -16,11 +16,11 @@ OUTPUT_CLOSED = 141  # exit code, the same as of a program that SIGPIPE ends
 
 
 class OutputClosed(Exception):
-    """The reader of the standard output is gone. Not an OSError, which the commands report as an error."""
+    """The reader of the standard output or error is gone. Not an OSError, which the commands report as an error."""
 
 
 class Output:
-    """Stands in for the standard output. Once a write has failed, what follows is thrown away."""
+    """Stands in for the standard output or error. Once a write has failed, what follows is thrown away."""
 
     def __init__(self, stream: TextIO):
         self._stream = stream

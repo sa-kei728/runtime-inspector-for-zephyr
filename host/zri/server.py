@@ -14,6 +14,7 @@ from urllib.parse import parse_qsl
 from . import api
 from .api import Answer, ApiError
 from .backend import Backend
+from .output import OutputClosed
 from .reason import Reason, reason_of
 
 FORMAT = 1
@@ -86,8 +87,12 @@ class Server(ThreadingHTTPServer):
         self.hosts = {f"{name}:{self.server_port}" for name in (ADDRESS, "localhost")}
 
     def handle_error(self, request: socket.socket | tuple[bytes, socket.socket], client_address: object) -> None:
-        if not isinstance(sys.exception(), ConnectionError):  # such as a page that was closed
+        if isinstance(sys.exception(), ConnectionError):  # such as a page that was closed
+            return
+        try:
             super().handle_error(request, client_address)
+        except OutputClosed:
+            self.shutdown()  # nobody reads the standard error: end serve, as any other command ends
 
     def server_bind(self) -> None:
         # HTTPServer would look up the name of this computer, which may take long.
