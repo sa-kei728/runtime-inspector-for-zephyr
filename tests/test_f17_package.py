@@ -24,6 +24,9 @@ from make_release import pack  # noqa: E402
 
 SYSTEMS = ("ubuntu:24.04", "ubuntu:26.04", "debian:13")
 PACKAGE = os.environ.get("ZRI_DEB")
+# Seconds for the script in a fresh system. It takes about 2 minutes, of which 1 or so is for the packages. A slow
+# server of the packages can make that 10 minutes. The job of GitHub Actions ends after 30 minutes or more.
+LIMIT = 900
 
 
 def release(folder, version):
@@ -34,6 +37,15 @@ def release(folder, version):
     for name in ("index.html", "licenses.md"):
         (folder / "host/zri/web" / name).write_text(name)
     return pack(folder, version, folder)
+
+
+def report(code, output):
+    """What to show of a script that failed: when each step started, and the end of the output."""
+    lines = output.splitlines()
+    steps = [line for line in lines if line.startswith("== ")]
+    if code == 124:  # timeout ended it
+        steps.append(f"== {LIMIT}s cut off, in the last step above")
+    return "\n".join([*steps, "-- the end of the output:", output[-5000:]])
 
 
 class CommandTest(unittest.TestCase):
@@ -100,6 +112,24 @@ class PackageTest(unittest.TestCase):
                 self.assertEqual(mode, "drwxr-xr-x" if name.endswith("/") else file)
 
 
+@unittest.skipUnless(sys.platform == "linux", "the script runs only on Debian and Ubuntu")
+class CutOffTest(unittest.TestCase):
+    def test_the_output_tells_which_step_took_the_time(self):
+        """A server of the packages that does not answer in time, with much output after the start of the step."""
+        with tempfile.TemporaryDirectory() as folder:
+            # Nothing is copied or installed here: the script stops in the first installation.
+            fakes = {"cp": "exit 0", "apt-get": 'case "$*" in *--download-only*) seq 10000; sleep 60 ;; esac'}
+            for name, body in fakes.items():
+                Path(folder, name).write_text(f"#!/bin/sh\n{body}\n")
+                Path(folder, name).chmod(0o755)
+            env = dict(os.environ, PATH=f"{folder}{os.pathsep}{os.environ['PATH']}")
+            done = subprocess.run(["timeout", "2", "bash", str(ROOT / "tests/installed_package.sh")], env=env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)  # fmt: skip
+        shown = report(done.returncode, done.stdout)
+        self.assertEqual(done.returncode, 124, shown)
+        self.assertRegex(shown, r"== \d+s apt-get update\n== \d+s download what zri needs\n== 900s cut off")
+
+
 @unittest.skipUnless(PACKAGE, "ZRI_DEB names no package")
 class InstalledTest(unittest.TestCase):
     def test_f17_1_to_f17_6_in_fresh_systems(self):
@@ -108,13 +138,13 @@ class InstalledTest(unittest.TestCase):
         def run(system):
             command = ["docker", "run", "--rm", "-v", f"{Path(PACKAGE).resolve()}:/zri.deb:ro",
                        "-v", f"{ROOT}:/repository:ro", system,
-                       "timeout", "400", "bash", "/repository/tests/installed_package.sh"]  # fmt: skip
+                       "timeout", str(LIMIT), "bash", "/repository/tests/installed_package.sh"]  # fmt: skip
             return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
         with ThreadPoolExecutor() as pool:
             for system, done in zip(SYSTEMS, pool.map(run, SYSTEMS)):
                 with self.subTest(system):
-                    self.assertEqual(done.returncode, 0, done.stdout[-5000:])
+                    self.assertEqual(done.returncode, 0, report(done.returncode, done.stdout))
                     self.assertIn("everything has passed", done.stdout)
                     print(system, done.stdout.splitlines()[-1])
 
