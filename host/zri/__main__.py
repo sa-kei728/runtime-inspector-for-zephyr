@@ -10,6 +10,7 @@ import shutil
 import signal
 import socket
 import sys
+import threading
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,7 +40,9 @@ from .protocol import Beat, Boot, Hello, Init, Message, Messages, Metrics, Proto
 from .result_file import ResultFileError, from_json, to_json, usage_to_json
 from .server import PAGES, Server, read_pages
 from .threads import DEFAULT_STACK_LIMIT, Sample, compare_samples, thread_table
+from .top import follow
 from .usage import Usage, UsageError, from_looks, looks as usage_looks, report as report_usage, wait_for
+from .words import LANGUAGES, Words, language_of_this_computer
 from .zephyr_tree import SAVED_FOR_PERFETTO, ZephyrTree, ZephyrTreeError, stopping
 
 if sys.platform == "win32":
@@ -346,6 +349,21 @@ def serve(args: argparse.Namespace) -> int:
         return 1
 
 
+def top(args: argparse.Namespace) -> int:
+    if args.elf:
+        read_names(args.elf)  # to find a wrong file at once
+    if not understands_escapes(sys.stdout):
+        print("error: zri top needs a terminal that understands escape sequences", file=sys.stderr)
+        return 1
+    if sys.platform == "win32":
+        signal.signal(signal.SIGINT, signal.default_int_handler)  # to put the terminal back before the end
+    failed = threading.Event()
+    settings = Settings(args.timeout, args.elf, None, None)
+    with contextlib.closing(Backend(settings, failed.set, say=lambda _: None)) as backend:
+        backend.choose(args.host, args.port)
+        return follow(backend, Words(args.lang or language_of_this_computer()), failed, sys.stdout)
+
+
 def positive_integer(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -405,6 +423,7 @@ def make_parser() -> argparse.ArgumentParser:
     add_usage(commands, target)
     add_trace(commands, target, zephyr)
     add_serve(commands, connection, zephyr)
+    add_top(commands, target)
     add_intervals(commands, zephyr)
     add_compare(commands)
     add_completion(commands)
@@ -492,6 +511,18 @@ def add_serve(commands: Commands, connection: argparse.ArgumentParser, zephyr: a
     )  # fmt: skip
     serve_parser.add_argument("--no-history", action="store_true", help="do not keep the metrics")
     serve_parser.set_defaults(run=serve)
+
+
+def add_top(commands: Commands, target: argparse.ArgumentParser) -> None:
+    top_parser = commands.add_parser(
+        "top", parents=[target], help="stay connected, and show what matters on the whole terminal"
+    )
+    top_parser.add_argument("--elf", type=Path, metavar="FILE", help="show names from this firmware file")
+    top_parser.add_argument(
+        "--lang", choices=LANGUAGES, metavar="LANGUAGE",
+        help="show the screen in this language: en or ja (default: language of this computer)",
+    )  # fmt: skip
+    top_parser.set_defaults(run=top)
 
 
 def add_intervals(commands: Commands, zephyr: argparse.ArgumentParser) -> None:
@@ -587,7 +618,7 @@ def run_command() -> int:
         return 1
     except KeyboardInterrupt:
         # Ctrl+C is how these end. The others have not given their result.
-        return 0 if args.run in (watch, threads, metrics, serve) else INTERRUPTED
+        return 0 if args.run in (watch, threads, metrics, serve, top) else INTERRUPTED
 
 
 if __name__ == "__main__":

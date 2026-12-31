@@ -253,7 +253,8 @@ class EnvironmentTest(unittest.TestCase):
             with self.subTest(document):
                 found = sections(read(document))
                 heading = {"docs/interfaces/cli.md": "Environment variables", "docs/ja/interfaces/cli.md": "環境変数"}
-                self.assertEqual({names(row[0])[0] for row in table(found[heading[document]])}, read_by_host)
+                rows = table(found[heading[document]])
+                self.assertEqual({name for row in rows for name in names(row[0])}, read_by_host)
 
 
 if __name__ == "__main__":

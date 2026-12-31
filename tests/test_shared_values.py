@@ -4,6 +4,7 @@ What is written twice in Python is one constant there, so only the other languag
 The answers of zri serve, and the number of their format, are in test_api_types.py.
 """
 
+import ast
 import re
 import sys
 import unittest
@@ -17,7 +18,9 @@ from zri.api import LONGEST_TRACE_MS  # noqa: E402
 from zri.compare import DEFAULT_LIMIT_MS, DEFAULT_LIMIT_PERCENT  # noqa: E402
 from zri.compare_usage import DEFAULT_LIMIT_BYTES, DEFAULT_LIMIT_CPU  # noqa: E402
 from zri.connection import DEFAULT_PORT  # noqa: E402
+from zri.reason import KINDS  # noqa: E402
 from zri.threads import DEFAULT_STACK_LIMIT  # noqa: E402
+from zri.words import REASONS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -76,6 +79,20 @@ class SharedValuesTest(unittest.TestCase):
 
     def test_stack_limit(self):
         self.assertEqual(self.number("web/src/limits.ts", r"^export const STACK_LIMIT = (\d+);$"), DEFAULT_STACK_LIMIT)
+
+    def test_japanese_reasons(self):
+        text = (ROOT / "web/src/reasons.ts").read_text(encoding="utf-8")
+        found = re.findall(r"^  (\w+): \([^)]*\) =>\s+([`\"])(.*)\2,$", text, re.MULTILINE)
+        web = {kind: re.sub(r"\$\{(\w+)\}", r"{\1}", reason) for kind, _, reason in found}
+        self.assertEqual({kind: web.get(kind) for kind in REASONS}, REASONS)
+
+    def test_reasons_of_a_connection_are_all_in_japanese(self):
+        used = {"bad_message"}  # the others of backend.py are about traces
+        for name in ("connection", "elf", "metrics", "overview", "protocol"):
+            tree = ast.parse((HOST_DIR / "zri" / f"{name}.py").read_text(encoding="utf-8"))
+            used |= {node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and node.value in KINDS}
+        self.assertGreater(len(used), 10)
+        self.assertEqual(used - REASONS.keys(), set())
 
 
 if __name__ == "__main__":
