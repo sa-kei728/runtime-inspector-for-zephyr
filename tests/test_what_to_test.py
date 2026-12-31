@@ -58,7 +58,8 @@ class WhatToTestTest(unittest.TestCase):
 
     def test_pull_request_that_can_change_a_result(self):
         test_yml = ".github/workflows/test.yml"
-        for path in ("target/src/agent.c", "web/src/a.md.ts", "tests/a.py", "scripts/a.py", test_yml, "LICENSE"):
+        plan = "docs/e2e.md"  # which the dashboard reads
+        for path in ("target/src/agent.c", "web/src/a.md.ts", "tests/a.py", "scripts/a.py", test_yml, "LICENSE", plan):
             with self.subTest(path):
                 self.merge("docs/a.md", path)
                 self.assertEqual(self.ask("pull_request", "refs/pull/1/merge"), "all")
