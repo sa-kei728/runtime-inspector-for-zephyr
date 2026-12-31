@@ -5,17 +5,20 @@ import re
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 from host_cli import HOST_DIR, Backend, FakeTargetTest, finish, run_compare, run_host
 from test_f02_host import BUILD, HELLO, elf, line
 from test_f03_host import SAVED as SAVED_BOOT
+from test_f03_host import SAVED_BEFORE
 from test_f04_host import sample, thread
 from test_f07_host import OBJECT, heap, look, metric
 
 sys.path.insert(0, str(HOST_DIR))
 
 from zri.result_file import ResultFileError, from_json, usage_to_json  # noqa: E402
+from zri.usage import HeapsUse, HeapUse, ThreadsUse, ThreadUse, Usage  # noqa: E402
 
 UNNAMED = 0x20000999
 # What usage --save writes for messages().
@@ -188,6 +191,37 @@ Measured for 10.0 s, from 5.0 s after the boot
         for options in (("--save", self.result), ("--seconds", "0"), ("--from", "-1"), ("--seconds", "nan")):
             with self.subTest(options):
                 self.assertEqual(run_host(self.port, "usage", *options)[0], 2)
+
+
+class OlderUsageTest(ResultTest):
+    def test_f18_1_result_of_an_older_version(self):
+        file = SAVED_BEFORE / "usage-v0.6.0.json"  # written by zri usage --save of v0.6.0
+        before = file.read_bytes()
+        expected = Usage(
+            time=datetime(2026, 12, 31, 2, 23, 13, tzinfo=timezone.utc),
+            fw="0.1.0",
+            board="qemu_cortex_m3",
+            zephyr="4.5.1",
+            start_ms=5000,
+            end_ms=15000,
+            threads=ThreadsUse(
+                cycles=10000,
+                lost=0,
+                items=(
+                    ThreadUse("idle", cycles=8000, stack=320, used=152),
+                    ThreadUse("work", cycles=1500, stack=1000, used=400),
+                    ThreadUse("helper", cycles=500, stack=1000, used=None),
+                ),
+            ),
+            heaps=HeapsUse(full=False, items=(HeapUse("demo_heap", most_used=1000, size=4000),)),
+        )
+        self.assertEqual(from_json(before), expected)
+        now = self.directory / "now.json"
+        now.write_text(json.dumps(SAVED), encoding="utf-8")  # what usage --save writes now
+        code, out, err = run_compare(file, now)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Nothing uses more", out)
+        self.assertEqual(file.read_bytes(), before)
 
 
 class UsageFormatTest(unittest.TestCase):
