@@ -133,7 +133,7 @@ class WindowTest(FakeTargetTest):
                 shown.host.set(host)
                 shown.port.set(port)
                 shown.connect.invoke()
-                self.wait_for(shown, why, "No target")
+                self.wait_for(shown, why, "No target", without=("Busiest threads", "No data"))
         shown.host.set(" 127.0.0.1 ")
         shown.port.set(str(self.port))
         shown.connect.invoke()
@@ -180,7 +180,7 @@ class WindowTest(FakeTargetTest):
     def test_an_error_in_the_window_ends_it(self):
         failed = threading.Event()
         with contextlib.closing(Backend(Settings(5, None, None, None), failed.set, say=lambda _: None)) as backend:
-            with mock.patch.object(window.Window, "_show_memories", side_effect=[None, ValueError("wrong")]):
+            with mock.patch.object(window.Window, "refresh", side_effect=[None, ValueError("wrong")]):
                 with self.assertRaisesRegex(ValueError, "wrong"):
                     window.show(backend, Words("en"), failed, None, DEFAULT_PORT)
 

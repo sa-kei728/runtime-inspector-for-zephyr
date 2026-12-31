@@ -85,9 +85,11 @@ class Window:
             label.pack(fill="x", pady=(self._gap // 2, 0))
         self.warnings = ttk.Label(page, foreground=RED)
         self.warnings.pack(fill="x")
-        self.graph = tk.Canvas(page, height=line * 6, background="white", highlightthickness=0)
-        self.threads = Table(page, THREAD_COLUMNS, MOST_THREADS, self._bold, line)
-        self.memories = Table(page, MEMORY_COLUMNS, MOST_MEMORIES, self._bold, line)
+        self.body = ttk.Frame(page)
+        self.body.pack(fill="both", expand=True)
+        self.graph = tk.Canvas(self.body, height=line * 6, background="white", highlightthickness=0)
+        self.threads = Table(self.body, THREAD_COLUMNS, MOST_THREADS, self._bold, line)
+        self.memories = Table(self.body, MEMORY_COLUMNS, MOST_MEMORIES, self._bold, line)
         # What is packed last gives up its space first: the graph, and not the tables.
         self.memories.pack(side="bottom", fill="x")
         self.threads.pack(side="bottom", fill="x")
@@ -163,6 +165,10 @@ class Window:
         self.warnings.configure(
             text="\n".join(words.text("warning", text=words.warning(each)) for each in overview.warnings)
         )
+        if not overview.hello:  # the lines above say why there is nothing
+            self.body.pack_forget()
+            return
+        self.body.pack(fill="both", expand=True)
         self._draw(overview, datetime.now(timezone.utc))
         self._show_threads(overview)
         self._show_memories(overview)
