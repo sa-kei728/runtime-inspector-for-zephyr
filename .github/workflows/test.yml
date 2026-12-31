@@ -136,6 +136,8 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/zephyr
+        with:
+          modules: ${{ matrix.half == 2 && 'hal_nxp' || '' }} # test_f06_target builds for the FRDM-MCXN947
 
       - name: Run the tests
         working-directory: tests
