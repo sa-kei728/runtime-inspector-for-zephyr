@@ -39,7 +39,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 
 Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. If you replace zri with another version while a page is open, the page may ask you to reload it.
 
-The page is in English or Japanese: choose **English** or **日本語** at the top. At first, it follows the language of your browser, and your choice is kept in the browser. Names, settings, commands, files, and units stay as they are, and so do errors of your operating system. On the command line, only [`top`](#the-target-at-a-glance) is in Japanese too.
+The page is in English or Japanese: choose **English** or **日本語** at the top. At first, it follows the language of your browser, and your choice is kept in the browser. Names, settings, commands, files, and units stay as they are, and so do errors of your operating system. Of the other commands, only [`top`](#the-target-at-a-glance) and [`window`](#the-same-in-a-window) are in Japanese too.
 
 You can also start `serve` without an address, and enter it on the page. The history and the comparison of saved boots work without a target. To look at another target, select **Change target** at the top of any screen:
 
@@ -85,11 +85,12 @@ A newer version of zri can use the history and the saved boots of an older one, 
 
 ## Commands
 
-Without a browser, `top` shows the overview of the target in the terminal, and each of the other commands shows one thing. The target serves one host at a time, so stop `serve` first. The outputs below are from the demo [`pipeline`](demos.md#pipeline-a-load-that-comes-and-goes) in QEMU, with a light load. **They do not represent the performance of real hardware.**
+Without a browser, `top` shows the overview of the target in the terminal, `window` shows it in a window, and each of the other commands shows one thing. The target serves one host at a time, so stop `serve` first. The outputs below are from the demo [`pipeline`](demos.md#pipeline-a-load-that-comes-and-goes) in QEMU, with a light load. **They do not represent the performance of real hardware.**
 
 | Command | What it does |
 |---|---|
 | [`top`](#the-target-at-a-glance) | Shows the CPU load, the threads, the memory, and the warnings on one screen |
+| [`window`](#the-same-in-a-window) | Shows the same in a window |
 | [`boot`](#boot-time) | Shows how long each boot step took |
 | [`usage`](#what-uses-more) | Measures the CPU, stack, and heap use for some time |
 | [`compare`](#what-got-slower) | Shows what got slower, or [uses more](#what-uses-more), between two saved results |
@@ -98,7 +99,7 @@ Without a browser, `top` shows the overview of the target in the terminal, and e
 | [`trace`, `intervals`](#why-a-thread-runs-late) | Record what the threads do, and show why one runs late |
 | `watch` | Checks the connection by showing a message every second |
 
-`--help` after a command lists its options, and [Commands of `zri`](interfaces/cli.md) describes all of them, with the exit codes and environment variables. A command that connects gives up when the target is silent for 10 seconds, while `serve` and `top` connect again. Change this time with `--timeout`.
+`--help` after a command lists its options, and [Commands of `zri`](interfaces/cli.md) describes all of them, with the exit codes and environment variables. A command that connects gives up when the target is silent for 10 seconds, while `serve`, `top`, and `window` connect again. Change this time with `--timeout`.
 
 ### The target at a glance
 
@@ -136,6 +137,18 @@ L: 日本語  q: quit
 It fills the terminal, and is updated every second. It shows up to seven threads and five memories, and fewer in a small terminal. The graph covers the last ten minutes. When the target restarts or the connection is lost, `top` says why, keeps the last values with their time, and connects again. Press `L` to change between English and Japanese, and `q` to leave.
 
 `top` opens no port on your computer, and saves nothing. For the history, traces, and a comparison of two versions, use the [dashboard](#dashboard) or the other commands.
+
+### The same in a window
+
+```sh
+zri window
+```
+
+The window shows what `top` shows. Enter the address of the target at the top, and choose **Connect**. You can also give the address and `--elf` in the command, as with `top`. Choose the language at the top right. To end the command, close the window.
+
+- The window uses `tkinter`, which comes with Python on Windows. Ubuntu and Debian have it in a package of its own: `sudo apt install python3-tk`.
+- Screen readers cannot read the window. Use the dashboard or the other commands with them.
+- Like `top`, it opens no port on your computer, and saves nothing.
 
 ### Boot time
 

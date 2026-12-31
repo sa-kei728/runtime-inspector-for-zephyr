@@ -2,7 +2,6 @@
 
 import contextlib
 import json
-import re
 from collections.abc import Callable, Hashable, Iterator, Mapping
 from datetime import datetime, timezone
 from fractions import Fraction
@@ -13,7 +12,7 @@ from .backend import Backend, CannotRecord, Reports, Snapshot
 from .compare import Change, DEFAULT_LIMIT_MS, DEFAULT_LIMIT_PERCENT, Limits, compare, limit, warnings
 from .compare_usage import Change as UsageChange
 from .compare_usage import DEFAULT_LIMIT_BYTES, DEFAULT_LIMIT_CPU, UsageLimits, compare_usage, usage_warnings
-from .connection import DEFAULT_PORT
+from .connection import DEFAULT_PORT, why_no_host, why_no_port
 from .falling import Fall, Space, past_falls
 from .history import Details, History, HistoryError, Name, Reader, Run, reading
 from .measurement import Measurement, Step
@@ -26,7 +25,6 @@ from .usage import Usage
 
 LONGEST_TRACE_MS = 600_000
 MOST_POINTS = 5000
-HOST = re.compile(r"[^\s:/\x00-\x1f\x7f]{1,253}")
 SQLITE_INT = range(2**63)
 TRACE_OPTION = "CONFIG_ZRI_TRACE=y"
 
@@ -72,13 +70,9 @@ def target(backend: Backend) -> Answer:
 def choose_target(backend: Backend, request: object) -> Answer:
     request = _object(request)
     host, port = request.get("host"), request.get("port", DEFAULT_PORT)
-    if not isinstance(host, str) or not HOST.fullmatch(host):
-        text = "host must be a name or an IPv4 address, without the port"
-        raise ApiError(HTTPStatus.BAD_REQUEST, Reason(text, "host_invalid"))
-    if type(port) is not int or port not in range(1, 2**16):
-        text = "port must be a whole number from 1 to 65535"
-        raise ApiError(HTTPStatus.BAD_REQUEST, Reason(text, "port_invalid"))
-    backend.choose(host, port)
+    if why := why_no_host(host) or why_no_port(port):
+        raise ApiError(HTTPStatus.BAD_REQUEST, why)
+    backend.choose(cast(str, host), cast(int, port))
     return target(backend)
 
 

@@ -19,9 +19,9 @@ from itertools import pairwise
 from typing import TextIO
 
 from .backend import Backend
-from .overview import KEPT, Missing, NamedMemory, Overview, Trend, overview_of
+from .overview import FULL, KEPT, MOST_MEMORIES, MOST_THREADS, Missing, NamedMemory, Overview, Trend, overview_of
 from .threads import Row
-from .words import LANGUAGES, Words, in_bytes, percent
+from .words import LANGUAGE_NAMES, LANGUAGES, Words, in_bytes, percent
 
 if sys.platform == "win32":
     import msvcrt
@@ -30,10 +30,6 @@ else:
     import tty
 
 UPDATE_S = 1
-MOST_THREADS = 7
-MOST_MEMORIES = 5
-FULL = 80  # percent, from where a bar gets the color of a warning
-LANGUAGE_NAMES = {"en": "English", "ja": "日本語"}  # each in itself, for those who cannot read the other
 
 DIM, BLUE, YELLOW, RED, GREEN = 90, 94, 93, 91, 92  # the codes of the terminal
 STATE_COLORS = {"connected": GREEN, "recording": YELLOW, "disconnected": RED, "no_target": DIM}
