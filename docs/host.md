@@ -8,7 +8,7 @@ The commands below are for the demo in QEMU, whose address is `127.0.0.1`. For a
 
 ## Install
 
-You need Python 3.12 or later, and no other packages. There are three ways:
+You need Python 3.12 or later, and no other packages. There are three ways, and one more for only [the window on Windows](#the-window-without-python):
 
 - **The package for Ubuntu 24.04, Ubuntu 26.04, and Debian 13.** See [below](#the-package).
 - **The archive of a release**, for any system. Download it from [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases), and unpack it. It contains the dashboard. Run the commands in the unpacked folder.
@@ -149,6 +149,20 @@ The window shows what `top` shows. Enter the address of the target at the top, a
 - The window uses `tkinter`, which comes with Python on Windows. Ubuntu and Debian have it in a package of its own: `sudo apt install python3-tk`.
 - Screen readers cannot read the window. Use the dashboard or the other commands with them.
 - Like `top`, it opens no port on your computer, and saves nothing.
+
+#### The window without Python
+
+For Windows 11 on a PC with an x64 processor, there is an archive that needs no Python. It has only the window: no dashboard, and no other commands.
+
+1. Download the file that starts with `zri-window-` from [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases). Releases up to `v0.10.0` do not have it.
+2. Unpack all of it, and open `zri-window.exe` in the unpacked folder.
+
+- `zri-window.exe` takes the same arguments as `zri window`. Start with the address: `.\zri-window.exe 192.0.2.1 --elf zephyr.elf`. If an option comes first, the program ends without a message.
+- An error appears in a dialog.
+- `zri-window.exe` is Python under another name, so its signature is that of the Python Software Foundation. This project does not sign its own files.
+- It installs nothing. To remove it, delete the folder.
+
+Tested with archives that were made and unpacked on a development PC and in GitHub Actions, not yet with one downloaded from a release.
 
 ### Boot time
 

@@ -3,8 +3,8 @@
 | 項目 | 内容 |
 |---|---|
 | 状態 | 完了 |
-| 対応する要求 | REQ-078, REQ-079, REQ-080, REQ-082 |
-| テスト | `tests/test_f24_window.py` |
+| 対応する要求 | REQ-051, REQ-078, REQ-079, REQ-080, REQ-081, REQ-082 |
+| テスト | `tests/test_f24_window.py`, `tests/test_f24_package.py` |
 
 ## 目的
 
@@ -22,6 +22,15 @@
 - `tkinter`がないとき、または画面のない環境では、理由と入れ方を示して、エラーで終わります。
 - Tk 8.6は画面読み上げソフトに対応していません。必要な人には、CLIかWebUIを案内します。
 
+### Windows用のzip
+
+Pythonを入れていないWindows 11で使うためのzipです([#335](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/335)、[D-335](../decisions/D-335.md))。`scripts/make_windows.py`が、リリースのzipから作ります。
+
+- 展開したフォルダーの`zri-window.exe`を開くと、`zri window`と同じウィンドウが出ます。引数も同じですが、先頭には接続先のアドレスを書きます。先頭が`-`で始まる引数だと、Pythonが自分のオプションとして扱い、理由を示さずに終わるためです。
+- フォルダーの外には何も入れず、PCに入っているPythonと、その環境変数は使いません。
+- 端末がないので、エラーの理由はダイアログで示します。
+- WebUIとほかのコマンドは使えません。
+
 ## 受け入れ条件
 
 | 番号 | 条件 | 要求 |
@@ -33,7 +42,11 @@
 | F24-5 | ウィンドウの中で言語を選ぶと、すべての文字がその言語に変わる | REQ-080 |
 | F24-6 | シミュレーターのTargetにつなぐと、実機の性能ではないという注意が出る | REQ-082 |
 | F24-7 | `tkinter`がないとき、入れ方を示して終了コード1で終わる | REQ-078 |
+| F24-8 | Windows用のzipを展開したフォルダーだけで、Pythonの場所を示す環境変数もPATHもなしに、ウィンドウが開いてTargetにつながる。終わった後、フォルダーの中身は変わっていない | REQ-081 |
+| F24-9 | Windows用のzipで、引数が間違っていると、理由がダイアログに出る | REQ-081 |
+| F24-10 | Windows用のzipに、このプロジェクトと、Pythonとその部品のライセンス文が入っている | REQ-051 |
+| F24-11 | Windows用のzipの`.exe`、`.dll`、`.pyd`に、すべて有効な署名がある | REQ-081 |
 
 ## 未決事項
 
-- Pythonを入れていないWindowsで使える実行ファイルにするかどうか([#335](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/335))。
+なし
