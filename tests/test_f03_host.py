@@ -24,7 +24,7 @@ sys.path.insert(0, str(HOST_DIR))
 
 from zri.measurement import Measurement, Step  # noqa: E402
 from zri.protocol import Span  # noqa: E402
-from zri.result_file import ResultFileError, from_json, to_json  # noqa: E402
+from zri.result_file import READERS, ResultFileError, from_json, to_json  # noqa: E402
 
 SAVED_BEFORE = Path(__file__).resolve().parent / "saved"  # by the released versions in their names
 
@@ -173,6 +173,11 @@ class FormatTest(ResultFileTest):
                 self.assertEqual({change.difference for change in shown_changes(out)}, {0})  # main() and ready
                 self.assertIn("Same time:", out)
                 self.assertEqual(file.read_bytes(), before)
+
+    def test_every_format_has_a_file_of_a_released_version(self):
+        # A new format: add the file that its release wrote to tests/saved, and keep the ones before (D-062).
+        saved = {json.loads(file.read_bytes())["format"] for file in SAVED_BEFORE.glob("*.json")}
+        self.assertEqual(saved, set(READERS))
 
     def assert_rejected(self, data):
         with self.assertRaises(ResultFileError):

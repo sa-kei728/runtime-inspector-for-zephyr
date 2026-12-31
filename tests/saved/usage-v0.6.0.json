@@ -1,0 +1,43 @@
+{
+  "format": 2,
+  "time": "2026-12-31T02:23:13+00:00",
+  "fw": "0.1.0",
+  "board": "qemu_cortex_m3",
+  "zephyr": "4.5.1",
+  "start_ms": 5000,
+  "end_ms": 15000,
+  "threads": {
+    "cycles": 10000,
+    "lost": 0,
+    "items": [
+      {
+        "name": "idle",
+        "cycles": 8000,
+        "stack": 320,
+        "used": 152
+      },
+      {
+        "name": "work",
+        "cycles": 1500,
+        "stack": 1000,
+        "used": 400
+      },
+      {
+        "name": "helper",
+        "cycles": 500,
+        "stack": 1000,
+        "used": null
+      }
+    ]
+  },
+  "heaps": {
+    "full": false,
+    "items": [
+      {
+        "name": "demo_heap",
+        "most_used": 1000,
+        "size": 4000
+      }
+    ]
+  }
+}
