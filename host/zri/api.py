@@ -18,6 +18,7 @@ from .falling import Fall, Space, past_falls
 from .history import Details, History, HistoryError, Name, Reader, Run, reading
 from .measurement import Measurement, Step
 from .metrics import NEEDS, Group, Item, Load, compare_looks
+from .overview import lacks, state_of, why_missing
 from .reason import Reason, reason_of
 from .result_file import ResultFileError, from_json, to_json
 from .threads import compare_samples
@@ -50,7 +51,7 @@ def target(backend: Backend) -> Answer:
     reports = now.reports
     return {
         "address": now.address,
-        "state": _state(now),
+        "state": state_of(now),
         **said("error", now.error),
         **said("elf_error", now.elf_error),
         "firmware": reports and {
@@ -137,7 +138,7 @@ def metrics(backend: Backend) -> Answer:
 def trace(backend: Backend) -> Answer:
     now = backend.snapshot
     recording = now.recording
-    reason = _lacks(TRACE_OPTION) if _cannot_trace(now) else backend.why_not_record(now)
+    reason = lacks(TRACE_OPTION) if _cannot_trace(now) else backend.why_not_record(now)
     if recording is None:
         return {"state": "none", **said("cannot_start", reason)}
     return {
@@ -162,7 +163,7 @@ def start_trace(backend: Backend, request: object) -> Answer:
     if type(ms) is not int or ms not in range(1, LONGEST_TRACE_MS + 1):
         raise ApiError(HTTPStatus.BAD_REQUEST, f"ms must be a whole number from 1 to {LONGEST_TRACE_MS}")
     if _cannot_trace(backend.snapshot):
-        raise ApiError(HTTPStatus.NOT_FOUND, _lacks(TRACE_OPTION))
+        raise ApiError(HTTPStatus.NOT_FOUND, lacks(TRACE_OPTION))
     try:
         backend.record(ms)
     except CannotRecord as error:
@@ -394,37 +395,18 @@ def _whole_number(query: Mapping[str, str], key: str, default: int | None = None
     raise ApiError(HTTPStatus.BAD_REQUEST, f"{key} must be a whole number")
 
 
-def _state(snapshot: Snapshot) -> str:
-    if snapshot.address is None:
-        return "no_target"
-    if not snapshot.is_connected:
-        return "disconnected"
-    recording = snapshot.recording
-    return "recording" if recording and recording.state in ("requested", "recording") else "connected"
-
-
 def _reported[T](snapshot: Snapshot, get: Callable[[Reports], T | None], option: str) -> tuple[Reports, T]:
     """Return the last report that get() picks, which may be from before the connection ended."""
     reports = snapshot.reports
     found = get(reports) if reports else None
     if reports and found:
         return reports, found
-    # A Target sends all that it reports before its first beat.
-    if reports and reports.beat:
-        raise ApiError(HTTPStatus.NOT_FOUND, _lacks(option))
-    if snapshot.address is None:
-        raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, Reason("no target has been chosen", "no_target_chosen"))
-    waiting = Reason("the Target has not sent this yet", "not_sent_yet")
-    raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, snapshot.error or waiting)
+    why = why_missing(snapshot, option)
+    raise ApiError(HTTPStatus.NOT_FOUND if why.kind == "lacks_option" else HTTPStatus.SERVICE_UNAVAILABLE, why)
 
 
 def _cannot_trace(snapshot: Snapshot) -> bool:
     return snapshot.reports is not None and snapshot.reports.hello.trace_buffer is None
-
-
-def _lacks(option: str) -> Reason:
-    text = f"the firmware does not report this. Build it with {option}."
-    return Reason(text, "lacks_option", option=option)
 
 
 def _origin(measurement: Measurement | Usage) -> Answer:

@@ -17,6 +17,7 @@ With the package, type `zri`. With the archive of a release or a clone, type `py
 | [`usage`](#zri-usage) | measures the CPU, stack, and heap use for some time |
 | [`trace`](#zri-trace) | records what the threads do, and saves it |
 | [`serve`](#zri-serve) | shows the data in a browser |
+| [`top`](#zri-top) | shows an overview that keeps changing, in the terminal |
 | [`intervals`](#zri-intervals) | shows how regularly a thread runs |
 | [`compare`](#zri-compare) | shows what got slower, or uses more |
 | [`completion`](#zri-completion) | writes the completion of a shell |
@@ -32,7 +33,7 @@ No command prints JSON. `boot --save` and `usage --save` write JSON files, which
 
 ## Connection options
 
-The commands that connect to a target take these too: `watch`, `boot`, `threads`, `metrics`, `usage`, `trace`, and `serve`.
+The commands that connect to a target take these too: `watch`, `boot`, `threads`, `metrics`, `usage`, `trace`, `serve`, and `top`.
 
 | Argument | Required | Default | Values | What it is |
 |---|---|---|---|---|
@@ -140,6 +141,20 @@ It also takes the [connection options](#connection-options).
 | `--history-limit MB` | no | `1000` | integer, 1 to 1000000 | Delete the oldest data when the history gets larger than this many megabytes |
 | `--no-history` | no | - | - | Do not keep a history |
 
+### `zri top`
+
+Shows the state of the connection, the load of the CPUs over the last 10 minutes, the busiest threads, the fullest memory, and the warnings in the whole terminal, until `q` or Ctrl+C. It needs neither a browser nor a port on this computer that listens. When the connection is lost or `--timeout` passes, it does not exit: it connects again.
+
+`L` changes the language while it runs. Without a terminal as its standard input, it reads no keys. A standard output that is not a terminal is an error, and so is a file of `--elf` that cannot be read. A file of `--elf` from another build gives addresses instead of names, and a warning. A target serves one connection at a time, so `serve` and `top` cannot use the same target together.
+
+It also takes the [connection options](#connection-options).
+
+| Argument | Required | Default | Values | What it is |
+|---|---|---|---|---|
+| `host` | yes | - | name or address | Address of the target |
+| `--elf FILE` | no | - | file | Firmware file of the build that runs, to show names |
+| `--lang LANGUAGE` | no | language of this computer | `en`, `ja` | Language of the screen. Without it, Japanese on a computer that is set to Japanese, and English on any other |
+
 ### `zri intervals`
 
 Shows the shortest, average, and longest time between the starts of a thread in a saved trace, and what ran while it waited before the longest one. It needs no target, but the Zephyr of `--zephyr` or `ZEPHYR_BASE`. It does not check the version of this Zephyr. A name that two threads have, or that no thread has, is an error that lists the threads.
@@ -177,8 +192,8 @@ Writes to the standard output what bash or zsh needs to complete the command `zr
 
 | Code | When |
 |---|---|
-| 0 | The command did what it was asked. `compare` found nothing worse. Or Ctrl+C ended `watch`, `threads`, `metrics`, or `serve` (Linux) |
-| 1 | An error, with its reason on the standard error: the target cannot be reached or is silent, a file cannot be read or written, the firmware does not report what was asked for, and so on. Also when `compare` cannot judge, and when `serve` stops because of a fault of its own |
+| 0 | The command did what it was asked. `compare` found nothing worse. Or Ctrl+C ended `watch`, `threads`, `metrics`, or `serve` (Linux), or `q` or Ctrl+C ended `top` |
+| 1 | An error, with its reason on the standard error: the target cannot be reached or is silent, a file cannot be read or written, the firmware does not report what was asked for, and so on. Also when `compare` cannot judge, and when `serve` stops because of a fault of its own, which also holds for `top` |
 | 2 | The command line is wrong: an unknown command or option, a missing argument, a value out of its range, or `--save` of `boot` or `usage` without `--elf` |
 | 3 | `compare` found something worse than the limits allow |
 | 130 | Ctrl+C ended another command, such as `boot`, `usage`, or `trace`, before it was done (Linux) |
@@ -188,7 +203,7 @@ Warnings and errors go to the standard error.
 
 141 is the same on Linux and Windows, and takes the place of the code that the command would have ended with, such as 3 of `compare`. A shell with `set -o pipefail` takes it as a failure. `zri` finds a closed pipe only when it writes, so `serve`, which seldom writes, goes on until then. A connection to the target that breaks, and another failure to write the output, such as a full disk, are errors: 1. The same is true for the standard error, and for both in one pipe (`2>&1`): a command ends with 141 as soon as it writes a warning, an error, or a message about a wrong command line (instead of 2) to a closed pipe. A command that writes nothing there ends with its usual code, also when the standard error is closed. When a shell closes the standard error before the start (`2>&-`), `zri` throws away what it would write there: warnings, errors, and the message about a wrong command line. They go neither to the standard output nor to another file, `zri` shows no exception, and it ends with the same code as with `2>/dev/null`.
 
-On Linux, Ctrl+C is the normal way to end `watch`, `threads`, `metrics`, and `serve`: they end with 0, also when `--count` was not reached. Every other command ends with 130 when Ctrl+C stops it before it is done, without showing an exception. A script cannot take its result as complete then; `trace`, for example, can leave the folder of `--save` with only a part of its files. On Windows, Ctrl+C ends `zri` at once, with the status that Windows gives such a program, not with 0 or 130.
+On Linux, Ctrl+C is the normal way to end `watch`, `threads`, `metrics`, `serve`, and `top`: they end with 0, also when `--count` was not reached. Every other command ends with 130 when Ctrl+C stops it before it is done, without showing an exception. A script cannot take its result as complete then; `trace`, for example, can leave the folder of `--save` with only a part of its files. On Windows, Ctrl+C ends `top` with 0 too, and every other command at once, with the status that Windows gives such a program, not with 0 or 130.
 
 ## Environment variables
 
@@ -197,5 +212,6 @@ On Linux, Ctrl+C is the normal way to end `watch`, `threads`, `metrics`, and `se
 | `ZEPHYR_BASE` | `trace`, `intervals`, `serve` | Source tree of Zephyr, when `--zephyr` is not given |
 | `XDG_DATA_HOME` | `serve` | Linux: the history is `zri/history.sqlite` in this folder, not in `~/.local/share`, when `--history` is not given |
 | `LOCALAPPDATA` | `serve` | Windows: the folder of the history, when `--history` is not given. Windows sets it. Without it, `AppData\Local` in the home folder |
-| `COLUMNS` | `threads`, `metrics` | Width of the terminal, instead of the one that the terminal reports |
-| `LINES` | `threads`, `metrics` | Height of the terminal, instead of the one that the terminal reports |
+| `LC_ALL`, `LC_MESSAGES`, `LANG` | `top` | Linux: the language of this computer, when `--lang` is not given. The first one that is set counts |
+| `COLUMNS` | `threads`, `metrics`, `top` | Width of the terminal, instead of the one that the terminal reports |
+| `LINES` | `threads`, `metrics`, `top` | Height of the terminal, instead of the one that the terminal reports |

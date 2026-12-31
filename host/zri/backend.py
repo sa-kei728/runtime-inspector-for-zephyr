@@ -1,6 +1,7 @@
 """Keeps one connection to a Target, and what the Target has reported, for any number of readers."""
 
 import contextlib
+import functools
 import socket
 import threading
 import time
@@ -94,8 +95,8 @@ class Recording:
 class Snapshot:
     address: str | None = None  # None: no Target has been chosen
     is_connected: bool = False
-    error: str | None = None  # why there is no connection
-    elf_error: str | None = None
+    error: Reason | None = None  # why there is no connection
+    elf_error: Reason | None = None
     reports: Reports | None = None  # of the last connection, also after it has ended
     gaps: tuple[Gap, ...] = ()
     recording: Recording | None = None
@@ -134,9 +135,10 @@ class Settings:
 class Backend:
     """Follows the Target that was chosen last. Each has a Link of its own, so that nothing of the one before remains."""
 
-    def __init__(self, settings: Settings, failed: Callable[[], None]):
+    def __init__(self, settings: Settings, failed: Callable[[], None], say: Callable[[str], None] | None = None):
         self._settings = settings
         self._failed = failed  # called after a bug, when the data gets old
+        self._write = say or functools.partial(print, flush=True)
         self._lock = threading.Lock()
         self._printing = threading.Lock()
         self._link: Link | None = None
@@ -148,7 +150,7 @@ class Backend:
 
     def _say(self, text: str) -> None:
         with self._printing:
-            print(text, flush=True)
+            self._write(text)
 
     @property
     def snapshot(self) -> Snapshot:
