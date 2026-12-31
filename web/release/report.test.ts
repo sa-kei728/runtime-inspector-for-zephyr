@@ -29,6 +29,8 @@ test("F16-4: what nobody has run is listed with its reason, and not as passed", 
   const { text, failed } = run(["E2E-01", "passed"], ["E2E-02", "passed"]);
   expect(failed).toEqual([]);
   expect(text).toContain("通った: 2、失敗: 0、実行していない: 2");
+  expect(text).toContain("確認したのは動作だけです");
+  expect(text).toContain("| 番号 | 確認したこと | 結果 | 理由 |");
   expect(text).toContain("| E2E-01 | 接続 | 通った |  |");
   expect(text).toContain("| E2E-03 | 写真 | 実行していない | 手動。人が判断する |");
   expect(text).toContain("| E2E-04 | 実機 | 実行していない | 今はできない。ボードがない |");
