@@ -13,6 +13,7 @@ from .overview import FallingMemory, LowStack, Missing, NoNames, NotCollected, O
 from .reason import Reason
 
 LANGUAGES = ("en", "ja")
+LANGUAGE_NAMES = {"en": "English", "ja": "日本語"}  # each in itself, for those who cannot read the other
 
 TEXTS = {
     "no_target": ("No target", "接続先なし"),
@@ -79,6 +80,18 @@ TEXTS = {
     "hours": ("about {n} hours", "約{n}時間"),
     "days": ("about {n} days", "約{n}日"),
     "quit": ("quit", "終了"),
+    "target": ("Target", "接続先"),
+    "port": ("Port", "ポート"),
+    "connect": ("Connect", "接続"),
+    "language": ("Language", "言語"),
+    "column_thread": ("Thread", "スレッド"),
+    "column_cpu": ("CPU", "CPU"),
+    "column_stack": ("Stack", "スタック"),
+    "column_used": ("Used / size", "使用量 / 大きさ"),
+    "column_name": ("Name", "名前"),
+    "column_kind": ("Kind", "種類"),
+    "column_share": ("In use", "使用率"),
+    "column_change": ("Change", "変化"),
 }
 
 # In Japanese, by kind. The English text is the Reason itself.
@@ -111,6 +124,8 @@ REASONS = {
     "lacks_option": "FWがこの情報を送っていません。{option}を付けてビルドしてください。",
     "no_target_chosen": "接続先が選ばれていません",
     "not_sent_yet": "Targetからまだ届いていません",
+    "host_invalid": "接続先は、ポートを除いた名前かIPv4アドレスにしてください",
+    "port_invalid": "ポートは1から65535までの整数にしてください",
     "needs_cpu": "CONFIG_THREAD_RUNTIME_STATS=y(native_simでは使えません)",
     "needs_heap": "CONFIG_SYS_HEAP_RUNTIME_STATS=yと、0より大きいCONFIG_SYS_HEAP_ARRAY_SIZE",
     "needs_net": "CONFIG_NET_STATISTICS=yとCONFIG_NET_STATISTICS_USER_API=y",

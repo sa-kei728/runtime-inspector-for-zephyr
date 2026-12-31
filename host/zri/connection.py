@@ -2,6 +2,7 @@
 
 import contextlib
 import errno
+import re
 import socket
 import struct
 from collections.abc import Callable, Iterator
@@ -12,6 +13,20 @@ from .reason import Reason
 
 DEFAULT_PORT = 4243  # of CONFIG_ZRI_AGENT_TCP_PORT
 UNREACHABLE = (errno.EHOSTUNREACH, errno.ENETUNREACH)
+HOST = re.compile(r"[^\s:/\x00-\x1f\x7f]{1,253}")
+
+
+def why_no_host(host: object) -> Reason | None:
+    """Return why this input cannot be the address of a Target, or None."""
+    if isinstance(host, str) and HOST.fullmatch(host):
+        return None
+    return Reason("host must be a name or an IPv4 address, without the port", "host_invalid")
+
+
+def why_no_port(port: object) -> Reason | None:
+    if type(port) is int and port in range(1, 2**16):
+        return None
+    return Reason("port must be a whole number from 1 to 65535", "port_invalid")
 
 
 @contextlib.contextmanager

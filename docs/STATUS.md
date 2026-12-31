@@ -33,7 +33,7 @@
 | [F21](features/F21-help.md) | WebUIのヘルプのページ | 完了 |
 | [F22](features/F22-metric-hints.md) | メトリクスの見出しの説明 | 完了 |
 | [F23](features/F23-terminal-screen.md) | 端末の画面 | 作業中 |
-| [F24](features/F24-window.md) | デスクトップのウィンドウ | 未着手 |
+| [F24](features/F24-window.md) | デスクトップのウィンドウ | 作業中 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
 

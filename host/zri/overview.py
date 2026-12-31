@@ -16,6 +16,9 @@ from .reason import Reason
 from .threads import DEFAULT_STACK_LIMIT, Row, compare_samples
 
 KEPT = timedelta(minutes=10)  # of the trend, as long as that of the page in the browser
+MOST_THREADS = 7  # that are shown
+MOST_MEMORIES = 5
+FULL = 80  # percent. Above it, a share gets the color of a warning.
 SIMULATORS = ("native_sim", "qemu_")  # how the names of their boards begin
 
 

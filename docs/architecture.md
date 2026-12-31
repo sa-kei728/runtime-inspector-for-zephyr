@@ -54,7 +54,7 @@ HostとTargetの間で、同じ層どうしがやり取りする内容は次の�
 %%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
   subgraph out["層の外: 分析、保存、操作"]
-    cli["CLI<br>__main__.py<br>シェルの補完<br>completion.py<br>端末の画面<br>top.py<br>閉じた出力先の見分け<br>output.py"]
+    cli["CLI<br>__main__.py<br>シェルの補完<br>completion.py<br>端末の画面<br>top.py<br>デスクトップのウィンドウ<br>window.py<br>閉じた出力先の見分け<br>output.py"]
     analysis["分析と表の作成<br>measurement.py、boot.py、<br>compare.py、threads.py、<br>metrics.py、intervals.py、<br>usage.py、compare_usage.py、<br>falling.py"]
     store["保存と名前の検索<br>history.py(SQLite)、<br>result_file.py、elf.py"]
     reason["失敗と警告の理由の種類<br>reason.py"]
@@ -102,9 +102,9 @@ flowchart TB
   class none,client,server,ip,loop3,nic,loop2,target os
 ```
 
-- CLIと`zri serve`は、同じ処理でTargetとつながります。`server.py`と`api.py`を通るのは`zri serve`だけです。`backend.py`は`zri top`も使います。`zri top`は、`overview.py`が作った内容を描くだけで、HTTPを使いません([D-333](decisions/D-333.md))。
+- CLIと`zri serve`は、同じ処理でTargetとつながります。`server.py`と`api.py`を通るのは`zri serve`だけです。`backend.py`は`zri top`と`zri window`も使います。この2つは、`overview.py`が作った内容を描くだけで、HTTPを使いません([D-333](decisions/D-333.md))。
 - `output.py`は、標準出力か標準エラー出力の読み手が先に閉じたことを、Targetとの接続の失敗と分けます。`backend.py`と`server.py`も使います。
-- `reason.py`は、失敗と警告の理由に、画面がほかの言語で表示するための種類を付けます([F20](features/F20-language.md))。日本語になるのは画面とコマンド`zri top`だけで、CLIのほかの文は変わりません。どの層からも使います。
+- `reason.py`は、失敗と警告の理由に、画面がほかの言語で表示するための種類を付けます([F20](features/F20-language.md))。日本語になるのは画面とコマンド`zri top`、`zri window`だけで、CLIのほかの文は変わりません。どの層からも使います。
 - `server.py`は、`Host`と`Origin`のヘッダーを第7層で検査し、ほかのWebサイトからの要求を断ります。
 
 ### Target側
@@ -194,7 +194,7 @@ flowchart TB
 
 | やり取り | ない | 遅い | 途中で止まる | 重なる | 大きすぎる | 内容やバージョンが違う | 相手が違う |
 |---|---|---|---|---|---|---|---|
-| Targetのデータ → Host | CLIは理由と次に確認することを示して終わる(F01-6、F11-3)。バックエンドと`zri top`も同じことを示し、つなぎ直す(F08-4、F11-3、F23-2) | 10秒まで待つ(REQ-032) | エラーにする。バックエンドはつなぎ直す(F08-3) | 順番の違うメッセージはエラー(F01) | 長すぎる行と、バッファより大きいトレースはエラー(F05) | エラーにする(F01-4) | `hello`でなければエラー。成りすましは防がない(D-023) |
+| Targetのデータ → Host | CLIは理由と次に確認することを示して終わる(F01-6、F11-3)。バックエンド、`zri top`、`zri window`も同じことを示し、つなぎ直す(F08-4、F11-3、F23-2、F24-3) | 10秒まで待つ(REQ-032) | エラーにする。バックエンドはつなぎ直す(F08-3) | 順番の違うメッセージはエラー(F01) | 長すぎる行と、バッファより大きいトレースはエラー(F05) | エラーにする(F01-4) | `hello`でなければエラー。成りすましは防がない(D-023) |
 | Hostの依頼 → Target | `beat`などを送り続ける(F01) | いつ届いてもよい(F01) | 行の終わりまで待ち、その間も`beat`などを送る(F05) | 終わってから次を記録する(F05-6) | 32バイト以上の行と、10分を超える時間は無視する(F05) | 無視する(F05) | 防がない。信頼できるネットワークで使う(D-023) |
 | ブラウザーの要求 → バックエンド | 何もしない | 60秒で接続を閉じる | 60秒で接続を閉じる | 2つ目の記録の依頼は断る(F08)。接続先は、最後に指定されたものにする(F11-2) | 16メガバイトを超えたら断る(F08) | 理由を示して断る(F08) | 断る(F08-5、F11-5) |
 | バックエンドの答え → 画面 | 答えがないことを示し、推移を途切れさせる(F09) | 待つのをやめ、答えがないときと同じにする | 答えがないときと同じ | 問い合わせは1つずつ行う(F09) | 値500個、スレッド64本まで確認した(F12-1) | 値を消し、再読み込みを促す(F09-9) | 同じアドレスの答えだけを使う(F09) |

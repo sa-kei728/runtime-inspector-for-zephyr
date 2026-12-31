@@ -53,6 +53,7 @@ if sys.platform == "win32":
 WORSE = 3  # exit code of compare
 INTERRUPTED = 130  # exit code of a command that Ctrl+C ended before it was done, as after SIGINT in a shell
 LIMIT_HELP = "allow {} (default: %(default)s)"
+HOW_TO_GET_TKINTER = "On Debian and Ubuntu, sudo apt install python3-tk installs it. zri top shows the same without it."
 
 # The args of the commands are a Namespace, whose values only argparse knows: make_parser() sets their types.
 
@@ -364,6 +365,28 @@ def top(args: argparse.Namespace) -> int:
         return follow(backend, Words(args.lang or language_of_this_computer()), failed, sys.stdout)
 
 
+def window(args: argparse.Namespace) -> int:
+    if args.elf:
+        read_names(args.elf)  # to find a wrong file at once
+    try:
+        import tkinter  # Some systems have it in a package of its own.
+
+        from .window import show
+    except ImportError as error:
+        print(f"error: zri window needs tkinter: {error}\n{HOW_TO_GET_TKINTER}", file=sys.stderr)
+        return 1
+    failed = threading.Event()
+    settings = Settings(args.timeout, args.elf, None, None)
+    with contextlib.closing(Backend(settings, failed.set, say=lambda _: None)) as backend:
+        if args.host:
+            backend.choose(args.host, args.port)
+        try:
+            return show(backend, Words(args.lang or language_of_this_computer()), failed, args.host, args.port)
+        except tkinter.TclError as error:
+            print(f"error: cannot show a window: {error}\nzri top shows the same in the terminal.", file=sys.stderr)
+            return 1
+
+
 def positive_integer(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -424,6 +447,7 @@ def make_parser() -> argparse.ArgumentParser:
     add_trace(commands, target, zephyr)
     add_serve(commands, connection, zephyr)
     add_top(commands, target)
+    add_window(commands, connection)
     add_intervals(commands, zephyr)
     add_compare(commands)
     add_completion(commands)
@@ -517,12 +541,25 @@ def add_top(commands: Commands, target: argparse.ArgumentParser) -> None:
     top_parser = commands.add_parser(
         "top", parents=[target], help="stay connected, and show what matters on the whole terminal"
     )
-    top_parser.add_argument("--elf", type=Path, metavar="FILE", help="show names from this firmware file")
-    top_parser.add_argument(
-        "--lang", choices=LANGUAGES, metavar="LANGUAGE",
-        help="show the screen in this language: en or ja (default: language of this computer)",
-    )  # fmt: skip
+    add_overview(top_parser)
     top_parser.set_defaults(run=top)
+
+
+def add_window(commands: Commands, connection: argparse.ArgumentParser) -> None:
+    window_parser = commands.add_parser(
+        "window", parents=[connection], help="stay connected, and show what matters in a window of the desktop"
+    )
+    window_parser.add_argument("host", nargs="?", help="address of the Target (default: choose it in the window)")
+    add_overview(window_parser)
+    window_parser.set_defaults(run=window)
+
+
+def add_overview(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--elf", type=Path, metavar="FILE", help="show names from this firmware file")
+    parser.add_argument(
+        "--lang", choices=LANGUAGES, metavar="LANGUAGE",
+        help="show everything in this language: en or ja (default: language of this computer)",
+    )  # fmt: skip
 
 
 def add_intervals(commands: Commands, zephyr: argparse.ArgumentParser) -> None:
@@ -618,7 +655,7 @@ def run_command() -> int:
         return 1
     except KeyboardInterrupt:
         # Ctrl+C is how these end. The others have not given their result.
-        return 0 if args.run in (watch, threads, metrics, serve, top) else INTERRUPTED
+        return 0 if args.run in (watch, threads, metrics, serve, top, window) else INTERRUPTED
 
 
 if __name__ == "__main__":
