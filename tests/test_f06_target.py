@@ -1,4 +1,4 @@
-"""F06 without the board: the boot signal and the addresses of target/app, on native_sim and in QEMU."""
+"""F06 without the board: the boot signal and the addresses on native_sim and in QEMU, and the build for the board."""
 
 import json
 import re
@@ -8,11 +8,12 @@ import unittest
 from pathlib import Path
 
 from host_cli import run_host
-from zephyr_target import build, needs_zephyr, reserve_port, start_in_qemu, start_target
+from zephyr_target import build, needs_zephyr, reserve_port, start_in_qemu, start_target, symbols
 
 TESTS = Path(__file__).resolve().parent
 APP = TESTS.parent / "target" / "app"
 CHECK = TESTS / "boot_signal"
+BOARD_CONF = APP / "boards" / "frdm_mcxn947_mcxn947_cpu0.conf"
 
 
 @needs_zephyr
@@ -69,7 +70,7 @@ class AddressTest(unittest.TestCase):
             "qemu_x86",
             APP,
             directory,
-            f"-DEXTRA_CONF_FILE={APP / 'boards' / 'frdm_mcxn947_mcxn947_cpu0.conf'}",
+            f"-DEXTRA_CONF_FILE={BOARD_CONF}",
             f'-DCONFIG_NET_QEMU_USER_EXTRA_ARGS="{network}"',
         )
         start_in_qemu(type(self), directory, port)
@@ -80,6 +81,28 @@ class AddressTest(unittest.TestCase):
         self.assertEqual(
             re.findall(r"IPv4 address: ([\d.]+)", console), ["192.168.10.2", "192.168.10.100"]
         )
+
+
+@needs_zephyr
+class BoardBuildTest(unittest.TestCase):
+    """The build for the board itself. Nothing here runs: that needs the board."""
+
+    def test_build_uses_both_files_of_the_board(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addClassCleanup(tmp.cleanup)
+        directory = Path(tmp.name, "build")
+        executable = build("frdm_mcxn947/mcxn947/cpu0", APP, directory)
+
+        config = (directory / "zephyr" / ".config").read_text(encoding="utf-8").splitlines()
+        wanted = [line for line in BOARD_CONF.read_text(encoding="utf-8").splitlines() if line.startswith("CONFIG_")]
+        self.assertIn('CONFIG_NET_CONFIG_MY_IPV4_ADDR="192.168.10.2"', wanted)
+        self.assertEqual([line for line in wanted if line not in config], [])
+
+        devicetree = (directory / "zephyr" / "zephyr.dts").read_text(encoding="utf-8")
+        self.assertIn("nxp,unique-mac;", devicetree)
+        self.assertNotIn("zephyr,random-mac-address;", devicetree)
+        # The app has this function only when the overlay names the pin.
+        self.assertRegex(symbols(executable), r"(?m) raise_boot_signal$")
 
 
 if __name__ == "__main__":
