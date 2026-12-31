@@ -43,7 +43,7 @@ Agentは、Hostを待って報告を送る1つのスレッドです。認証と�
 
 | 設定 | 型 | 既定値 | 範囲 | 必要なもの | 内容 |
 |---|---|---|---|---|---|
-| `CONFIG_ZRI_AGENT` | bool | `n` | - | `CONFIG_NET_SOCKETS`、`CONFIG_NET_IPV4`、`CONFIG_NET_TCP` | AgentをFWに組み込む。リンカーがGNU ldやLLDのように`--build-id`に対応している必要がある。FWの版は、アプリの`VERSION`ファイルから決まる |
+| `CONFIG_ZRI_AGENT` | bool | `n` | - | `CONFIG_NET_SOCKETS`、`CONFIG_NET_IPV4`、`CONFIG_NET_TCP` | AgentをFWに組み込む。リンカーがGNU ldやLLDのように`--build-id`に対応している必要がある。FWのバージョンは、アプリの`VERSION`ファイルから決まる |
 | `CONFIG_ZRI_AGENT_TCP_PORT` | int | `4243` | 1–65535 | `CONFIG_ZRI_AGENT` | AgentがIPv4で待つTCPポート。同時につなげるHostは1つ。`qemu_x86`では、QEMUが転送するポート(`CONFIG_NET_QEMU_USER_EXTRA_ARGS`)も合わせて変える |
 | `CONFIG_ZRI_AGENT_BEAT_INTERVAL_MS` | int | `1000` | 1–3600000 | `CONFIG_ZRI_AGENT` | beatの間隔(ミリ秒)。スレッドとメトリクスは、beatのたびに送る。Hostは10秒間何も届かないとあきらめるので、長くするときは`--timeout`で上限を上げる |
 | `CONFIG_ZRI_AGENT_STACK_SIZE` | int | `2560 if RISCV && !64BIT; 2304 if X86 && !X86_64 && ZRI_TRACE; 2048` | - | `CONFIG_ZRI_AGENT` | Agentのスレッドのスタックの大きさ(バイト)。既定は、32ビットのRISC-Vでは2560、32ビットのx86で`CONFIG_ZRI_TRACE`が有効なら2304、ほかは2048。2048より、RAMをそれぞれ512バイト、256バイト多く使う |
@@ -94,7 +94,7 @@ Agentは、Hostを待って報告を送る1つのスレッドです。認証と�
 
 | 設定 | 型 | 既定値 | 範囲 | 必要なもの | 内容 |
 |---|---|---|---|---|---|
-| `CONFIG_ZRI_TRACE` | bool | `n` | - | `CONFIG_TRACING_CTF`、`CONFIG_TRACING_CTF_TIMESTAMP`、`CONFIG_TRACING_SYNC`。`CONFIG_SMP`が無効 | Hostに頼まれたときに、カーネルの動きをRAMに記録し、記録が終わってから送る。`CONFIG_TRACING_HANDLE_HOST_CMD`を有効にするので、トレースは停止した状態で始まる。Hostには、FWと同じ版のZephyrのソースが必要 |
+| `CONFIG_ZRI_TRACE` | bool | `n` | - | `CONFIG_TRACING_CTF`、`CONFIG_TRACING_CTF_TIMESTAMP`、`CONFIG_TRACING_SYNC`。`CONFIG_SMP`が無効 | Hostに頼まれたときに、カーネルの動きをRAMに記録し、記録が終わってから送る。`CONFIG_TRACING_HANDLE_HOST_CMD`を有効にするので、トレースは停止した状態で始まる。Hostには、FWと同じバージョンのZephyrのソースが必要 |
 | `CONFIG_ZRI_TRACE_BUFFER_SIZE` | int | `16384` | 1024–67108864 | `CONFIG_ZRI_TRACE` | トレースのバッファの大きさ(バイト)。この分のRAMを常に使う。満杯になると、残りは件数だけを数える。スレッドの切り替え1回で68バイト使う |
 
 記録中は、各スレッドがスタックを余分に使います(`qemu_x86`では、記録機能を入れないビルドより最大292バイト多い)。モジュールは、[Zephyrの2つのスタック](#モジュールがzephyrに指定するもの内部)の既定値を上げます。アプリのスタックには余裕を持たせてください。
@@ -114,7 +114,7 @@ Agentは、Hostを待って報告を送る1つのスレッドです。認証と�
 
 ## モジュールがZephyrに指定するもの(内部)
 
-これはモジュールの設定ではなく、ここで選ぶものはありません。モジュールの部品が動くように、Zephyrの既定値を変えています。どの版でも変わることがあります。Zephyrがアプリからの指定を許すものは、アプリが指定した値が優先されます。
+これはモジュールの設定ではなく、ここで選ぶものはありません。モジュールの部品が動くように、Zephyrの既定値を変えています。どのバージョンでも変わることがあります。Zephyrがアプリからの指定を許すものは、アプリが指定した値が優先されます。
 
 | Zephyrの設定 | いつ | モジュールが指定する内容 |
 |---|---|---|

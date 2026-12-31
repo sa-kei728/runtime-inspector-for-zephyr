@@ -64,7 +64,7 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
   - `freeze-project` when the user wants to freeze or give up the development, and before a frozen project goes on.
 - Write each decision and its reason in a file of its own, `docs/decisions/D-<number>.md`, with the number of its issue and not the next free number. Do not add to `docs/decisions.md`, and do not delete old decisions: [変更の記録](docs/rules.md#変更の記録).
 - Keep the complexity of a function at 10 or less, give new functions in `host/` and `scripts/` types, and tie a value that is written in two languages with a test. Do not add to a list of old problems to get a check to pass: [コードの保守](docs/rules.md#14-コードの保守).
-- When you change a command, the HTTP API, the protocol between host and target, a saved file, a C function, or a `CONFIG_ZRI_` option, change its document in `docs/interfaces/` in the same change, and do not copy its tables into other documents: [インターフェイスの仕様](docs/rules.md#インターフェイスの仕様). Before you change what a release already has, or choose the number of a version, read [版番号](docs/rules.md#版番号).
+- When you change a command, the HTTP API, the protocol between host and target, a saved file, a C function, or a `CONFIG_ZRI_` option, change its document in `docs/interfaces/` in the same change, and do not copy its tables into other documents: [インターフェイスの仕様](docs/rules.md#インターフェイスの仕様). Before you change what a release already has, or choose the number of a version, read [バージョン番号](docs/rules.md#バージョン番号).
 - When the user has to fill in a web page, give a link that fills in what the site supports: [Webの画面へのリンク](docs/rules.md#webの画面へのリンク).
 
 ### Before you finish

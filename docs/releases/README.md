@@ -5,7 +5,7 @@ Each release has its notes in two files: in English here, such as [v0.1.0.md](v0
 ## Release
 
 1. Make an issue from the [checklist](../../.github/release-checklist.md), or take the open one, and tick its items along the way. The [rules](../rules.md#リリース前のチェックリスト) (Japanese) say more.
-2. Choose the version. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. The [rules](../rules.md#版番号) (Japanese) say more. Then read the [plan of the end-to-end tests](../e2e.md) (Japanese), and add an item for what is new.
+2. Choose the version. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. The [rules](../rules.md#バージョン番号) (Japanese) say more. Then read the [plan of the end-to-end tests](../e2e.md) (Japanese), and add an item for what is new.
 3. Run them on `main`, in the project folder or on GitHub. They take the archive, real firmware in QEMU, and a browser:
 
    ```sh
@@ -26,7 +26,7 @@ Each release has its notes in two files: in English here, such as [v0.1.0.md](v0
 
 ## A release with a serious problem
 
-Do not delete the release, and do not move its tag. Write the problem, the versions that have it, and what to do instead at the top of both files of its notes. [Make its notes again](#make-the-notes-again), and publish a corrected version. If it is a vulnerability, publish the corrected version first. The [rules](../rules.md#公開した版に重大な問題が見つかったとき) (Japanese) say more.
+Do not delete the release, and do not move its tag. Write the problem, the versions that have it, and what to do instead at the top of both files of its notes. [Make its notes again](#make-the-notes-again), and publish a corrected version. If it is a vulnerability, publish the corrected version first. The [rules](../rules.md#公開したバージョンに重大な問題が見つかったとき) (Japanese) say more.
 
 ## Release by hand
 

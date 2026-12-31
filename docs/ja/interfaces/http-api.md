@@ -15,7 +15,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 - **`Host`と`Origin`。** `Host`ヘッダーは`127.0.0.1:番号`か`localhost:番号`でなければなりません。`Origin`ヘッダーがあるときは、`http://`にそのどちらかを続けたものです(`http://`がなくても受け付けます)。ブラウザーで開いているほかのWebサイトのページからの要求は、これで断ります。
 - **`POST`。** 本文は1つのJSONオブジェクトで、`Content-Type: application/json`と`Content-Length`を付けます。大きさは16777216 バイト(16 MiB)までです。ここにない項目は無視します。
 - **引数のある`GET`。** URLのクエリーに、パーセントエンコードして書きます。`+`は空白になるので、名前の`+`は`%2B`と書きます。ここにない引数は無視し、引数のない`GET`のクエリーも無視します。`POST`にはクエリーを付けません。付けると、別のパスになります。
-- **応答。** 1つのJSONオブジェクトです。どれにも、形式の番号`format`が入り、今は**1**です。要求を断るときも入ります。[`/api/trace/file`](#パスとメソッド)のファイルにだけありません。番号を変えずに項目が増えることがあるので、知らない項目は無視してください。前の版のプログラムが誤って読むような変更では、番号を上げます。
+- **応答。** 1つのJSONオブジェクトです。どれにも、形式の番号`format`が入り、今は**1**です。要求を断るときも入ります。[`/api/trace/file`](#パスとメソッド)のファイルにだけありません。番号を変えずに項目が増えることがあるので、知らない項目は無視してください。前のバージョンのプログラムが誤って読むような変更では、番号を上げます。
 - **待ち方。** `zri serve`からは何も送りません。新しいデータは、もう一度要求して受け取ります。ダッシュボードは1秒に1回要求します。どの応答にも`Cache-Control: no-store`が付きます。
 - **ほかのメソッド。** `PUT`や`HEAD`などには、JSONではなくHTMLのページを、番号501で返します。
 
@@ -51,7 +51,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `host` | `string` | はい | - | `1–253` 文字 | Targetの名前かIPv4アドレス。ポートは付けない。空白、制御文字、`:`、`/`は使えない |
 | `port` | `integer` | いいえ | `4243` | `1–65535` | TargetのTCPのポート |
 
-つながるのを待たずに答えます。結果は`GET /api/target`で確かめます。今と同じ接続先なら、何も変わりません。違う接続先なら、前の接続先のデータ、途切れた期間、終わった記録は消え、終わっていない記録は`failed`になります。
+つながるのを待たずに答えます。結果は`GET /api/target`で確認します。今と同じ接続先なら、何も変わりません。違う接続先なら、前の接続先のデータ、途切れた期間、終わった記録は消え、終わっていない記録は`failed`になります。
 
 ### `POST /api/trace`
 
@@ -59,7 +59,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 |---|---|---|---|---|---|
 | `ms` | `integer` | はい | - | `1–600000` | 記録する長さ(ms) |
 
-`zri serve`は、次にTargetから何かを受け取った後で、依頼をTargetに送ります。持っておくのは、最後の記録1つだけです。`state`が`ready`か`failed`になるまで、`GET /api/trace`で確かめます。記録には、[`zri serve`](cli.md#zri-serve)の`--zephyr`か`ZEPHYR_BASE`と、記録に対応したFWが必要です。
+`zri serve`は、次にTargetから何かを受け取った後で、依頼をTargetに送ります。持っておくのは、最後の記録1つだけです。`state`が`ready`か`failed`になるまで、`GET /api/trace`で確認します。記録には、[`zri serve`](cli.md#zri-serve)の`--zephyr`か`ZEPHYR_BASE`と、記録に対応したFWが必要です。
 
 ### `POST /api/compare`
 
@@ -143,7 +143,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 |---|---|---|
 | `fw` | `string` | FWのバージョン |
 | `board` | `string` | ボード |
-| `zephyr` | `string` | Zephyrの版 |
+| `zephyr` | `string` | Zephyrのバージョン |
 | `can_trace` | `boolean` | FWがトレースを記録できるか |
 
 ### `Gap`
@@ -161,7 +161,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `time` | `string` | 起動の報告を受け取った日時 |
 | `fw` | `string` | FWのバージョン |
 | `board` | `string` | ボード |
-| `zephyr` | `string` | Zephyrの版 |
+| `zephyr` | `string` | Zephyrのバージョン |
 | `lost` | `number` | FWが記録できなかった処理の数 |
 | `main_ms` | `number \| null` | `main()`に達した時間 |
 | `ready_ms` | `number \| null` | アプリが`zri_app_ready()`を呼んだ時間 |
@@ -305,7 +305,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `time` | `string` | 計測した日時 |
 | `fw` | `string` | FWのバージョン |
 | `board` | `string` | ボード |
-| `zephyr` | `string` | Zephyrの版 |
+| `zephyr` | `string` | Zephyrのバージョン |
 
 ### `TimeChange`
 
@@ -349,7 +349,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `time` | `string` | 計測が終わった日時 |
 | `fw` | `string` | FWのバージョン |
 | `board` | `string` | ボード |
-| `zephyr` | `string` | Zephyrの版 |
+| `zephyr` | `string` | Zephyrのバージョン |
 | `start_ms` | `number` | 測り始めの、起動からの時間 |
 | `end_ms` | `number` | 測り終わりの、起動からの時間 |
 
@@ -382,7 +382,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `address` | `string` | 接続先(`host:port`) |
 | `fw` | `string` | FWのバージョン |
 | `board` | `string` | ボード |
-| `zephyr` | `string` | Zephyrの版 |
+| `zephyr` | `string` | Zephyrのバージョン |
 | `start` | `string` | 最初の回の日時 |
 | `end` | `string` | 最後の回の日時 |
 | `goes_on` | `boolean` | `zri serve`がまだ追加しているか |
@@ -395,7 +395,7 @@ curl -H "Content-Type: application/json" -d '{"ms": 1000}' http://127.0.0.1:8243
 | `address` | `string` | 接続先(`host:port`) |
 | `fw` | `string` | FWのバージョン |
 | `board` | `string` | ボード |
-| `zephyr` | `string` | Zephyrの版 |
+| `zephyr` | `string` | Zephyrのバージョン |
 | `start` | `string` | 最初の回の日時 |
 | `end` | `string` | 最後の回の日時 |
 | `goes_on` | `boolean` | `zri serve`がまだ追加しているか |
