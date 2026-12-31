@@ -14,7 +14,7 @@
 
 - 対象の実機は、NXPのFRDM-MCXN947(`frdm_mcxn947/mcxn947/cpu0`)([D-026](../decisions.md))。イーサネットでつなぎ、F01からF05と、F07からF11を動かす。
 - 計測機能の有無で、起動時間、CPU使用率、RAMとROMの使用量がどれだけ変わるかを記録する。
-- 必要に応じて、UARTまたはRTTでの通信を追加する。通信方式を差し替えられること(REQ-002)は、[F01](F01-connection.md)が確かめる。
+- 必要に応じて、UARTまたはRTTでの通信を追加する。通信方式を差し替えられること(REQ-002)は、[F01](F01-connection.md)が確認する。
 
 ### ボードの設定
 
@@ -35,7 +35,7 @@
 
 ### このボードで分かっている制約
 
-Zephyr v4.5.1のソースとボードの資料から読み取ったもので、実機では確かめていない。
+Zephyr v4.5.1のソースとボードの資料から読み取ったもので、実機では確認していない。
 
 - タイマーがSysTickなので、`POST_KERNEL`より前の処理の時間は「計測不可」になる([F02](F02-boot-time.md))。
 - 32ビットのサイクルカウンターは150 MHzで動き、約28.6秒で一周する。起動の記録は64ビットで数えるので、一周しても時間は変わらない([F02](F02-boot-time.md))。
@@ -85,7 +85,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 
 ## ボードが届いたときの手順
 
-確かめたのは手順1のビルドだけ。**手順2以降は、まだ誰も実行していない。** 違っていたら、この手順を直す。
+確認したのは手順1のビルドだけ。**手順2以降は、まだ誰も実行していない。** 違っていたら、この手順を直す。
 
 1. **ビルドする。** WSL2で、リポジトリのフォルダーから実行する。環境は[F01](F01-connection.md)の手順1で作ったもの。最後の行で、書き込むファイルをWindowsから見える場所に置く。
 
@@ -118,16 +118,16 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 
    ルーターにつなぐ場合は、PCの設定は要らない。
 3. **コンソールを開く。** Tera TermなどでJ17のCOMポートを開き、115200 bps、8ビット、パリティなし、ストップビット1にする。
-4. **書き込む。** Windowsに[LinkServer](https://mcuxpresso.nxp.com/linkserver/latest/Readme.html)を入れ、PowerShellでリポジトリのフォルダーから実行する。`<版>`は入れた版に合わせる。
+4. **書き込む。** Windowsに[LinkServer](https://mcuxpresso.nxp.com/linkserver/latest/Readme.html)を入れ、PowerShellでリポジトリのフォルダーから実行する。`<バージョン>`は入れたバージョンに合わせる。
 
    ```powershell
-   $ls = "C:\NXP\LinkServer_<版>\LinkServer.exe"
+   $ls = "C:\NXP\LinkServer_<バージョン>\LinkServer.exe"
    & $ls probes
    & $ls flash --override /device/memory/1/flash-driver=MCXN9xx_S.cfx --override /device/memory/1/location=0x10000000 MCXN947:FRDM-MCXN947 load tmp\zephyr.bin:0x10000000
    ```
 
    Zephyrの`west flash`が実行するコマンドを、LinkServerの文書にある書き方に直したもの。RAMの範囲を教える3つの指定は、書き込みには要らないと推測して省いた。失敗したら、WSL2にもLinkServerを入れ、[usbipd-win](https://learn.microsoft.com/ja-jp/windows/wsl/connect-usb)でボードをWSL2に渡して、`west flash -d ~/zri-frdm`を試す。
-5. **IPアドレスを確かめる。** SW1(リセット)を押し、コンソールに`IPv4 address: 192.168.10.2`と出ることを確かめる。ルーターにつないだ場合は、その後にもう1行出るアドレスを使う。次に、PowerShellでPCから届くことを確かめる。`TcpTestSucceeded`が`True`ならよい。
+5. **IPアドレスを確認する。** SW1(リセット)を押し、コンソールに`IPv4 address: 192.168.10.2`と出ることを確認する。ルーターにつないだ場合は、その後にもう1行出るアドレスを使う。次に、PowerShellでPCから届くことを確認する。`TcpTestSucceeded`が`True`ならよい。
 
    ```powershell
    Test-NetConnection 192.168.10.2 -Port 4243
@@ -137,7 +137,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 
    ```sh
    cd host
-   ip=192.168.10.2   # ルーターにつないだ場合は、手順5で確かめたアドレスに変える
+   ip=192.168.10.2   # ルーターにつないだ場合は、手順5で確認したアドレスに変える
    python3 -m zri boot $ip --elf ~/zri-frdm/zephyr/zephyr.elf --save ../tmp/frdm-1.json
    python3 -m zri threads $ip --count 3
    python3 -m zri metrics $ip --elf ~/zri-frdm/zephyr/zephyr.elf --count 3
@@ -145,7 +145,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
    python3 -m zri intervals ../tmp/frdm-trace main
    ```
 
-   `boot`と`metrics`で、別のビルドのELFファイルだという警告が出ず、名前が表示されることを確かめる。実機でのビルドIDの照合([F11](F11-target-choice.md))は、ここで初めて確かめる。
+   `boot`と`metrics`で、別のビルドのELFファイルだという警告が出ず、名前が表示されることを確認する。実機でのビルドIDの照合([F11](F11-target-choice.md))は、ここで初めて確認する。
 
 7. **ダッシュボードで見る。** 画面が`host/zri/web/`にないときは、先に[web/README.md](../../web/README.md)の手順でビルドする。手順6と同じ端末で次を実行し、表示されたURLを開く。
 
@@ -153,7 +153,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
    python3 -m zri serve $ip --elf ~/zri-frdm/zephyr/zephyr.elf
    ```
 
-   6つの画面を開き、値が手順6の表示とかけ離れていないことを確かめる。SW1を押し、自動でつながることと、途切れた期間と再起動が表示されることを確かめる(F06-5)。実行中は、CLIから同じボードにつなげない。
+   6つの画面を開き、値が手順6の表示とかけ離れていないことを確認する。SW1を押し、自動でつながることと、途切れた期間と再起動が表示されることを確認する(F06-5)。実行中は、CLIから同じボードにつなげない。
 8. **次の点を調べて、この文書に記録する。**
    - `threads`で、スタックの使用率が80%を超えるスレッドがないか。同じ設定をQEMUで動かすと、ネットワークの受信スレッド`rx_q[0]`が79.2%で最も高かった。
    - SW1で10回起動し、起動時間がどれだけ揺れるか。`compare`の既定のしきい値([F03](F03-compare.md))を見直す材料にする。
@@ -168,7 +168,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 計測器には、Raspberry Pi Pico Hを使う。買うものは[issue #8](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/8#issuecomment-8081434977)に書いた。FRDM-MCXN947で起動時間の一覧を取得した後に行う。**PicoとPulseViewを使う手順は、まだ誰も実行していない。** [sigrok-picoの説明書](https://github.com/pico-coder/sigrok-pico/blob/main/USER_GUIDE.md)を元に書いた。
 
 1. **Picoに書き込む。** PicoのBOOTSELボタンを押したままUSBをつなぎ、現れたドライブに[pico_rel3_baseline.uf2](https://github.com/pico-coder/sigrok-pico/tree/main/pico_sdk_sigrok/release)をコピーする。名前の似た`pico_baseline.uf2`は使わない。信号が4本以下のとき、8サンプル分の余分な時間が混ざることがある([不具合の報告](https://github.com/pico-coder/sigrok-pico/issues/75))。
-2. **PulseViewを入れる。** 安定版の0.4.2は対応していないので、[sigrokのダウンロードページ](https://sigrok.org/wiki/Downloads)から開発版(nightly)を入れる。
+2. **PulseViewを入れる。** 安定バージョンの0.4.2は対応していないので、[sigrokのダウンロードページ](https://sigrok.org/wiki/Downloads)から開発バージョン(nightly)を入れる。
 3. **配線する。** 両方の電源を切り、次の2本をつなぐ。Picoの入力は3.3 Vまでなので、ほかの電圧のピンにつながない。はんだ付けは要らない。
 
    | FRDM-MCXN947 | Pico H | 間に入れるもの |
@@ -196,7 +196,7 @@ Zephyr v4.5.1のソースとボードの資料から読み取ったもので、�
 
 ## CPU使用率の差を測る手順(F06-3)
 
-Zephyr標準の`CONFIG_CPU_LOAD`で、CPUが休んでいなかった時間の割合をコンソールに出す([D-060](../decisions.md))。計測機能を外したFWでも使える。**実機では、まだ誰も実行していない。** QEMUで両方のFWから値が出ることと、このボード用のビルドが通ることを確かめた。
+Zephyr標準の`CONFIG_CPU_LOAD`で、CPUが休んでいなかった時間の割合をコンソールに出す([D-060](../decisions.md))。計測機能を外したFWでも使える。**実機では、まだ誰も実行していない。** QEMUで両方のFWから値が出ることと、このボード用のビルドが通ることを確認した。
 
 1. **2つのFWを作る。** 「なし」と「すべて」の指定に、どちらも`-DCONFIG_CPU_LOAD=y -DCONFIG_CPU_LOAD_LOG_PERIODICALLY=10000`を足してビルドする。10秒ごとに`CPU0 load: 1.2%`のような行が出る。
 2. **「なし」を測る。** LANケーブルをつないだまま書き込み、コンソールの値を5分間(30行)記録する。起動の処理を含む最初の1行は除く。
@@ -212,4 +212,4 @@ Zephyr標準の`CONFIG_CPU_LOAD`で、CPUが休んでいなかった時間の割
 - 要求の仮の数値(REQ-028からREQ-031)を、測った結果に合わせてどう決め直すか。
 - 自動化できない確認の結果を、どの形で残すか。
 - UARTとRTTのどちらを先に追加するか。
-- CIでこのボード向けのビルドも確かめるか。今のCIはこのボードをビルドしないので、設定が壊れても気づけない。
+- CIでこのボード向けのビルドも確認するか。今のCIはこのボードをビルドしないので、設定が壊れても気づけない。
