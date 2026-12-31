@@ -1,5 +1,6 @@
 """F23 on a real terminal: zri top as a program, with a prepared Target and the keys of a person."""
 
+import codecs
 import os
 import re
 import select
@@ -46,6 +47,7 @@ class Terminal:
         self.resize(size)
         self.settings = termios.tcgetattr(self.slave)
         self.written = ""
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")  # a read can end inside a character
         names = ("LINES", "COLUMNS", "LC_ALL", "LC_MESSAGES", "LC_CTYPE", "LANG")
         kept = {name: value for name, value in os.environ.items() if name not in names}
         self.host = subprocess.Popen(
@@ -73,7 +75,7 @@ class Terminal:
 
     def read(self, seconds=0.1):
         while select.select([self.master], [], [], seconds)[0]:
-            self.written += os.read(self.master, 65536).decode(errors="replace")
+            self.written += self.decoder.decode(os.read(self.master, 65536))
             seconds = 0
 
     def screen(self):

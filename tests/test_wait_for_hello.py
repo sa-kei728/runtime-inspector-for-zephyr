@@ -55,12 +55,13 @@ class WaitForHelloTest(unittest.TestCase):
 
         def run_firmware():
             with self.server.accept()[0] as connection:
-                connected.append(time.monotonic())
+                connected.append(time.perf_counter())
                 connection.sendall(b"{")
 
         firmware = threading.Thread(target=run_firmware)
         firmware.start()
-        began = time.monotonic()
+        # Not time.monotonic(): before Python 3.13, it goes on in steps of 16 ms on Windows (#346).
+        began = time.perf_counter()
         wait_for_hello(self.port, self.console, lambda: True)
         firmware.join()
         self.assertGreaterEqual(connected[0] - began, SECONDS_AFTER_THE_START)
