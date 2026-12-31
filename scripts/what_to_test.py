@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDERS_OF_DOCUMENTS = ("docs/", "site/", ".claude/skills/", ".github/ISSUE_TEMPLATE/")
+READ_BY_THE_DASHBOARD = "docs/e2e.md"  # web/release/report.ts reads its tables, and a test the real file.
 
 
 def what_to_test(root: Path, event: str, ref: str, has_passed: Callable[[str], bool]) -> str:
@@ -36,7 +37,7 @@ def what_to_test(root: Path, event: str, ref: str, has_passed: Callable[[str], b
 
 
 def _is_document(path: str) -> bool:
-    return path.endswith(".md") or path.startswith(FOLDERS_OF_DOCUMENTS)
+    return path != READ_BY_THE_DASHBOARD and (path.endswith(".md") or path.startswith(FOLDERS_OF_DOCUMENTS))
 
 
 def _same_files_were_tested(root: Path, base: str, head: str) -> bool:
