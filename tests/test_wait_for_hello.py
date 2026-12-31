@@ -7,7 +7,7 @@ import time
 import unittest
 from pathlib import Path
 
-from zephyr_target import wait_for_hello
+from zephyr_target import SECONDS_AFTER_THE_START, wait_for_hello
 
 BANNER = b"*** Booting Zephyr OS build v4.5.1 ***\n"
 
@@ -47,6 +47,23 @@ class WaitForHelloTest(unittest.TestCase):
         self.server.settimeout(0.2)
         with self.assertRaises(TimeoutError):  # no connection was given up
             self.server.accept()
+
+    def test_waits_a_moment_after_the_start(self):
+        """A connection right at the start makes QEMU often take 5 s longer (#332)."""
+        self.console.write_bytes(BANNER)
+        connected = []
+
+        def run_firmware():
+            with self.server.accept()[0] as connection:
+                connected.append(time.monotonic())
+                connection.sendall(b"{")
+
+        firmware = threading.Thread(target=run_firmware)
+        firmware.start()
+        began = time.monotonic()
+        wait_for_hello(self.port, self.console, lambda: True)
+        firmware.join()
+        self.assertGreaterEqual(connected[0] - began, SECONDS_AFTER_THE_START)
 
     def test_tries_again_when_the_firmware_does_not_listen_yet(self):
         self.console.write_bytes(BANNER)

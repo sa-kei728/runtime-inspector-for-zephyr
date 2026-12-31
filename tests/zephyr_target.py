@@ -121,6 +121,10 @@ def run_in_qemu(directory, last_line):
     raise AssertionError(f"QEMU did not print {last_line!r}\n{''.join(lines)}")
 
 
+# How long after the start of the firmware the Host connects for the first time (#332).
+SECONDS_AFTER_THE_START = 0.1
+
+
 def wait_for_hello(port, console, is_running, seconds=30):
     """Return once the firmware in QEMU greets the Host on the port. console is the file with its output.
 
@@ -128,16 +132,25 @@ def wait_for_hello(port, console, is_running, seconds=30):
     connection to the firmware after the Host has given it up, and the firmware talks to one Host at a time.
     On a busy computer, the next Host then waited for up to 9 seconds (#47). So connect only after the
     firmware has started, and do not give up a connection.
+
+    Right after the start, do not connect either. QEMU's e1000 gave the firmware no packet for the first
+    second after its driver had turned the receiver on. QEMU's user network asks for the address of the
+    firmware before it can pass a connection on. In the slow starts, the first packet of the connection
+    (SYN) never left it, and it sent the SYN again 5 s later. The answer had then taken just under 1 s.
+    A guess, not checked in the source of QEMU: it drops a packet that has waited for 1 s. 0.1 s later,
+    the answer takes about 0.9 s. This costs no time: the hello cannot come before that second is over.
     """
     deadline = time.monotonic() + seconds
+    started = False
     while is_running() and (left := deadline - time.monotonic()) > 0:
-        if b"*** Booting Zephyr OS" in console.read_bytes():
+        if started:
             # The firmware refuses the connection until the agent listens.
             with contextlib.suppress(OSError):
                 with socket.create_connection(("127.0.0.1", port), timeout=left) as connection:
                     if connection.recv(1):
                         return
-        time.sleep(0.1)
+        started = b"*** Booting Zephyr OS" in console.read_bytes()
+        time.sleep(SECONDS_AFTER_THE_START)
     raise AssertionError(f"no hello from QEMU\n{console.read_text(errors='replace')}")
 
 
