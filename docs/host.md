@@ -39,7 +39,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 
 Open the address that it prints, `http://127.0.0.1:8243/`. The page is updated every second. If you replace zri with another version while a page is open, the page may ask you to reload it.
 
-The page is in English or Japanese: choose **English** or **日本語** at the top. At first, it follows the language of your browser, and your choice is kept in the browser. Names, settings, commands, files, and units stay as they are, and so do errors of your operating system. The command line is in English only.
+The page is in English or Japanese: choose **English** or **日本語** at the top. At first, it follows the language of your browser, and your choice is kept in the browser. Names, settings, commands, files, and units stay as they are, and so do errors of your operating system. On the command line, only [`top`](#the-target-at-a-glance) is in Japanese too.
 
 You can also start `serve` without an address, and enter it on the page. The history and the comparison of saved boots work without a target. To look at another target, select **Change target** at the top of any screen:
 
@@ -85,10 +85,11 @@ A newer version of zri can use the history and the saved boots of an older one, 
 
 ## Commands
 
-Without a browser, each command shows one thing in the terminal. The target serves one host at a time, so stop `serve` first. The outputs below are from the demo [`pipeline`](demos.md#pipeline-a-load-that-comes-and-goes) in QEMU, with a light load. **They do not represent the performance of real hardware.**
+Without a browser, `top` shows the overview of the target in the terminal, and each of the other commands shows one thing. The target serves one host at a time, so stop `serve` first. The outputs below are from the demo [`pipeline`](demos.md#pipeline-a-load-that-comes-and-goes) in QEMU, with a light load. **They do not represent the performance of real hardware.**
 
 | Command | What it does |
 |---|---|
+| [`top`](#the-target-at-a-glance) | Shows the CPU load, the threads, the memory, and the warnings on one screen |
 | [`boot`](#boot-time) | Shows how long each boot step took |
 | [`usage`](#what-uses-more) | Measures the CPU, stack, and heap use for some time |
 | [`compare`](#what-got-slower) | Shows what got slower, or [uses more](#what-uses-more), between two saved results |
@@ -97,7 +98,44 @@ Without a browser, each command shows one thing in the terminal. The target serv
 | [`trace`, `intervals`](#why-a-thread-runs-late) | Record what the threads do, and show why one runs late |
 | `watch` | Checks the connection by showing a message every second |
 
-`--help` after a command lists its options, and [Commands of `zri`](interfaces/cli.md) describes all of them, with the exit codes and environment variables. A command that connects gives up when the target is silent for 10 seconds, while `serve` connects again. Change this time with `--timeout`.
+`--help` after a command lists its options, and [Commands of `zri`](interfaces/cli.md) describes all of them, with the exit codes and environment variables. A command that connects gives up when the target is silent for 10 seconds, while `serve` and `top` connect again. Change this time with `--timeout`.
+
+### The target at a glance
+
+```sh
+zri top 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf
+```
+
+```text
+zri top  127.0.0.1:4243  Connected
+Firmware 0.1.0 on qemu_x86, Zephyr 4.5.1, running for 12 min 12 s
+Simulator: these times and loads do not represent the performance of real
+hardware.
+Load of CPU 0: 10.8% (last 10 minutes)
+100% ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+     ⡇⠀⣀⣠⠋⢹⠀⢀⣀⡸⠉⡇⠀⣀⣀⡏⠙⡄⠀⣀⣸⠉⢹⠀⢀⣀⡏⠉⡇⠀⣀⣸⠉⢹⠀⢀⣀⡜⠉⡇⠀⣀⣀⡏⢹⠀⢀⣀⣸⠉⡇⠀⣀⣀⡏⠉⡇⠀⣀⣸⠉⢹⠀⢀⣀⡎⠉⡇⠀⣀⣠⠋⢹⠀⠀
+  0% ⠧⠤⠇⠀⠀⠸⠤⠼⠀⠀⠀⠣⠤⠇⠀⠀⠀⠧⠼⠀⠀⠀⠸⠤⠇⠀⠀⠀⠧⠴⠁⠀⠀⠸⠤⠼⠀⠀⠀⠣⠤⠇⠀⠀⠈⠦⠼⠀⠀⠀⠸⠤⠇⠀⠀⠀⠧⠴⠁⠀⠀⠸⠤⠜⠀⠀⠀⠧⠤⠇⠀⠀⠈⠦⠄
+Busiest threads (6 of 9)
+                 CPU             Stack                 Used / size
+idle           89.2% █████████▊· 42.5% ████▋······     272 / 640 B
+process_thread  5.2% ▋·········· 52.7% █████▊·····   540 / 1,024 B
+send_thread     5.1% ▋·········· 45.7% █████······   468 / 1,024 B
+zri_agent       0.2% ··········· 69.3% ███████▋··· 1,596 / 2,304 B
+rx_q[0]         0.2% ··········· 76.5% ████████▍·· 1,148 / 1,500 B
+measure_thread  0.1% ··········· 43.4% ████▊······   444 / 1,024 B
+Fullest memory (5 of 7)
+                                          Used / size
+tcp_conns_slab slab 33.3% ███▋······· 1,360 / 4,080 B
+samples_slab   slab 10.0% █▏·········   128 / 1,280 B
+results_heap   heap  7.2% ▊··········   576 / 8,040 B
+_system_heap   heap  0.0% ···········       0 / 284 B
+z_malloc_heap  heap  0.0% ···········    0 / 16,300 B
+L: 日本語  q: quit
+```
+
+It fills the terminal, and is updated every second. It shows up to seven threads and five memories, and fewer in a small terminal. The graph covers the last ten minutes. When the target restarts or the connection is lost, `top` says why, keeps the last values with their time, and connects again. Press `L` to change between English and Japanese, and `q` to leave.
+
+`top` opens no port on your computer, and saves nothing. For the history, traces, and a comparison of two versions, use the [dashboard](#dashboard) or the other commands.
 
 ### Boot time
 

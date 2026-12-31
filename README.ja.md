@@ -40,6 +40,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 
 | 機能 | 答えたい疑問 | 画面 | コマンド |
 |---|---|---|---|
+| 端末で見る概要 | ブラウザーがないとき、機器に今問題がないか | - | `top` |
 | 起動時間の内訳 | どの初期化処理のせいで起動が遅いのか | Boot | `boot` |
 | FW間の比較 | 今回の更新で何が遅くなったのか、何がCPUやメモリを多く使うようになったのか | Boot | `compare`、`usage` |
 | スレッド監視 | デバッグプローブのない機器で、各スレッドがCPUとスタックをどれだけ使っているか | Threads | `threads` |
@@ -75,7 +76,7 @@ flowchart TB
 | | Board側 | Host側 |
 |---|---|---|
 | 何のことか | ボードやシミュレーターで動くFW | FWの様子を見るPC |
-| 必要なもの | LinuxまたはWSL2、Zephyr v4.5.1とSDK | Python 3.12以降、ブラウザー |
+| 必要なもの | LinuxまたはWSL2、Zephyr v4.5.1とSDK | Python 3.12以降、ブラウザー(端末だけでも使える) |
 | やること | 1. Agentを加えて、自分のアプリをビルドする(`west build`に指定を2つ足す)<br>2. FWにIPアドレスを設定する<br>3. 動かす | 1. [リリース](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)を[入れる](docs/ja/host.md#用意する)<br>2. `zri serve アドレス`を実行する<br>3. 画面を開く |
 | 詳しい手順 | **[Board側](docs/ja/board.md)** | **[Host側](docs/ja/host.md)** |
 
@@ -104,6 +105,7 @@ flowchart TB
 | OS | Ubuntu 24.04(WSL2を含む)、Ubuntu 26.04とDebian 13(コンテナー)、Windows 11、Windows Server 2025 | macOS、ほかのLinux |
 | Python | 3.12、3.13、3.14。追加のパッケージはいらない | それより新しいバージョン |
 | ブラウザー | Chromium | Firefox、Safari |
+| 端末(`top`を使う場合だけ) | Linuxの端末(Ubuntu 24.04)、Windows 11のWindows Terminalとコンソールウィンドウ | SSHの接続先、macOS |
 | Node.js(画面を自分でビルドする場合だけ) | 26 | 22から25(動く見込み) |
 
 ## 開発
