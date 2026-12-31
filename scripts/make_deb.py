@@ -32,6 +32,7 @@ Section: devel
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.12)
+Suggests: python3-tk
 Installed-Size: {size}
 Maintainer: sa-kei728 <46880264+sa-kei728@users.noreply.github.com>
 Homepage: https://github.com/sa-kei728/runtime-inspector-for-zephyr

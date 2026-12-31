@@ -40,7 +40,7 @@ To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1. To rem
 
 | Feature | Question it answers | Screen | Command |
 |---|---|---|---|
-| Overview in the terminal | Is my device fine right now, when I have no browser? | - | `top` |
+| Overview without a browser | Is my device fine right now, seen in the terminal or in a window? | - | `top`, `window` |
 | Boot-time breakdown | Which initialization step makes my device slow to start? | Boot | `boot` |
 | Firmware comparison | What got slower, or uses more CPU or memory, after this update? | Boot | `compare`, `usage` |
 | Thread monitoring | How much CPU and stack does each thread use, on a device without a debug probe? | Threads | `threads` |
@@ -106,6 +106,7 @@ Not supported: recording a trace on firmware that uses several CPUs (`CONFIG_SMP
 | Python | 3.12, 3.13, 3.14. No other packages are needed | Later versions |
 | Browser | Chromium | Firefox, Safari |
 | Terminal, only for `top` | Terminal of Linux (Ubuntu 24.04), Windows Terminal and the console window of Windows 11 | Over SSH, macOS |
+| Desktop, only for `window` | Windows 11, Ubuntu 24.04 in WSL2 | macOS, other desktops |
 | Node.js, only to build the page yourself | 26 | 22 to 25, which should work |
 
 ## Development

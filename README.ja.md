@@ -40,7 +40,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 
 | 機能 | 答えたい疑問 | 画面 | コマンド |
 |---|---|---|---|
-| 端末で見る概要 | ブラウザーがないとき、機器に今問題がないか | - | `top` |
+| ブラウザーを使わずに見る概要 | 端末かウィンドウで見て、機器に今問題がないか | - | `top`、`window` |
 | 起動時間の内訳 | どの初期化処理のせいで起動が遅いのか | Boot | `boot` |
 | FW間の比較 | 今回の更新で何が遅くなったのか、何がCPUやメモリを多く使うようになったのか | Boot | `compare`、`usage` |
 | スレッド監視 | デバッグプローブのない機器で、各スレッドがCPUとスタックをどれだけ使っているか | Threads | `threads` |
@@ -106,6 +106,7 @@ flowchart TB
 | Python | 3.12、3.13、3.14。追加のパッケージはいらない | それより新しいバージョン |
 | ブラウザー | Chromium | Firefox、Safari |
 | 端末(`top`を使う場合だけ) | Linuxの端末(Ubuntu 24.04)、Windows 11のWindows Terminalとコンソールウィンドウ | SSHの接続先、macOS |
+| デスクトップ(`window`を使う場合だけ) | Windows 11、WSL2のUbuntu 24.04 | macOS、ほかのデスクトップ |
 | Node.js(画面を自分でビルドする場合だけ) | 26 | 22から25(動く見込み) |
 
 ## 開発
