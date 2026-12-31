@@ -14,10 +14,10 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
 
 - Targetは、ビルド設定[`CONFIG_ZRI_AGENT_TCP_PORT`](../ja/interfaces/target.md#agent)で指定したポートで接続を待つ。同時に処理する接続は1つで、次の接続は順番が来るまで待たせる。
 - メッセージは1行に1つのJSON(UTF-8、改行区切り)とする。中身を目で確認でき、土台の検証に向くため。トレースの中身だけは、CTFのバイナリのまま続けて送る([F05](F05-scheduling.md))。
-- 接続直後にTargetが`hello`を送り、続けて一定間隔で`beat`を送る。メッセージの項目、順番、大きさの上限、版が違うときの動作は[通信の仕様](../ja/interfaces/protocol.md)にまとめる。
+- 接続直後にTargetが`hello`を送り、続けて一定間隔で`beat`を送る。メッセージの項目、順番、大きさの上限、バージョンが違うときの動作は[通信の仕様](../ja/interfaces/protocol.md)にまとめる。
 - `proto`の現在の値は7([F11](F11-target-choice.md)で決めた)。`hello`の`zephyr`は[F03](F03-compare.md)、`trace_buffer`は[F05](F05-scheduling.md)、`build`はF11で加えた。
 - Hostは`zri watch`で起動する(F02でコマンドを分け、`proto`を2に上げた)。引数は[コマンドの仕様](../ja/interfaces/cli.md#zri-watch)にある。`proto`が未対応の値なら、その旨を表示して終了する。形式の正しくないメッセージもエラーにする。
-- Hostは、10秒たっても接続できないとき、または接続した後に10秒間何も届かないとき、理由と、次に確かめること([F11](F11-target-choice.md#接続できない理由の案内))を表示して1で終了する。長さは`--timeout`で変えられる([D-022](../decisions.md))。`beat`の間隔が10秒以上のFWでは、間隔より長くする必要がある。
+- Hostは、10秒たっても接続できないとき、または接続した後に10秒間何も届かないとき、理由と、次に確認すること([F11](F11-target-choice.md#接続できない理由の案内))を表示して1で終了する。長さは`--timeout`で変えられる([D-022](../decisions.md))。`beat`の間隔が10秒以上のFWでは、間隔より長くする必要がある。
 - Targetがほかの接続を処理している間、待たされているHostには何も届かない。そのため、このHostも同じ時間で終了する。
 - 認証と暗号化は行わない。ポートに届く相手は、誰でもデータを読み、記録を始められる。開発用のビルドを、信頼できるネットワークで使う([D-023](../decisions.md))。
 - HostはLinuxとWindowsで動く。WindowsでのCtrl+Cは、Pythonに処理させず、すぐに終了させる([D-025](../decisions.md))。
@@ -51,7 +51,7 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
 
 ## 作業手順
 
-1. **環境を作る。** WSL2のUbuntu 24.04で実行する。[公式の導入手順(4.5系)](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)に、版の指定を加えたもの。2026-12-25にこの手順の内容で環境を作り、手順2まで動くことを確認した。Zephyr本体とSDKで約22GBを使う。
+1. **環境を作る。** WSL2のUbuntu 24.04で実行する。[公式の導入手順(4.5系)](https://docs.zephyrproject.org/4.5.0/develop/getting_started/index.html)に、バージョンの指定を加えたもの。2026-12-25にこの手順の内容で環境を作り、手順2まで動くことを確認した。Zephyr本体とSDKで約22GBを使う。
 
    パッケージを入れる。パスワードの入力が必要なので、自分の端末で実行する。
 
@@ -78,7 +78,7 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
    ```
 
    新しい端末を開くたびに、`source ~/zephyrproject/.venv/bin/activate`を実行する。
-2. **公式サンプルで通信を確かめる。** `~/zephyrproject/zephyr`で実行する。
+2. **公式サンプルで通信を確認する。** `~/zephyrproject/zephyr`で実行する。
 
    ```sh
    west build -p -b native_sim samples/net/sockets/echo_server -- -DEXTRA_CONF_FILE=overlay-nsos.conf
@@ -88,11 +88,11 @@ native_simで動くZephyrアプリとHostをTCPでつなぎ、後の機能が使
    別の端末から`nc 127.0.0.1 4242`で接続し、入力した文字が返ることを確認する。32ビット版をビルドできない場合は、ボード名を`native_sim/native/64`に変える。
 
    **確認結果(2026-12-25):** 32ビット版で、送った文字が返ることを確認した。ただし、切断直後に待たず再接続すると、まれに拒否される(`Cannot accept more connections`)。このサンプルは同時接続数が1で、空きがないと接続を閉じるため。間隔を変えた50回の接続では、待ち時間なしの10回のうち1回で起き、10ミリ秒以上空けた40回では起きなかった。
-3. **Zephyrの版を固定する。** v4.5.1に固定した([D-009](../decisions.md))。
+3. **Zephyrのバージョンを固定する。** v4.5.1に固定した([D-009](../decisions.md))。
 4. **テストを先に書く。** 受け入れ条件F01-1からF01-5を`tests/`に書く。2026-12-25に完了。
 5. **`target/`と`host/`を作り、テストを通す。** 2026-12-25に完了。
 
 ## 未決事項
 
-- ケーブルが抜けたり、Hostの電源が落ちたりしたとき、Targetが次の接続を受け付けるまでの時間は確かめていない。実機を使うF06で確かめる。
-- 動かして確かめたのは、`native_sim`(32ビット版)と、Zephyr自身のTCPスタックを使うQEMU(F04)だけ。実機ではF06で確かめる。
+- ケーブルが抜けたり、Hostの電源が落ちたりしたとき、Targetが次の接続を受け付けるまでの時間は確認していない。実機を使うF06で確認する。
+- 動かして確認したのは、`native_sim`(32ビット版)と、Zephyr自身のTCPスタックを使うQEMU(F04)だけ。実機ではF06で確認する。

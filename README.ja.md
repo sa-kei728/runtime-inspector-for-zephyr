@@ -48,7 +48,7 @@ zri serve 127.0.0.1 --elf ~/zri-qemu/zephyr/zephyr.elf --zephyr ~/zephyrproject/
 | スケジューリング分析 | 周期処理のスレッドがなぜ遅れるのか | Trace | `trace`、`intervals` |
 | 履歴 | 見ていなかった間に、メトリクスがどう変わったか | History | `serve` |
 | 日本語と英語 | ダッシュボードを日本語で読めるか | すべて | `serve` |
-| ヘルプ | その値は何を表し、次に何を確かめるか | Help | `serve` |
+| ヘルプ | その値は何を表し、次に何を確認するか | Help | `serve` |
 
 | Threads | Boot | History |
 |---|---|---|
@@ -83,7 +83,7 @@ flowchart TB
 
 ## 対応環境
 
-「確認済み」は、テストか人が動かして確かめたことを表します。「ビルドのみ」は、まだ誰も動かしていないことを表します。
+「確認済み」は、テストか人が動かして確認したことを表します。「ビルドのみ」は、まだ誰も動かしていないことを表します。
 
 **Board側。** Zephyr v4.5.1とSDK 1.0.1を、Ubuntu 24.04(WSL2を含む)で使います。接続はIPv4のTCPです。
 
@@ -102,7 +102,7 @@ flowchart TB
 | 項目 | 確認済み | 未確認 |
 |---|---|---|
 | OS | Ubuntu 24.04(WSL2を含む)、Ubuntu 26.04とDebian 13(コンテナー)、Windows 11、Windows Server 2025 | macOS、ほかのLinux |
-| Python | 3.12、3.13、3.14。追加のパッケージはいらない | それより新しい版 |
+| Python | 3.12、3.13、3.14。追加のパッケージはいらない | それより新しいバージョン |
 | ブラウザー | Chromium | Firefox、Safari |
 | Node.js(画面を自分でビルドする場合だけ) | 26 | 22から25(動く見込み) |
 

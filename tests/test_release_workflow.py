@@ -35,6 +35,13 @@ class ReleaseWorkflowTest(unittest.TestCase):
         makers = [name for name, job in self.jobs.items() if "gh release create" in job]
         self.assertEqual(makers, ["draft"])
 
+    def test_the_draft_is_a_normal_release(self):
+        """D-302: GitHub never shows a prerelease as the latest release."""
+        by_hand = (WORKFLOWS.parent.parent / "docs/releases/README.md").read_text(encoding="utf-8")
+        for text in (self.jobs["draft"], by_hand):
+            self.assertIn("gh release create", text)
+            self.assertNotIn("--prerelease", text)
+
     def test_f16_6_the_draft_gets_the_files_that_were_tested_and_the_results(self):
         [upload] = re.findall(r"name: release\n +path: \|\n((?: +build/.+\n)+)", self.e2e)
         self.assertEqual(upload.split(), ["build/zri-*.zip", "build/zri_*_all.deb", "build/e2e-*.md"])

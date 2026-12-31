@@ -5,7 +5,7 @@ Each release has its notes in two files: in English here, such as [v0.1.0.md](v0
 ## Release
 
 1. Make an issue from the [checklist](../../.github/release-checklist.md), or take the open one, and tick its items along the way. The [rules](../rules.md#リリース前のチェックリスト) (Japanese) say more.
-2. Choose the version. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. The [rules](../rules.md#版番号) (Japanese) say more. Then read the [plan of the end-to-end tests](../e2e.md) (Japanese), and add an item for what is new.
+2. Choose the version. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. The [rules](../rules.md#バージョン番号) (Japanese) say more. Then read the [plan of the end-to-end tests](../e2e.md) (Japanese), and add an item for what is new.
 3. Run them on `main`, in the project folder or on GitHub. They take the archive, real firmware in QEMU, and a browser:
 
    ```sh
@@ -13,7 +13,7 @@ Each release has its notes in two files: in English here, such as [v0.1.0.md](v0
    ```
 
    The page of the run shows what has passed, and what nobody has checked. Then do the items that a person has to do.
-4. Write `docs/releases/VERSION.md` with the results of those items, and the same in Japanese in `docs/ja/releases/VERSION.md`. Merge both into `main`. The version looks like `v1.2.3`. You can start from the files of the last release.
+4. Write `docs/releases/VERSION.md` with the results of those items, and the same in Japanese in `docs/ja/releases/VERSION.md`. Merge both into `main`. The version looks like `v1.2.3`. Until it has run on real hardware, say so in the first paragraph. You can start from the files of the last release.
 5. Tag that commit on `main`, and push the tag:
 
    ```sh
@@ -21,12 +21,12 @@ Each release has its notes in two files: in English here, such as [v0.1.0.md](v0
    git push origin v1.2.3
    ```
 
-6. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there. If something fails, do not move the tag. Correct it on `main`, rename both files of the notes to the next version, and start again with that version. The documentation site leaves out a tag without notes.
+6. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. Check it on GitHub, and publish it there as a normal release, not as a pre-release, so that GitHub shows it as the latest one. If something fails, do not move the tag. Correct it on `main`, rename both files of the notes to the next version, and start again with that version. The documentation site leaves out a tag without notes.
 7. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
 
 ## A release with a serious problem
 
-Do not delete the release, and do not move its tag. Write the problem, the versions that have it, and what to do instead at the top of both files of its notes. [Make its notes again](#make-the-notes-again), and publish a corrected version. If it is a vulnerability, publish the corrected version first. The [rules](../rules.md#公開した版に重大な問題が見つかったとき) (Japanese) say more.
+Do not delete the release, and do not move its tag. Write the problem, the versions that have it, and what to do instead at the top of both files of its notes. [Make its notes again](#make-the-notes-again), and publish a corrected version. If it is a vulnerability, publish the corrected version first. The [rules](../rules.md#公開したバージョンに重大な問題が見つかったとき) (Japanese) say more.
 
 ## Release by hand
 
@@ -39,7 +39,7 @@ ZRI_VERSION=v1.2.3 npm --prefix web run e2e:release
 python3 scripts/make_deb.py build/zri-v1.2.3.zip
 ZRI_DEB=build/zri_1.2.3_all.deb python3 -m unittest discover tests -p test_f17_package.py
 python3 scripts/release_notes.py v1.2.3 build/notes.md
-gh release create v1.2.3 build/zri-v1.2.3.zip build/zri_1.2.3_all.deb build/e2e-v1.2.3.md --title v1.2.3 --notes-file build/notes.md --verify-tag --prerelease --draft
+gh release create v1.2.3 build/zri-v1.2.3.zip build/zri_1.2.3_all.deb build/e2e-v1.2.3.md --title v1.2.3 --notes-file build/notes.md --verify-tag --draft
 ```
 
 ## Make the notes again

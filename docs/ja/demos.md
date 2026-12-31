@@ -97,6 +97,6 @@ The longest ended at 128.785 ms. The thread was ready at 113.658 ms, and waited 
 | Boot(**Slowest first**を選ぶ) | 変える前の`check_storage`は、数msかかるいくつかの処理の1つ。変えた後は約40 msで、一番上に来る |
 | Bootの**What got slower?** | 約4 msだった`check_storage`に、遅くなった印が付く。その後に始まる`main()`にも付く。`load_settings`と`calibrate_sensor`は変わらない |
 
-**分かること:** 起動が遅くなったことだけでなく、どの処理が遅くしたかです。CIでは、[`compare`](host.md#遅くなった処理)コマンドで同じことを確かめられます。
+**分かること:** 起動が遅くなったことだけでなく、どの処理が遅くしたかです。CIでは、[`compare`](host.md#遅くなった処理)コマンドで同じことを確認できます。
 
 計算機が混雑していると、`net_init`など、ほかの処理も遅く見えることがあります。もう一度比べると、毎回遅いのは`check_storage`だけです。
