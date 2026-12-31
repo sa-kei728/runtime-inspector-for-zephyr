@@ -40,6 +40,7 @@ To stop, press Ctrl+C in terminal 2, and Ctrl+A and then X in terminal 1. To rem
 
 | Feature | Question it answers | Screen | Command |
 |---|---|---|---|
+| Overview in the terminal | Is my device fine right now, when I have no browser? | - | `top` |
 | Boot-time breakdown | Which initialization step makes my device slow to start? | Boot | `boot` |
 | Firmware comparison | What got slower, or uses more CPU or memory, after this update? | Boot | `compare`, `usage` |
 | Thread monitoring | How much CPU and stack does each thread use, on a device without a debug probe? | Threads | `threads` |
@@ -75,7 +76,7 @@ flowchart TB
 | | Board side | Host side |
 |---|---|---|
 | What it is | The firmware, on a board or in a simulator | The computer that you look at it with |
-| What you need | Linux or WSL2, Zephyr v4.5.1 and its SDK | Python 3.12 or later, and a browser |
+| What you need | Linux or WSL2, Zephyr v4.5.1 and its SDK | Python 3.12 or later, and a browser or only a terminal |
 | What you do | 1. Build your application with the agent in it: two more options of `west build`<br>2. Give the firmware an IP address<br>3. Run it | 1. [Install](docs/host.md#install) a [release](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)<br>2. Run `zri serve ADDRESS`<br>3. Open the page |
 | Details | **[Board side](docs/board.md)** | **[Host side](docs/host.md)** |
 
@@ -104,6 +105,7 @@ Not supported: recording a trace on firmware that uses several CPUs (`CONFIG_SMP
 | Operating system | Ubuntu 24.04 (also in WSL2), Ubuntu 26.04 and Debian 13 (in containers), Windows 11, Windows Server 2025 | macOS, other Linux distributions |
 | Python | 3.12, 3.13, 3.14. No other packages are needed | Later versions |
 | Browser | Chromium | Firefox, Safari |
+| Terminal, only for `top` | Terminal of Linux (Ubuntu 24.04), Windows Terminal and the console window of Windows 11 | Over SSH, macOS |
 | Node.js, only to build the page yourself | 26 | 22 to 25, which should work |
 
 ## Development

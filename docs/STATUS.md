@@ -32,7 +32,7 @@
 | [F20](features/F20-language.md) | WebUIの日本語と英語 | 完了 |
 | [F21](features/F21-help.md) | WebUIのヘルプのページ | 完了 |
 | [F22](features/F22-metric-hints.md) | メトリクスの見出しの説明 | 完了 |
-| [F23](features/F23-terminal-screen.md) | 端末の画面 | 作業中 |
+| [F23](features/F23-terminal-screen.md) | 端末の画面 | 完了 |
 | [F24](features/F24-window.md) | デスクトップのウィンドウ | 作業中 |
 
 状態は各機能仕様が正です。この表との食い違いは`scripts/check_docs.py`が検出します。
@@ -55,7 +55,7 @@
 
 `v0.10.0`には、ヘルプの画面の写真、スクロールしても残るメニューと、`v0.9.0`の後の修正が入っている。確認したことと結果は、[issue #271](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/271)にある。
 
-利用者の依頼で、ブラウザーを使わずに概要を見る手段を2つ加えている。端末の画面([F23](features/F23-terminal-screen.md))の次に、デスクトップのウィンドウ([F24](features/F24-window.md))を作る。Windowsの実行ファイルにするかどうか([#335](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/335))は、ウィンドウが動いてから利用者に聞く。
+利用者の依頼で、ブラウザーを使わずに概要を見る手段を2つ加えている。端末の画面([F23](features/F23-terminal-screen.md))は終わり、次にデスクトップのウィンドウ([F24](features/F24-window.md))を作る。Windowsの実行ファイルにするかどうか([#335](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/335))は、ウィンドウが動いてから利用者に聞く。
 
 残りは、次のとおり。
 

@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 状態 | 作業中 |
+| 状態 | 完了 |
 | 対応する要求 | REQ-077, REQ-079, REQ-080, REQ-082 |
 | テスト | `tests/test_f23_overview.py`, `tests/test_f23_terminal.py` |
 
