@@ -133,12 +133,12 @@ def wait_for_hello(port, console, is_running, seconds=30):
     On a busy computer, the next Host then waited for up to 9 seconds (#47). So connect only after the
     firmware has started, and do not give up a connection.
 
-    Right after the start, do not connect either. QEMU's e1000 gives the firmware no packet for the first
-    second after its driver has turned the receiver on. QEMU's user network asks for the address of the
-    firmware before it can pass a connection on, and drops the first packet of the connection (SYN) when
-    the answer takes about 1 s. It sends the SYN again only 5 s later. A connection right at the start
-    was at that limit, and then the hello often came after 6 s instead of 1 s. 0.1 s later, the answer
-    takes about 0.9 s. It costs no time: the hello cannot come before that second is over (#332).
+    Right after the start, do not connect either. QEMU's e1000 gave the firmware no packet for the first
+    second after its driver had turned the receiver on. QEMU's user network asks for the address of the
+    firmware before it can pass a connection on. In the slow starts, the first packet of the connection
+    (SYN) never left it, and it sent the SYN again 5 s later. The answer had then taken just under 1 s.
+    A guess, not checked in the source of QEMU: it drops a packet that has waited for 1 s. 0.1 s later,
+    the answer takes about 0.9 s. This costs no time: the hello cannot come before that second is over.
     """
     deadline = time.monotonic() + seconds
     started = False
