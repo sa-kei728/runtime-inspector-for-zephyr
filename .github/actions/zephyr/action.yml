@@ -8,6 +8,9 @@ inputs:
   token:
     description: Lets west ask GitHub for the SDK more often than without a login
     default: ${{ github.token }}
+  modules:
+    description: More modules of Zephyr to download, separated by spaces, such as the HAL of a real board
+    default: ""
   native_sim:
     description: >-
       Whether to build for native_sim. Only it needs gcc-multilib, which replaces every GCC of the runner: 177 MB to
@@ -29,13 +32,14 @@ runs:
       env:
         ZEPHYR_VERSION: ${{ inputs.version }}
         GITHUB_TOKEN: ${{ inputs.token }}
+        MODULES: ${{ inputs.modules }}
       run: |
         python3 -m venv ~/zephyrproject/.venv
         source ~/zephyrproject/.venv/bin/activate
         pip install west
         west init -m https://github.com/zephyrproject-rtos/zephyr --mr "$ZEPHYR_VERSION" -o=--depth=1 ~/zephyrproject
         cd ~/zephyrproject
-        west update --narrow -o=--depth=1 cmsis cmsis_6
+        west update --narrow -o=--depth=1 cmsis cmsis_6 $MODULES
         pip install -r zephyr/scripts/requirements-base.txt
         west sdk install --gnu-toolchains arm-zephyr-eabi x86_64-zephyr-elf \
           --personal-access-token "$GITHUB_TOKEN"
