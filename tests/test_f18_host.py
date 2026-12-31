@@ -194,7 +194,7 @@ Measured for 10.0 s, from 5.0 s after the boot
 
 
 class OlderUsageTest(ResultTest):
-    def test_f18_1_result_of_an_older_version(self):
+    def test_f18_10_result_of_an_older_version(self):
         file = SAVED_BEFORE / "usage-v0.6.0.json"  # written by zri usage --save of v0.6.0
         before = file.read_bytes()
         expected = Usage(
