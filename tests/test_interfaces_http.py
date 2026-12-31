@@ -460,7 +460,7 @@ class RefusalTest(ServeApiTest):
             for kind in ("connection_refused", "no_address", "no_answer", "target_silent", "target_closed",
                          "unsupported_protocol", "bad_message")
         ]  # fmt: skip
-        for error in [None, "an error of the system", *errors]:
+        for error in [None, Reason("an error of the system"), *errors]:
             self.backend.snapshot = Snapshot(address="a:1", error=error)
             for request in REPORTED:
                 self.refused(request)
