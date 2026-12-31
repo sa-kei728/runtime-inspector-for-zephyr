@@ -6,13 +6,17 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from host_cli import run_compare, run_host
+from host_cli import finish, run_compare, start_host
 from zephyr_target import build, in_one_of, needs_zephyr, reserve_port, start_in_qemu
 
 APP = Path(__file__).resolve().parent / "usage_app"
 MODULE = Path(__file__).resolve().parent.parent / "target"
 TRIES = 3
-PERIOD = "--from", "6", "--seconds", "4"
+# The Host refuses to measure when the first value that it receives is later than --from (F18-8). On a busy
+# computer, that was 7.0 s after the boot (#330), so --from leaves 10 s for it. More would only add time.
+PERIOD = "--from", "10", "--seconds", "4"
+# The Host now runs up to 14 s by design, and may wait 10 s more for a silent Target before it says so.
+HOST_TIMEOUT_S = 30
 
 # What usage_app does more with CONFIG_USAGE_MORE.
 MORE_STACK, MORE_HEAP = 800, 1000
@@ -49,7 +53,8 @@ class UsageTest(unittest.TestCase):
         """Start the firmware, and return the file with its usage."""
         file = cls.directory / f"{name}{len(list(cls.directory.glob('*.json')))}.json"
         stop = start_in_qemu(cls, cls.elfs[name].parent.parent, cls.ports[name])
-        code, out, err = run_host(cls.ports[name], "usage", *PERIOD, "--elf", cls.elfs[name], "--save", file)
+        host = start_host(cls.ports[name], "usage", *PERIOD, "--elf", cls.elfs[name], "--save", file)
+        code, out, err = finish(host, HOST_TIMEOUT_S)
         stop()
         if (code, err) != (0, ""):
             raise AssertionError(f"{name}: {out}{err}")
