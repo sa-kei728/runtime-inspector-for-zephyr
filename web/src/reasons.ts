@@ -10,10 +10,10 @@ const period = (seconds: unknown, start: unknown) => `起動の${start} s後か�
 
 export const JAPANESE_REASONS: Record<string, (values: Values) => string> = {
   connection_refused: ({ host, port, detail }) =>
-    `${host}がポート${port}への接続を拒否しました。FWが動いていること、CONFIG_ZRI_AGENT=yでビルドしたこと、ポート(--port)がCONFIG_ZRI_AGENT_TCP_PORTと同じことを確かめてください。(${detail})`,
-  no_address: ({ host, detail }) => `名前'${host}'のアドレスが見つかりません。入力の誤りを確かめてください。(${detail})`,
+    `${host}がポート${port}への接続を拒否しました。FWが動いていること、CONFIG_ZRI_AGENT=yでビルドしたこと、ポート(--port)がCONFIG_ZRI_AGENT_TCP_PORTと同じことを確認してください。(${detail})`,
+  no_address: ({ host, detail }) => `名前'${host}'のアドレスが見つかりません。入力の誤りを確認してください。(${detail})`,
   no_answer: ({ host, detail }) =>
-    `${host}から応答がありません。電源とネットワークのケーブル、IPアドレス、このPCが同じネットワークにあること、ファイアウォールを確かめてください。(${detail})`,
+    `${host}から応答がありません。電源とネットワークのケーブル、IPアドレス、このPCが同じネットワークにあること、ファイアウォールを確認してください。(${detail})`,
   target_silent: ({ seconds }) =>
     `Targetから${seconds} s間、何も届いていません。停止したか、接続が切れたか、zri serveなど別のHostの相手をしている可能性があります。beatの間隔がこれより長いときは、--timeoutを大きくしてください。`,
   target_closed: () => "Targetが接続を閉じました",
