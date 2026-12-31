@@ -491,10 +491,10 @@ AIが確認する項目は、これまでと同じです。合格していない
 
 テンプレートには、ほかのプロジェクトからもルールが加わります。セッションは、始めたとき、続いている間は1日に1回、リリースの前に、新しいものがないかを確認します。タスクごとに確認する必要はありません([D-312](decisions/D-312.md))。
 
-取り込みが済んでいるテンプレートのコミット: `cd9b050`
+取り込みが済んでいるテンプレートのコミット: `78cef17`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/cd9b050...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/78cef17...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - 取り込むのは、テンプレートの`main`にマージされたものだけです。開いたままのプルリクエストは、まだルールではありません。
