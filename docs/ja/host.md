@@ -8,7 +8,7 @@ FWの様子を見るPCの側で行うことをまとめています。FWにはAg
 
 ## 用意する
 
-Python 3.12以降が必要です。追加のパッケージはいりません。入れ方は3つあります。
+Python 3.12以降が必要です。追加のパッケージはいりません。入れ方は3つあります。このほかに、[Windowsでウィンドウだけを使う方法](#pythonなしでウィンドウを使う)があります。
 
 - **Ubuntu 24.04、Ubuntu 26.04、Debian 13のパッケージを使う。** [下の説明](#パッケージ)を参照してください。
 - **リリースのzipを使う。** どのOSでも使えます。[Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)からzipをダウンロードして展開します。ダッシュボードの画面も入っています。コマンドは、展開したフォルダーで実行します。
@@ -149,6 +149,20 @@ zri window
 - ウィンドウには`tkinter`を使います。WindowsのPythonには付いています。UbuntuとDebianでは別のパッケージなので、`sudo apt install python3-tk`で入れます。
 - 画面読み上げソフトは、このウィンドウを読み上げられません。ダッシュボードかほかのコマンドを使ってください。
 - `top`と同じく、PCのポートを開かず、何も保存しません。
+
+#### Pythonなしでウィンドウを使う
+
+x64のPCのWindows 11には、Pythonのいらないzipがあります。使えるのはウィンドウだけで、ダッシュボードとほかのコマンドは入っていません。
+
+1. [Releases](https://github.com/sa-kei728/runtime-inspector-for-zephyr/releases)から、名前が`zri-window-`で始まるファイルをダウンロードします。`v0.10.0`までのリリースにはありません。
+2. すべて展開して、展開したフォルダーの`zri-window.exe`を開きます。
+
+- `zri-window.exe`の引数は、`zri window`と同じです。`.\zri-window.exe 192.0.2.1 --elf zephyr.elf`のように、アドレスを先頭に書きます。オプションを先頭に書くと、何も表示せずに終わります。
+- エラーはダイアログに表示します。
+- `zri-window.exe`は、Pythonの名前を変えたものです。そのため、署名はPython Software Foundationのものです。このプロジェクトのファイルには署名していません。
+- PCには何もインストールしません。削除するには、フォルダーを消します。
+
+開発用のPCとGitHub Actionsで作って展開したzipで確認しました。リリースからダウンロードしたzipでは、まだ確認していません。
 
 ### 起動時間
 

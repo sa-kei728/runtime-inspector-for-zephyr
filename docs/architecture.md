@@ -222,7 +222,7 @@ web/       ダッシュボードの画面(TypeScript)。ビルドするとhost/z
 site/      文書のWebサイトの設定(Docusaurus)。文書そのものは元の場所にある
 tests/     自動テスト
 docs/      文書
-scripts/   開発用スクリプト。配布用のzipと.debも作る
+scripts/   開発用スクリプト。配布用のzip、.deb、Windows用のzipも作る
 ```
 
 TargetとHostの間のメッセージは[通信の仕様](ja/interfaces/protocol.md)にまとめています。バックエンドのAPIは[HTTP APIの仕様](ja/interfaces/http-api.md)にまとめています。保存するファイルは[保存するファイルの仕様](ja/interfaces/files.md)にまとめています。

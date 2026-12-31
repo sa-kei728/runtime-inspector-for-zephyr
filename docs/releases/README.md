@@ -23,7 +23,7 @@ The user decides once whether to release a version. After that, an agent does al
    git push origin v1.2.3
    ```
 
-6. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archive and the package that were tested, and the results. The agent checks the draft on GitHub, and publishes it there as a normal release, not as a pre-release, so that GitHub shows it as the latest one. If something fails, do not move the tag. Correct it on `main`, rename both files of the notes to the next version, and start again with that version. The same decision covers it. The documentation site leaves out a tag without notes.
+6. GitHub Actions runs every test and the end-to-end tests again. If all pass, it makes a draft of the release with the notes, the archives and the package that were tested, and the results. The agent checks the draft on GitHub, and publishes it there as a normal release, not as a pre-release, so that GitHub shows it as the latest one. If something fails, do not move the tag. Correct it on `main`, rename both files of the notes to the next version, and start again with that version. The same decision covers it. The documentation site leaves out a tag without notes.
 7. Change the version in the Quick Start of `README.md` and `README.ja.md`, for the firmware and for the host, and run its commands.
 
 ## A release with a serious problem
@@ -41,7 +41,14 @@ ZRI_VERSION=v1.2.3 npm --prefix web run e2e:release
 python3 scripts/make_deb.py build/zri-v1.2.3.zip
 ZRI_DEB=build/zri_1.2.3_all.deb python3 -m unittest discover tests -p test_f17_package.py
 python3 scripts/release_notes.py v1.2.3 build/notes.md
-gh release create v1.2.3 build/zri-v1.2.3.zip build/zri_1.2.3_all.deb build/e2e-v1.2.3.md --title v1.2.3 --notes-file build/notes.md --verify-tag --draft
+gh release create v1.2.3 build/zri-v1.2.3.zip build/zri-window-v1.2.3-win-amd64.zip build/zri_1.2.3_all.deb build/e2e-v1.2.3.md --title v1.2.3 --notes-file build/notes.md --verify-tag --draft
+```
+
+The archive with `zri-window.exe` needs Windows, with Python from [python.org](https://www.python.org/downloads/windows/). Make and test it there, in PowerShell, from the archive that the third command made, and copy it to `build` before the last command:
+
+```powershell
+python scripts/make_windows.py build/zri-v1.2.3.zip
+$env:ZRI_WINDOW = "build/zri-window-v1.2.3-win-amd64.zip"; python -m unittest discover tests -p test_f24_package.py
 ```
 
 ## Make the notes again

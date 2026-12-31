@@ -55,7 +55,7 @@
 
 `v0.10.0`には、ヘルプの画面の写真、スクロールしても残るメニューと、`v0.9.0`の後の修正が入っている。確認したことと結果は、[issue #271](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/271)にある。
 
-利用者の依頼で、ブラウザーを使わずに概要を見る手段を2つ加えた。端末の画面([F23](features/F23-terminal-screen.md))と、デスクトップのウィンドウ([F24](features/F24-window.md))である。まだ公開していない。次に、ウィンドウをWindowsの実行ファイルにするかどうか([#335](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/335))を、利用者に聞く。
+利用者の依頼で、ブラウザーを使わずに概要を見る手段を2つ加えた。端末の画面([F23](features/F23-terminal-screen.md))と、デスクトップのウィンドウ([F24](features/F24-window.md))である。まだ公開していない。ウィンドウには、Pythonを入れていないWindowsで使うzipもある([#335](https://github.com/sa-kei728/runtime-inspector-for-zephyr/issues/335))。リリースの後に、利用者がダウンロードしたzipで確認する。
 
 残りは、次のとおり。
 
