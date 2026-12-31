@@ -1,4 +1,4 @@
-# A tag such as v1.2.3 tests everything, and then prepares a release as a draft. A person publishes it.
+# A tag such as v1.2.3 tests everything, and then prepares a release as a draft. The user decides once to release; then an agent checks the draft and publishes it.
 # docs/releases/README.md tells how to do the same by hand.
 name: release
 
