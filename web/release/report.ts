@@ -32,7 +32,7 @@ export function itemsOf(plan: string): Item[] {
     const cell = (...names: string[]) => cells[headings.findIndex((heading) => names.includes(heading))] ?? "";
     const automatic = section === AUTOMATIC;
     const reason = automatic ? "" : `${section}。${cell("自動で回せない理由", "できない理由")}`;
-    items.push({ id: cells[0]!, what: cell("確かめること", "手順"), automatic, reason });
+    items.push({ id: cells[0]!, what: cell("確認すること", "手順"), automatic, reason });
   }
   return items;
 }
