@@ -13,7 +13,7 @@ flowchart TB
   end
   subgraph host["Host(開発PC)"]
     backend["バックエンド(zri serve)"] --> db[("SQLite")]
-    cli["CLI、端末の画面"]
+    cli["CLI、端末の画面、ウィンドウ"]
     web["ブラウザーの画面"]
   end
   agent -- "TCP/IP(1本)" --> backend
@@ -21,7 +21,7 @@ flowchart TB
   backend -- "HTTP" --> web
 ```
 
-Targetは一度に1つの相手だけを扱います。バックエンドがその1本を持ち、複数の画面に配ります。つなぐ相手は、起動時か画面で指定します([F11](features/F11-target-choice.md))。バックエンドの実行中は、CLIからも、端末の画面([F23](features/F23-terminal-screen.md))からも、同じTargetにつなげません。バックエンドとCLIは、受信と分析に同じ処理を使います。
+Targetは一度に1つの相手だけを扱います。バックエンドがその1本を持ち、複数の画面に配ります。つなぐ相手は、起動時か画面で指定します([F11](features/F11-target-choice.md))。バックエンドの実行中は、CLI、端末の画面([F23](features/F23-terminal-screen.md))、ウィンドウ([F24](features/F24-window.md))のどれからも、同じTargetにつなげません。どれも、受信と分析に同じ処理を使います。
 
 | Targetが行うこと | Hostが行うこと |
 |---|---|
