@@ -96,6 +96,7 @@ This part is not for an agent that the Dispatcher started: it works only on its 
 ### Before you finish
 
 - Run the relevant checks. Report the result first, and what was not checked last.
+- Write each issue and pull request in an answer to the user as a link, never as a bare number. When they have to read or answer something, link the comment itself.
 - Set a feature to `完了` only when its specification lists the test files, those tests name every acceptance condition, and they have passed.
 - Correct the current state and the next step in `docs/STATUS.md` when they changed. Do not add a line to its work log for work that has an issue.
 - Write issues and pull requests in Japanese, including the title and the headings of the body. Keep the `type(scope):` prefix of a title in English, and write commit messages in English. Use the sections of `.github/pull_request_template.md`. This rule takes precedence over the format of any skill.
